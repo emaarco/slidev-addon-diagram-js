@@ -26,6 +26,13 @@
 
 * deploy live demo to GitHub Pages ([#27](https://github.com/emaarco/slidev-addon-bpmn/issues/27)) ([31b93b5](https://github.com/emaarco/slidev-addon-bpmn/commit/31b93b5a2af1899027dff55001e8b58e93099156))
 
+## [2.16.0](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.15.0...v2.16.0) (2026-11-30)
+
+
+### Features
+
+* build up a Wardley Map click by click with WardleyMapExplore ([#219](https://github.com/emaarco/slidev-addon-diagram-js/issues/219)) ([e4b5eb9](https://github.com/emaarco/slidev-addon-diagram-js/commit/e4b5eb9a4452b8f3ac426c5632b5b7ecf8c8ac72))
+
 ## [2.15.0](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.14.1...v2.15.0) (2026-11-27)
 
 
