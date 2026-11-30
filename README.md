@@ -30,7 +30,7 @@ Each notation has a static viewer for exports and a modeler for live editing; it
 | BPMN 2.0 | `.bpmn` | `<Bpmn>`, `<BpmnTokenSimulation>`, `<BpmnPathSimulation>`, `<BpmnModeler>` | [BPMN](./docs/bpmn.md) |
 | DMN 1.3 | `.dmn` | `<DmnDrd>`, `<DmnTable>`, `<DmnSimulate>`, `<DmnModeler>` | [DMN](./docs/dmn.md) |
 | Team Topologies | `.tt` | `<TeamTopologies>`, `<TeamTopologiesModeler>` | [Team Topologies](./docs/team-topologies.md) |
-| Wardley Maps | `.owm` | `<WardleyMap>`, `<WardleyMapModeler>` | [Wardley Maps](./docs/wardley-maps.md) |
+| Wardley Maps | `.owm` | `<WardleyMap>`, `<WardleyMapExplore>`, `<WardleyMapModeler>` | [Wardley Maps](./docs/wardley-maps.md) |
 | Event Storming | `.storm` | `<EventStorming>`, `<EventStormingModeler>` | [Event Storming](./docs/event-storming.md) |
 
 ## 📦 Install

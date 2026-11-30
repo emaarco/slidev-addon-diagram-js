@@ -1,0 +1,58 @@
+/*
+ * A map walk on a slide: only the map. The renderer's own stylesheet (wardley.css) styles the
+ * diagram-js chrome globally, so it stays with the modeler; these rules repeat the few explore mode
+ * needs, scoped to the component.
+ */
+@import 'diagram-js/assets/diagram-js.css';
+
+.wardley-map-explore {
+  --wardley-explore-new: #335de5;
+}
+
+.wardley-map-explore.diagram-theme-dark {
+  --wardley-explore-new: #6b8aff;
+}
+
+/* A layout's `svg { height: auto }` (the toolkit's mermaid frame) would shrink the canvas to 150px. */
+.wardley-map-explore .live-diagram-canvas .djs-container > svg {
+  height: 100%;
+}
+
+/*
+ * LiveDiagram shows "Loading…" next to the canvas again on every slide enter, so the canvas would
+ * shrink for a moment and the walk would fit the plot into that width. Over the canvas it takes no room.
+ */
+.wardley-map-explore .live-diagram > p {
+  position: absolute;
+}
+
+/* Presentation only: no selection, context pad, chips or explore toolbar. */
+.wardley-map-explore .live-diagram-canvas {
+  pointer-events: none;
+}
+
+.wardley-map-explore :is(.djs-palette, .djs-context-pad, .djs-overlay-wardley-explore, .wardley-explore-hint, .cd-shell-live) {
+  display: none !important;
+}
+
+.wardley-map-explore :is(.djs-element.wardley-explore-hidden, .djs-overlays.wardley-explore-hidden) {
+  display: none !important;
+}
+
+/* What the last click revealed. */
+.wardley-map-explore .djs-shape.wardley-explore-new > .djs-outline {
+  visibility: visible;
+  stroke: var(--wardley-explore-new);
+  stroke-width: 2px;
+  stroke-dasharray: none;
+}
+
+.wardley-map-explore .djs-element.wardley-explore-new > .djs-visual {
+  animation: wardley-map-explore-fade-in 0.25s cubic-bezier(0, 0, 0.2, 1);
+}
+
+@keyframes wardley-map-explore-fade-in {
+  from {
+    opacity: 0;
+  }
+}

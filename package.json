@@ -27,7 +27,7 @@
     "@miragon/event-storming-renderer": "0.10.0",
     "@miragon/team-topologies-renderer": "0.22.2",
     "@miragon/team-topologies-schema-model": "0.22.2",
-    "@miragon/wardley-renderer": "0.18.0",
+    "@miragon/wardley-renderer": "0.19.0",
     "bpmn-js": "18.33.0",
     "bpmn-js-properties-panel": "5.65.4",
     "bpmn-js-token-simulation": "1.1.0",

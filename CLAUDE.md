@@ -119,7 +119,7 @@ Every component is a thin wrapper that hands a notation object to a shared UI co
 | Interface | Implemented by | Used by |
 |---|---|---|
 | `StaticNotation` — `rendering: 'static'`, `exportSvg(source, container)` | `BpmnDiagramNotation`, `DrdDiagramNotation`, `TeamTopologiesNotation`, `WardleyMapNotation`, `EventStormingNotation` | `StaticDiagram.vue` |
-| `LiveNotation` — `rendering: 'live'`, `createViewer(container)` → `LiveViewer { show, fit?, destroy }` | `BpmnModelerNotation`, `BpmnTokenSimulationNotation`, `BpmnPathSimulationNotation`, `DmnModelerNotation`, `DecisionTableNotation` | `LiveDiagram.vue`, `EmbeddedViewer` |
+| `LiveNotation` — `rendering: 'live'`, `createViewer(container)` → `LiveViewer { show, fit?, destroy }` | `BpmnModelerNotation`, `BpmnTokenSimulationNotation`, `BpmnPathSimulationNotation`, `DmnModelerNotation`, `DecisionTableNotation`, `WardleyExploreNotation` | `LiveDiagram.vue`, `EmbeddedViewer` |
 | `ModelerNotation` — `blankSource`, `hasPropertiesPanel?`, `openModeler(source, { canvas, propertiesPanel? })` → `ModelerSession { exportChanges, resized?, destroy }` | `BpmnModelerNotation`, `DmnModelerNotation`, the three Miragon notations | `DiagramModeler.vue` |
 
 `DiagramModeler` picks the preview from the `rendering` discriminant: a live viewer for BPMN and
@@ -202,6 +202,13 @@ implementing `StaticNotation` and `ModelerNotation`.
   `boardBounds.contentBounds(16)`: the viewer's own `saveSVG()` frames a board with 120 px, which
   left it small on a slide. `typeCaptions` (`<EventStorming>` prop) is set on
   `eventStormingViewOptions` before the import.
+- **`WardleyMapExplore.vue`** — `LiveDiagram` with `WardleyExploreNotation`: a `Modeler` in the renderer's explore
+  mode (`wardleyExplore` service; the `Viewer` has none). `WardleyExploreViewer.walk(start, steps)` replays the walk
+  from the start on every slide click (`$clicksContext`, one click per step), so a click back is a shorter walk, then
+  deselects and refits the plot (a step scrolls what it reveals into view). Names resolve through `nodes()`, the
+  component before a pipeline of the same name. `src/wardley-maps/wardleyExplore.css` repeats the few explore rules of
+  `wardley.css` scoped to the component and hides the toolbar, chips, context pad and hint; the modeler gets a child
+  container because its `destroy()` removes the container it was given.
 - The read-only `Viewer` of `@miragon/wardley-renderer` and `@miragon/event-storming-renderer`
   clears a `commandStack` on import without registering one, so both notations pass diagram-js's
   command module via `additionalModules`. Drop that once the renderers register it themselves;

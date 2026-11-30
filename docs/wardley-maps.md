@@ -23,6 +23,34 @@ Renders the file as a static SVG, the same way `<Bpmn>` does, so it also works i
 | `height` | `string` | `'auto'` | Height of the diagram |
 | `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws text, lines and grid light on a dark canvas, for dark slides. Pipelines and evolution arrows keep their colours. |
 
+## `<WardleyMapExplore>` — Walk through a map
+
+Builds the map up click by click along its value chain: the slide starts with one component, and every slide click
+reveals what a component needs (`dependencies`) or what needs it (`dependents`). What a click adds is outlined, a
+click back takes it away again. It runs the explore mode of the Wardley Maps modeler, without its toolbar, chips and
+context pad, and edits nothing.
+
+```vue
+<WardleyMapExplore wardleyMapFilePath="./tea-shop.owm" start="Cup of Tea" height="400px" :steps="[
+  { from: 'Cup of Tea', reveal: 'dependencies' },
+  { from: 'Hot Water', reveal: 'dependencies', chain: true },
+  'all',
+]" />
+```
+
+**Props:**
+
+| Name | Type | Default | Description |
+|------|------|---------|-------------|
+| `wardleyMapFilePath` | `string` | *required* | Path to the `.owm` file (relative to `public/`) |
+| `start` | `string` | *required* | The component shown before the first click, by name |
+| `steps` | `ExploreStep[]` | `[]` | One per slide click. `{ from, reveal: 'dependencies' \| 'dependents' }` reveals one level from the named component (which has to show by then), `chain: true` its whole chain; `'all'` shows the whole map. A name the map lacks is named below the map. |
+| `width` | `string` | `'100%'` | Width of the diagram |
+| `height` | `string` | `'400px'` | Height of the diagram |
+| `theme` | `'light' \| 'dark'` | the deck's mode | As for `<WardleyMap>`. |
+
+The map is live, not an SVG, so a PDF or PNG export shows the step of the click it is exported at.
+
 ## `<WardleyMapModeler>` — Live modeler
 
 Shows a preview of the map in the slide. Clicking **Edit** opens the full modeler fullscreen, with its palette, context pad, label editing and undo/redo. On **Close**, your changes are reflected back in the preview. Changes live in the running presentation only; they are not written back to the file.
