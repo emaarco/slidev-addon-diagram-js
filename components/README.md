@@ -16,6 +16,7 @@ here becomes usable in any `.md` slide **without an import**:
 <TeamTopologies teamTopologiesFilePath="/teams.tt" />
 <TeamTopologiesModeler teamTopologiesFilePath="/teams.tt" />
 <WardleyMap wardleyMapFilePath="/map.owm" />
+<WardleyMapExplore wardleyMapFilePath="/map.owm" start="Customer" />
 <WardleyMapModeler wardleyMapFilePath="/map.owm" />
 <EventStorming eventStormingFilePath="/board.storm" />
 <EventStormingModeler eventStormingFilePath="/board.storm" />
@@ -52,6 +53,7 @@ end users should mount it directly.
 | `team-topologies/TeamTopologies.vue` | Static SVG rendering of a Team Topologies document |
 | `team-topologies/TeamTopologiesModeler.vue` | Preview plus fullscreen Team Topologies modeler |
 | `wardley-maps/WardleyMap.vue` | Static SVG rendering of a Wardley Map |
+| `wardley-maps/WardleyMapExplore.vue` | Wardley Map built up click by click along its value chain |
 | `wardley-maps/WardleyMapModeler.vue` | Preview plus fullscreen Wardley Map modeler |
 | `event-storming/EventStorming.vue` | Static SVG rendering of an Event Storming board |
 | `event-storming/EventStormingModeler.vue` | Preview plus fullscreen Event Storming modeler |

@@ -33,7 +33,7 @@ accent: blue
 | BPMN | `Bpmn` | `BpmnTokenSimulation`<br>`BpmnPathSimulation` | `BpmnModeler` |
 | DMN | `DmnDrd`, `DmnTable` | `DmnSimulate` | `DmnModeler` |
 | Team Topologies | `TeamTopologies` | | `TeamTopologiesModeler` |
-| Wardley Maps | `WardleyMap` | | `WardleyMapModeler` |
+| Wardley Maps | `WardleyMap` | `WardleyMapExplore` | `WardleyMapModeler` |
 | Event Storming | `EventStorming` | | `EventStormingModeler` |
 
 <!--
@@ -648,6 +648,41 @@ With `theme="dark"`, text, lines and grid turn light on a dark canvas. Notation 
 <div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
   <WardleyMap wardleyMapFilePath="/tea-shop.owm" height="270px" theme="dark" />
 </div>
+
+---
+layout: mermaid
+title: Walk through a Wardley Map
+eyebrow: Wardley-Map-Explore
+accent: blue
+---
+
+<WardleyMapExplore wardleyMapFilePath="/tea-shop.owm" height="300px" start="Cup of Tea" :steps="[
+  { from: 'Cup of Tea', reveal: 'dependencies' },
+  { from: 'Hot Water', reveal: 'dependencies', chain: true },
+  { from: 'Cup of Tea', reveal: 'dependents' },
+]" />
+
+::caption::
+
+Each click reveals one step of the value chain; what it adds is outlined.
+
+---
+layout: content
+title: The WardleyMapExplore component
+eyebrow: Wardley-Map-Explore
+accent: blue
+---
+
+Builds a map up with the slide's clicks, starting at one component.
+
+| Prop | Type | Description |
+|---|---|---|
+| `wardleyMapFilePath` | string | Path to the file (required) |
+| `start` | string | First component, by name (required) |
+| `steps` | array | One per click: `{ from, reveal, chain? }` or `'all'` |
+| `width`, `height`, `theme` | string | As for `WardleyMap` |
+
+`reveal`: `'dependencies'` or `'dependents'`, with `chain: true` the whole chain.
 
 ---
 layout: mermaid
