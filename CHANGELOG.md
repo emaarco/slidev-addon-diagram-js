@@ -26,6 +26,20 @@
 
 * deploy live demo to GitHub Pages ([#27](https://github.com/emaarco/slidev-addon-bpmn/issues/27)) ([31b93b5](https://github.com/emaarco/slidev-addon-bpmn/commit/31b93b5a2af1899027dff55001e8b58e93099156))
 
+## [2.17.0](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.16.0...v2.17.0) (2026-12-02)
+
+
+### Features
+
+* simulate DmnSimulate with empty inputs and values outside the listed ones ([#229](https://github.com/emaarco/slidev-addon-diagram-js/issues/229)) ([cd6d94e](https://github.com/emaarco/slidev-addon-diagram-js/commit/cd6d94e5c2c0334ab10d23f740ed5df158c43988))
+
+
+### Bug Fixes
+
+* **deps:** bump the npm-minor-patch group with 12 updates ([#223](https://github.com/emaarco/slidev-addon-diagram-js/issues/223)) ([4106ae7](https://github.com/emaarco/slidev-addon-diagram-js/commit/4106ae771156a9abec196404a8460173d9324e63))
+* **deps:** update @emaarco/dmn-js-simulation to 0.5.0 ([#226](https://github.com/emaarco/slidev-addon-diagram-js/issues/226)) ([b0f3d29](https://github.com/emaarco/slidev-addon-diagram-js/commit/b0f3d29c538e7076b325f2adbd8502d9a46f3c7c))
+* **deps:** update @emaarco/dmn-js-simulation to 0.5.1 ([#228](https://github.com/emaarco/slidev-addon-diagram-js/issues/228)) ([a29c207](https://github.com/emaarco/slidev-addon-diagram-js/commit/a29c207004d9e9b39bfca556c1d158b81647ee4a))
+
 ## [2.16.0](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.15.0...v2.16.0) (2026-11-30)
 
 
