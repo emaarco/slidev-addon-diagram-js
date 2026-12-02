@@ -23,13 +23,6 @@ export class DecisionSimulation {
     return this.model.inputs.map(() => '')
   }
 
-  // An incomplete input set can never match a concrete rule.
-  isComplete(values: RawValue[]): boolean {
-    return this.model.inputs.length > 0
-      && values.length === this.model.inputs.length
-      && values.every(value => value !== '' && value !== null && value !== undefined)
-  }
-
   evaluate(values: RawValue[]): EvaluationResult {
     return this.evaluator.evaluate(values)
   }

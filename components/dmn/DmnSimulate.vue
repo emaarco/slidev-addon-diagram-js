@@ -12,22 +12,21 @@
         <form v-if="simulation" class="sim-inputs" @submit.prevent="runSimulation">
           <div v-for="(input, i) in simulation.inputs" :key="input.id" class="sim-field">
             <label>{{ input.label }}</label>
-            <select v-if="input.options.length" v-model="values[i]">
-              <option value="">–</option>
-              <option v-for="option in input.options" :key="option" :value="option">{{ option }}</option>
-            </select>
+            <!-- The values the rules test for are suggestions, so a value outside them can be tried too. -->
             <input
-              v-else
               v-model="values[i]"
-              :type="isNumericType(input.typeRef) ? 'number' : 'text'"
+              :type="isNumericType(input.typeRef) && !input.options.length ? 'number' : 'text'"
               :placeholder="input.typeRef"
+              :list="input.options.length ? suggestionListId(i) : undefined"
             />
+            <datalist v-if="input.options.length" :id="suggestionListId(i)">
+              <option v-for="option in input.options" :key="option" :value="option" />
+            </datalist>
           </div>
           <button
             type="submit"
             class="sim-run"
-            :disabled="!isComplete"
-            :title="isComplete ? 'Run the simulation' : 'Fill in every input first'"
+            title="Run the simulation (an empty input counts as no value)"
           >Simulate</button>
           <button type="button" class="sim-reset" @click="reset">Reset</button>
           <button
@@ -90,7 +89,7 @@
 </template>
 
 <script setup lang="ts">
-import { type CSSProperties, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { type CSSProperties, computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import '../../src/dmn/dmn.css'
 import { onSlideEnter } from '@slidev/client'
 import { type EvaluationResult, type RawValue, isNumericType } from '@emaarco/dmn-js-simulation'
@@ -133,9 +132,8 @@ const simulation = shallowRef<DecisionSimulation | null>(null)
 const values = ref<RawValue[]>([])
 const result = ref<EvaluationResult | null>(null)
 const isFullscreen = ref(false)
+const suggestionListIdPrefix = useId()
 let ruleHighlighter: RuleHighlighter
-
-const isComplete = computed(() => !!simulation.value?.isComplete(values.value))
 
 // In fullscreen the table flexes to fill the viewport; in the slide it keeps the
 // author-defined fixed height. Same dmn-js node either way — only the box changes.
@@ -152,6 +150,10 @@ const wrapperStyle = computed<CSSProperties>(() => {
     margin: '5px',
   }
 })
+
+function suggestionListId(inputIndex: number): string {
+  return `${suggestionListIdPrefix}-${inputIndex}`
+}
 
 function toggleFullscreen(): void {
   isFullscreen.value = !isFullscreen.value
@@ -187,7 +189,7 @@ async function renderWith(newNotation: DecisionTableNotation): Promise<void> {
 }
 
 function runSimulation(): void {
-  if (!simulation.value || !isComplete.value) return
+  if (!simulation.value) return
   const evaluation = simulation.value.evaluate(values.value)
   result.value = evaluation
   ruleHighlighter.highlight(evaluation.reportedRuleIndices, evaluation.matchedRuleIndices)
@@ -260,8 +262,7 @@ onBeforeUnmount(() => {
   color: #555;
 }
 
-.dmn-simulate .sim-field input,
-.dmn-simulate .sim-field select {
+.dmn-simulate .sim-field input {
   font-size: 13px;
   padding: 4px 6px;
   border: 1px solid #ccc;
@@ -293,13 +294,6 @@ onBeforeUnmount(() => {
   border-color: #3b82f6;
   color: white;
   font-weight: 600;
-}
-
-.dmn-simulate .sim-run:disabled {
-  background: #cbd5e1;
-  border-color: #cbd5e1;
-  color: #eef2f7;
-  cursor: not-allowed;
 }
 
 .dmn-simulate .sim-reset {
@@ -383,18 +377,11 @@ onBeforeUnmount(() => {
 }
 
 .dmn-simulate.dmn-theme-dark .sim-field input,
-.dmn-simulate.dmn-theme-dark .sim-field select,
 .dmn-simulate.dmn-theme-dark .sim-reset,
 .dmn-simulate.dmn-theme-dark .sim-fullscreen {
   background: var(--dmn-dark-surface-subtle);
   border-color: var(--dmn-dark-border);
   color: var(--dmn-dark-text);
-}
-
-.dmn-simulate.dmn-theme-dark .sim-run:disabled {
-  background: #3a3f47;
-  border-color: #3a3f47;
-  color: #8c8c8c;
 }
 
 .dmn-simulate.dmn-theme-dark .sim-result {
