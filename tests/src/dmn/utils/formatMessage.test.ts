@@ -17,4 +17,9 @@ describe('formatMessage', () => {
   it('keeps a placeholder that has no replacement', () => {
     expect(formatMessage({ template: '{policy} hit policy', replacements: {} })).toBe('{policy} hit policy')
   })
+
+  it('leaves unclosed braces as they are, in linear time', () => {
+    const unclosed = '{'.repeat(100_000)
+    expect(formatMessage({ template: unclosed })).toBe(unclosed)
+  }, 1000)
 })
