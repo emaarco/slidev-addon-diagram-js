@@ -194,6 +194,20 @@ describe('DmnSimulate.vue', () => {
     expect(ruleRowClasses(wrapper)).toEqual([[], [], []])
   })
 
+  it('shows a broken hit policy as a warning text', async () => {
+    const overlappingUniqueXml = exampleXml
+      .replace('hitPolicy="FIRST"', 'hitPolicy="UNIQUE"')
+      .replace('<text>"Spring"</text>', '<text>"Fall"</text>')
+    mockFetch(overlappingUniqueXml)
+    const wrapper = mountSimulate()
+    await settle()
+
+    await simulate(wrapper, 'Fall', '6')
+
+    expect(wrapper.find('.sim-violation').text())
+      .toBe('⚠ UNIQUE hit policy violated: 2 rules matched (expected at most one)')
+  })
+
   it('clears a result as soon as an input changes', async () => {
     mockFetch()
     const wrapper = mountSimulate()

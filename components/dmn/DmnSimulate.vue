@@ -77,7 +77,7 @@
 
           <span v-else class="sim-none">no matching rule</span>
 
-          <span v-if="result.violation" class="sim-violation">⚠ {{ result.violation }}</span>
+          <span v-if="result.violation" class="sim-violation">⚠ {{ formatMessage(result.violation) }}</span>
 
           <span v-if="result.reportedRuleIndices.length" class="sim-rule">
             {{ result.reportedRuleIndices.length > 1 ? 'Rules' : 'Rule' }}
@@ -97,6 +97,7 @@ import { type EvaluationResult, type RawValue, isNumericType } from '@emaarco/dm
 import { DecisionSimulation } from '../../src/dmn/DecisionSimulation'
 import { DecisionTableNotation } from '../../src/dmn/DecisionTableNotation'
 import { RuleHighlighter } from '../../src/dmn/RuleHighlighter'
+import { formatMessage } from '../../src/dmn/utils/formatMessage'
 import { formatValue } from '../../src/dmn/utils/formatValue'
 import { DiagramFileLoader } from '../../src/shared/lib/DiagramFileLoader'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
