@@ -29,16 +29,11 @@ describe('DecisionSimulation', () => {
     expect(new DecisionSimulation(exampleXml).emptyValues()).toEqual(['', ''])
   })
 
-  it('is complete only when every input has a value', () => {
-    const simulation = new DecisionSimulation(exampleXml)
+  it('evaluates an empty input as no value: a catch-all entry matches it, a concrete test does not', () => {
+    const catchAllSeasonXml = exampleXml.replace('<text>"Spring"</text>', '<text></text>')
 
-    expect(simulation.isComplete(['', ''])).toBe(false)
-    expect(simulation.isComplete(['Fall', ''])).toBe(false)
-    expect(simulation.isComplete(['Fall', null as never])).toBe(false)
-    expect(simulation.isComplete(['Fall', undefined as never])).toBe(false)
-    expect(simulation.isComplete(['Fall'])).toBe(false)
-    expect(simulation.isComplete(['Fall', 8])).toBe(true)
-    expect(simulation.isComplete(['Fall', 0])).toBe(true)
+    expect(new DecisionSimulation(catchAllSeasonXml).evaluate(['', 6]).outputs).toEqual([{ Dish: 'Stew' }])
+    expect(new DecisionSimulation(exampleXml).evaluate(['', 6]).matchedRuleIndices).toEqual([])
   })
 
   it('evaluates the matching rule and its output', () => {

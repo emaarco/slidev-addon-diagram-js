@@ -25,6 +25,7 @@ vi.mock('@slidev/client', () => ({
 import DmnSimulate from '../../../components/dmn/DmnSimulate.vue'
 
 const exampleXml = readFileSync(resolve(process.cwd(), 'public/example.dmn'), 'utf-8')
+const catchAllSeasonXml = exampleXml.replace('<text>"Spring"</text>', '<text></text>')
 const TABLE_VIEW = { type: 'decisionTable', element: { id: 'Decision_Dish' } }
 const EXAMPLE_RULE_COUNT = 3
 
@@ -74,7 +75,7 @@ async function enterSlide() {
 }
 
 async function fillInputs(wrapper: VueWrapper, season: string, guests: string) {
-  await wrapper.find('.sim-field select').setValue(season)
+  await wrapper.find('.sim-field input[type="text"]').setValue(season)
   await wrapper.find('.sim-field input[type="number"]').setValue(guests)
 }
 
@@ -129,33 +130,34 @@ describe('DmnSimulate.vue', () => {
     await settle()
 
     expect(wrapper.findAll('.sim-field label').map(label => label.text())).toEqual(['Season', 'Number of Guests'])
-    const options = wrapper.find('.sim-field select').findAll('option').map(option => option.text())
-    expect(options).toEqual(['–', 'Fall', 'Winter', 'Spring'])
     expect(wrapper.find('.sim-field input[type="number"]').attributes('placeholder')).toBe('integer')
   })
 
-  it('keeps Simulate disabled until every input has a value', async () => {
+  it('suggests the listed values of an input and evaluates a value outside them', async () => {
     mockFetch()
     const wrapper = mountSimulate()
     await settle()
-    const button = wrapper.find('button.sim-run')
+    const seasonInput = wrapper.find('.sim-field input[type="text"]')
 
-    expect(button.attributes('disabled')).toBeDefined()
-    await wrapper.find('.sim-field select').setValue('Fall')
-    expect(button.attributes('disabled')).toBeDefined()
-    await wrapper.find('.sim-field input[type="number"]').setValue('8')
-    expect(button.attributes('disabled')).toBeUndefined()
+    const suggestions = wrapper.find(`datalist#${seasonInput.attributes('list')}`).findAll('option')
+    expect(suggestions.map(option => option.attributes('value'))).toEqual(['Fall', 'Winter', 'Spring'])
+
+    await simulate(wrapper, 'Summer', '6')
+
+    expect(wrapper.find('.sim-result').text()).toContain('no matching rule')
   })
 
-  it('does not evaluate an incomplete form', async () => {
-    mockFetch()
+  it('simulates with empty inputs, which count as no value', async () => {
+    mockFetch(catchAllSeasonXml)
     const wrapper = mountSimulate()
     await settle()
+    expect(wrapper.find('button.sim-run').attributes('title')).toBe('Run the simulation (an empty input counts as no value)')
 
-    await wrapper.find('.sim-field select').setValue('Fall')
+    await wrapper.find('.sim-field input[type="number"]').setValue('6')
     await wrapper.find('form').trigger('submit')
+    await flushPromises()
 
-    expect(wrapper.find('.sim-result').exists()).toBe(false)
+    expect(wrapper.find('.sim-result').text()).toContain('Dish = Stew')
   })
 
   it('evaluates the decision and shows the matched output', async () => {
@@ -229,9 +231,7 @@ describe('DmnSimulate.vue', () => {
     await wrapper.find('button.sim-reset').trigger('click')
 
     expect(wrapper.find('.sim-result').exists()).toBe(false)
-    expect((wrapper.find('.sim-field select').element as HTMLSelectElement).value).toBe('')
-    expect((wrapper.find('.sim-field input').element as HTMLInputElement).value).toBe('')
-    expect(wrapper.find('button.sim-run').attributes('disabled')).toBeDefined()
+    expect(wrapper.findAll('.sim-field input').map(input => (input.element as HTMLInputElement).value)).toEqual(['', ''])
     expect(ruleRowClasses(wrapper)).toEqual([[], [], []])
   })
 
@@ -295,8 +295,7 @@ describe('DmnSimulate.vue', () => {
 
     await enterSlide()
 
-    expect((wrapper.find('.sim-field select').element as HTMLSelectElement).value).toBe('Fall')
-    expect(wrapper.find('button.sim-run').attributes('disabled')).toBeUndefined()
+    expect((wrapper.find('.sim-field input[type="text"]').element as HTMLInputElement).value).toBe('Fall')
   })
 
   it('applies the font size and height to the table wrapper', async () => {
