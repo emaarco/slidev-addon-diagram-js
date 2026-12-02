@@ -89,9 +89,11 @@ src/                    all other production code, published with the package
                               (decision tables are HTML: their dark theme is the `dmn-theme-dark` class in `src/dmn/decisionTable.css`)
     lib/DarkCanvas.ts         dark theme of the Miragon renderers: repaints their light brand neutrals, follows a live modeler
     lib/DocumentTheme.ts      effective theme of a component: its `theme` prop, else the deck's mode (`html.dark`)
-    lib/utils/                fitDiagram (pad, clamp, centre a canvas viewbox), SVG and URL helpers
+    lib/TileFrame.ts          the `frame` prop type (`'card' | 'none'`) and the controls' inset (`--diagram-js-tile-inset`)
+    lib/utils/                fitDiagram (pad, clamp, centre a canvas viewbox), shrinkWrapWidth, SVG and URL helpers
     ui/StaticDiagram.vue      renders a StaticNotation from a file or a given source as SVG
     ui/LiveDiagram.vue        renders a LiveNotation in a live viewer (EmbeddedViewer + onSlideEnter)
+    ui/DiagramTile.vue        root of every interactive component: card, `frame`, shrink-wrap, accent (see below)
     ui/DiagramModeler.vue     preview (static or live) + Edit button + fullscreen modeler + properties panel
     ui/FullscreenOverlay.vue  fullscreen overlay that keeps key strokes from Slidev's navigation
     ui/ToolbarButton.vue      toolbar button used by the interactive components
@@ -256,6 +258,19 @@ implementing `StaticNotation` and `ModelerNotation`.
   component builds its notation as a `computed` of that theme; `StaticDiagram`, `LiveDiagram` and
   `DmnSimulate` render the current source again with the new notation. An open fullscreen modeler
   keeps the theme it was opened with.
+- **Tile frame and accent** (`DiagramTile`): the root of `DiagramModeler` and of `BpmnTokenSimulation`,
+  `BpmnPathSimulation`, `DmnTable` and `DmnSimulate`. By default it draws a card from `currentColor`
+  (2.5% background, 13% border, 12px radius), restyled through `--diagram-js-tile-background`, `-border`,
+  `-radius`, `-shadow` and `-inset` (controls' distance to the edges, `TILE_INSET`). `frame="none"` drops the
+  card and, once the parent reports a render (`shrinkToDrawnDiagram()`), sets the tile's `max-width` to the drawn
+  diagram (`shrinkWrapWidth`: viewport or letterboxed SVG plus the vertical margin on each side); a new source
+  calls `resetToFullWidth()` first. DMN tables never shrink. The tile defines `--diagram-js-tile-accent` as
+  `--diagram-js-accent` → `--miragon-blue` (`-bright` on dark) → `--slidev-theme-primary` → `#335DE5`/`#6B8AFF`:
+  the toolkit blue first because Slidev core always sets `--slidev-theme-primary` (`#3ab9d5`). It feeds
+  `--bds-path-taken`, the `ToolbarButton` icon, `PathSimulationPanel`'s accent/focus and `DmnSimulate`'s Simulate
+  button; each falls back to its Miragon colour outside a tile (fullscreen is teleported to `<body>`). The example
+  deck's root `style.css` turns the card off inside the toolkit's `.mg-frame`; that rule is deck-only and belongs in
+  the toolkit's `DiagramFrame`. Public docs: `components/README.md#frame-and-accent`.
 - The `engine` props are typed per modeler as the keys of its registry (`bpmnEngines`:
   `'zeebe' | 'camunda7'`, `dmnEngines`: `'camunda'`).
 

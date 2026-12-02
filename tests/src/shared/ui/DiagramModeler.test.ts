@@ -5,8 +5,13 @@ vi.mock('@slidev/client', () => ({
   onSlideEnter: vi.fn(),
 }))
 
+// jsdom lays nothing out; the measuring itself has its own test.
+const { shrinkWrapWidth } = vi.hoisted(() => ({ shrinkWrapWidth: vi.fn() }))
+vi.mock('../../../../src/shared/lib/utils/shrinkWrapWidth', () => ({ shrinkWrapWidth }))
+
 import type { LiveNotation, ModelerNotation, PreviewNotation, StaticNotation } from '../../../../src/shared/lib/notation'
 import DiagramModeler from '../../../../src/shared/ui/DiagramModeler.vue'
+import type { TileFrame } from '../../../../src/shared/lib/TileFrame'
 
 const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="50" height="50"/></svg>'
 const FILE_SOURCE = 'title Order Checkout'
@@ -53,7 +58,7 @@ describe('DiagramModeler.vue', () => {
   }
 
   function mountModeler(
-    props: { filePath?: string; propertiesPanelOpen?: boolean; theme?: 'light' | 'dark' } = { filePath: 'board.storm' },
+    props: { filePath?: string; propertiesPanelOpen?: boolean; theme?: 'light' | 'dark'; frame?: TileFrame } = { filePath: 'board.storm' },
     notation: ModelerNotation & PreviewNotation = staticNotation(),
     slots: Record<string, string> = {},
   ) {
@@ -96,6 +101,7 @@ describe('DiagramModeler.vue', () => {
     exportSvg = vi.fn().mockResolvedValue(SAMPLE_SVG)
     openModeler = vi.fn().mockResolvedValue(session)
     vi.spyOn(console, 'error').mockImplementation(() => {})
+    shrinkWrapWidth.mockReset().mockReturnValue(null)
   })
 
   afterEach(() => {
@@ -152,6 +158,44 @@ describe('DiagramModeler.vue', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(exportSvg.mock.calls[0][0]).toBe('title New Board')
     expect(findButton('Edit')).toBeDefined()
+  })
+
+  describe('the frame', () => {
+    function tileStyle(): CSSStyleDeclaration {
+      return (wrapper.element as HTMLElement).style
+    }
+
+    it('draws a card with the Edit button at the tile inset by default', async () => {
+      await mountRenderedModeler()
+
+      expect(wrapper.classes()).toContain('diagram-tile--card')
+      expect(findButton('Edit')!.style.top).toBe('var(--diagram-js-tile-inset, 8px)')
+      expect(findButton('Edit')!.style.right).toBe('var(--diagram-js-tile-inset, 8px)')
+    })
+
+    it('with frame="none" draws no card and shrinks to the diagram once it is rendered', async () => {
+      shrinkWrapWidth.mockReturnValue(420)
+      mockFetchSuccess()
+      mountModeler({ filePath: 'board.storm', frame: 'none' })
+      await flushPromises()
+
+      expect(wrapper.classes()).not.toContain('diagram-tile--card')
+      expect(tileStyle().maxWidth).toBe('420px')
+    })
+
+    it('measures an edited diagram at full width again', async () => {
+      shrinkWrapWidth.mockReturnValue(420)
+      session.exportChanges.mockResolvedValue(EDITED_SOURCE)
+      mockFetchSuccess()
+      mountModeler({ filePath: 'board.storm', frame: 'none' })
+      await flushPromises()
+      shrinkWrapWidth.mockReturnValue(null)
+
+      await openAndCloseModeler()
+
+      expect(exportSvg).toHaveBeenLastCalledWith(EDITED_SOURCE, expect.anything())
+      expect(tileStyle().maxWidth).toBe('')
+    })
   })
 
   describe('with a panel', () => {

@@ -5,6 +5,7 @@
     :width="props.width"
     :height="props.height"
     :theme="theme"
+    :frame="props.frame"
     :modelerStyles="modelerStyles"
   />
 </template>
@@ -14,6 +15,7 @@ import { computed } from 'vue'
 import modelerStyles from '@miragon/wardley-renderer/assets/wardley.css?inline'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
+import type { TileFrame } from '../../src/shared/lib/TileFrame'
 import { WardleyMapNotation } from '../../src/wardley-maps/WardleyMapNotation'
 import DiagramModeler from '../../src/shared/ui/DiagramModeler.vue'
 
@@ -22,6 +24,7 @@ const props = withDefaults(defineProps<{
   width?: string
   height?: string
   theme?: DiagramThemeName
+  frame?: TileFrame
 }>(), {
   width: '100%',
   height: '500px',

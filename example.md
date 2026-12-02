@@ -261,7 +261,7 @@ accent: blue
 
 With `theme="dark"`, strokes and labels turn light on transparent fills, for dark slides.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <Bpmn bpmnFilePath="/newsletter.bpmn" height="300px" theme="dark" />
 </div>
 
@@ -293,6 +293,7 @@ A full modeler canvas for workshops. Set an `engine` for its properties panel.
 | `engine` | zeebe / camunda7 | Adds the matching properties panel |
 | `tokenSimulation` | boolean | Token flow inside the modeler |
 | `transactionBoundaries` | boolean | Overlay Camunda 7 boundaries |
+| `frame` | card / none | Its own card, or none and fit to the diagram |
 
 `<BpmnModeler bpmnFilePath="/newsletter.bpmn" engine="zeebe" height="325px" />`
 
@@ -305,9 +306,20 @@ accent: blue
 
 With `theme="dark"`, the fullscreen modeler behind Edit turns dark too: canvas, palette, menus and properties panel.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <BpmnModeler bpmnFilePath="/newsletter.bpmn" engine="zeebe" tokenSimulation height="270px" theme="dark" />
 </div>
+
+---
+layout: content
+title: Without a frame
+eyebrow: Bpmn-Modeler
+accent: blue
+---
+
+Every interactive component draws a quiet card of its own. `frame="none"` drops it and fits the tile to the diagram, so Edit sits at its corner.
+
+<BpmnModeler bpmnFilePath="/newsletter.bpmn" height="260px" frame="none" />
 
 ---
 layout: section
@@ -359,7 +371,7 @@ accent: blue
 
 With `theme="dark"`, strokes and labels of the DRD turn light, for dark slides.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <DmnDrd dmnFilePath="/example.dmn" height="300px" theme="dark" />
 </div>
 
@@ -436,7 +448,7 @@ accent: blue
 
 With `theme="dark"`, decision tables turn light on dark, for dark slides.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <DmnTable dmnFilePath="/example.dmn" height="300px" theme="dark" />
 </div>
 
@@ -449,7 +461,7 @@ accent: green
 
 `<DmnSimulate>` takes the same `theme="dark"`: form, highlighted rules and result follow along.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <DmnSimulate dmnFilePath="/example.dmn" height="150px" fontSize="10px" theme="dark" />
 </div>
 
@@ -493,7 +505,7 @@ accent: blue
 
 With `theme="dark"`, the DRD preview turns light on dark, and the fullscreen modeler follows: requirement diagram, decision tables and properties panel.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <DmnModeler dmnFilePath="/example.dmn" engine="camunda" height="270px" theme="dark" />
 </div>
 
@@ -547,7 +559,7 @@ accent: blue
 
 With `theme="dark"`, text, lines and grid turn light on a dark canvas. Notation colours stay as they are.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <TeamTopologies teamTopologiesFilePath="/online-shop.tt" height="270px" theme="dark" />
 </div>
 
@@ -591,7 +603,7 @@ accent: blue
 
 With `theme="dark"`, the fullscreen modeler behind Edit turns dark too: canvas, palette and context pad.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <TeamTopologiesModeler teamTopologiesFilePath="/online-shop.tt" height="270px" theme="dark" />
 </div>
 
@@ -645,7 +657,7 @@ accent: blue
 
 With `theme="dark"`, text, lines and grid turn light on a dark canvas. Notation colours stay as they are.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <WardleyMap wardleyMapFilePath="/tea-shop.owm" height="270px" theme="dark" />
 </div>
 
@@ -724,7 +736,7 @@ accent: blue
 
 With `theme="dark"`, the fullscreen modeler behind Edit turns dark too: canvas, palette and context pad.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <WardleyMapModeler wardleyMapFilePath="/tea-shop.owm" height="270px" theme="dark" />
 </div>
 
@@ -792,7 +804,7 @@ accent: blue
 
 With `theme="dark"`, text, lines and grid turn light on a dark canvas. Notation colours stay as they are.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <EventStorming eventStormingFilePath="/order-checkout.storm" height="270px" theme="dark" />
 </div>
 
@@ -836,7 +848,7 @@ accent: blue
 
 With `theme="dark"`, the fullscreen modeler behind Edit turns dark too: canvas, palette and context pad.
 
-<div style="background: #1e1e1e; border-radius: 12px; padding: 8px">
+<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <EventStormingModeler eventStormingFilePath="/order-checkout.storm" height="270px" theme="dark" />
 </div>
 

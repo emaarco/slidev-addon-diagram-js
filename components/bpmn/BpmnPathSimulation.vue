@@ -1,5 +1,5 @@
 <template>
-  <div class="bpmn-path-simulation" :class="{ 'diagram-theme-dark': theme === 'dark' }" :style="{ width: props.width }">
+  <DiagramTile ref="tileRef" class="bpmn-path-simulation" :frame="props.frame" :theme="theme" :style="{ width: props.width }">
     <LiveDiagram
       :notation="notation"
       :filePath="props.bpmnFilePath"
@@ -17,11 +17,11 @@
       :steps="props.steps"
       :theme="theme"
     />
-  </div>
+  </DiagramTile>
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { NumberRange, Variables } from '@emaarco/bpmn-js-data-simulation'
 import '../../src/bpmn/bpmn.css'
 import { BpmnPathSimulationNotation } from '../../src/bpmn/BpmnPathSimulationNotation'
@@ -32,6 +32,8 @@ import PathSimulationPanel from '../../src/bpmn/ui/PathSimulationPanel.vue'
 import { parseMaxScale } from '../../src/bpmn/utils/parseMaxScale'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
+import type { TileFrame } from '../../src/shared/lib/TileFrame'
+import DiagramTile from '../../src/shared/ui/DiagramTile.vue'
 import LiveDiagram from '../../src/shared/ui/LiveDiagram.vue'
 
 const props = withDefaults(defineProps<{
@@ -47,6 +49,7 @@ const props = withDefaults(defineProps<{
   height?: string
   maxScale?: number
   theme?: DiagramThemeName
+  frame?: TileFrame
 }>(), {
   engine: 'zeebe',
   controls: 'auto',
@@ -66,9 +69,11 @@ const notation = computed(() => new BpmnPathSimulationNotation({
 }))
 
 const target = shallowRef<PathSimulationTarget | null>(null)
+const tileRef = ref<InstanceType<typeof DiagramTile> | null>(null)
 
 function activateShownViewer(): void {
   target.value = shownViewer?.pathSimulation ?? null
+  void tileRef.value?.shrinkToDrawnDiagram()
 }
 </script>
 

@@ -17,3 +17,11 @@
   vertical-align: -0.15em;
   margin-right: 0.15em;
 }
+
+/* The toolkit's DiagramFrame (layouts bpmn, dmn, mermaid) is the frame: the addon's interactive tiles draw no card of
+   their own inside it. Drop this once the toolkit sets these variables in DiagramFrame itself. */
+.mg-frame {
+  --diagram-js-tile-background: transparent;
+  --diagram-js-tile-border: none;
+  --diagram-js-tile-shadow: none;
+}

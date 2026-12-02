@@ -1,5 +1,6 @@
 <template>
-  <div class="dmn-simulate-host" :style="{ width: props.width }">
+  <DiagramTile class="dmn-simulate-host" :frame="props.frame" :theme="theme" :style="{ width: props.width }">
+    <!-- A decision table is as wide as its tile: `frame="none"` only drops the card. -->
     <!-- When fullscreen, teleport the whole component (form + dmn-js viewer +
          result) out to <body> so `position: fixed` is relative to the viewport,
          not the CSS-transform-scaled Slidev slide. Teleport relocates the existing
@@ -85,7 +86,7 @@
         </div>
       </div>
     </Teleport>
-  </div>
+  </DiagramTile>
 </template>
 
 <script setup lang="ts">
@@ -102,6 +103,8 @@ import { DiagramFileLoader } from '../../src/shared/lib/DiagramFileLoader'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
 import { EmbeddedViewer } from '../../src/shared/lib/EmbeddedViewer'
+import type { TileFrame } from '../../src/shared/lib/TileFrame'
+import DiagramTile from '../../src/shared/ui/DiagramTile.vue'
 
 const props = withDefaults(defineProps<{
   dmnFilePath: string
@@ -113,6 +116,7 @@ const props = withDefaults(defineProps<{
   showAnnotations?: boolean
   showDrdButton?: boolean
   theme?: DiagramThemeName
+  frame?: TileFrame
 }>(), {
   width: '100%',
   height: '340px',
@@ -247,7 +251,7 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
-  padding: 8px 5px;
+  padding: var(--diagram-js-tile-inset, 8px);
 }
 
 .dmn-simulate .sim-field {
@@ -289,9 +293,14 @@ onBeforeUnmount(() => {
   color: #555;
 }
 
+.dmn-simulate .sim-fullscreen svg {
+  color: var(--diagram-js-tile-accent, currentColor);
+}
+
+/* The tile's accent on a slide; in fullscreen, teleported out of the tile, the blue it had. */
 .dmn-simulate .sim-run {
-  background: #3b82f6;
-  border-color: #3b82f6;
+  background: var(--diagram-js-tile-accent, #3b82f6);
+  border-color: var(--diagram-js-tile-accent, #3b82f6);
   color: white;
   font-weight: 600;
 }

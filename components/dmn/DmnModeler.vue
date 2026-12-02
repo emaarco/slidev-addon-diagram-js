@@ -6,6 +6,7 @@
     :height="props.height"
     :propertiesPanelOpen="props.propertiesPanelOpen"
     :theme="theme"
+    :frame="props.frame"
     :class="{ 'dmn-theme-dark': theme === 'dark' }"
   />
 </template>
@@ -17,6 +18,7 @@ import { DmnModelerNotation } from '../../src/dmn/DmnModelerNotation'
 import type { Engine } from '../../src/dmn/engines/dmnEngines'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
+import type { TileFrame } from '../../src/shared/lib/TileFrame'
 import DiagramModeler from '../../src/shared/ui/DiagramModeler.vue'
 
 const props = withDefaults(defineProps<{
@@ -26,6 +28,7 @@ const props = withDefaults(defineProps<{
   engine?: Engine
   propertiesPanelOpen?: boolean
   theme?: DiagramThemeName
+  frame?: TileFrame
 }>(), {
   width: '100%',
   height: '500px',

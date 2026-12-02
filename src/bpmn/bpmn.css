@@ -29,6 +29,18 @@
   font-size: 13px;
 }
 
+/* On a slide tile the toggle and the simulation palette below it sit at the tile's inset, like Expand. LiveDiagram
+   insets the canvas by 5px; the library puts the palette 40px below the toggle. */
+.diagram-tile .bpmn-simulation-chrome .bts-toggle-mode {
+  top: calc(var(--diagram-js-tile-inset, 8px) - 5px);
+  left: calc(var(--diagram-js-tile-inset, 8px) - 5px);
+}
+
+.diagram-tile .bpmn-simulation-chrome .bts-palette {
+  top: calc(var(--diagram-js-tile-inset, 8px) + 35px);
+  left: calc(var(--diagram-js-tile-inset, 8px) - 5px);
+}
+
 /* Bottom-centred speed selector: keep upstream's translate(-50%, 0) and compose
    with scale anchored to the element's bottom-centre so centring is preserved. */
 .bpmn-simulation-chrome .bts-set-animation-speed {
@@ -59,7 +71,8 @@
   --token-simulation-highlighted-scope-fill-color: #2e2e2e;
 }
 
-/* Path simulation (BpmnPathSimulation): the taken path in the lighter Miragon blue on the dark theme. */
+/* Path simulation in a dark fullscreen modeler: the taken path in the lighter Miragon blue. On a slide the tile's
+   accent colours it (src/shared/ui/DiagramTile.vue). */
 .diagram-theme-dark {
   --bds-path-taken: #6b8aff;
 }

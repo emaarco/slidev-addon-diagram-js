@@ -421,4 +421,11 @@ describe('BpmnModeler.vue', () => {
       expect(bpmnJs.lastModeler().fittedViewbox()).toMatchObject({ width: 800, height: 500 })
     })
   })
+
+  it('drops its card with frame="none"', async () => {
+    const wrapper = await mountAndRender({ bpmnFilePath: 'test.bpmn', frame: 'none' })
+
+    expect(wrapper.classes()).toContain('diagram-tile--frameless')
+    expect(wrapper.classes()).not.toContain('diagram-tile--card')
+  })
 })
