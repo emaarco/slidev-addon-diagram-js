@@ -23,7 +23,7 @@
   "dependencies": {
     "@bpmn-io/properties-panel": "3.60.2",
     "@emaarco/bpmn-js-data-simulation": "0.7.1",
-    "@emaarco/dmn-js-simulation": "0.5.0",
+    "@emaarco/dmn-js-simulation": "0.5.1",
     "@miragon/event-storming-renderer": "0.11.0",
     "@miragon/team-topologies-renderer": "0.23.0",
     "@miragon/team-topologies-schema-model": "0.23.0",
