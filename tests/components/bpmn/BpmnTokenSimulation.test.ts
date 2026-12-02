@@ -361,4 +361,11 @@ describe('BpmnTokenSimulation.vue', () => {
       expect(bpmnJs.lastViewer().options.dataSimulation.scenarios).toEqual(SCENARIOS)
     })
   })
+
+  it('drops its card with frame="none"', async () => {
+    const wrapper = await mountAndRender({ frame: 'none' })
+
+    expect(wrapper.classes()).toContain('diagram-tile--frameless')
+    expect(wrapper.classes()).not.toContain('diagram-tile--card')
+  })
 })

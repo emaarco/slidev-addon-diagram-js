@@ -428,4 +428,11 @@ describe('DmnSimulate.vue', () => {
     expect(viewer.destroy).toHaveBeenCalledOnce()
     expect(removeListener).toHaveBeenCalledWith('keydown', expect.any(Function))
   })
+
+  it('drops its card with frame="none"', async () => {
+    const wrapper = mountSimulate({ frame: 'none' })
+
+    expect(wrapper.classes()).toContain('diagram-tile--frameless')
+    expect(wrapper.classes()).not.toContain('diagram-tile--card')
+  })
 })

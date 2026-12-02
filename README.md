@@ -19,7 +19,7 @@ A screenshot of a process is out of date the moment the model changes, and it ca
 - **Sharp in every export.** The static viewers render to SVG, so diagrams stay crisp in Slidev's PDF and PNG export.
 - **Walk the room through it.** Run tokens through a BPMN process, show which path it takes for the data the audience picks, or evaluate a DMN decision with their inputs.
 - **Edit mid-talk.** Open a fullscreen modeler from the slide, change the model, and the slide shows the change until you reload the deck.
-- **Fits your deck.** Diagrams follow Slidev's dark mode, or you pin them with `theme="light"` or `theme="dark"`.
+- **Fits your deck.** Diagrams follow Slidev's dark mode, or you pin them with `theme="light"` or `theme="dark"`. Interactive diagrams sit in a quiet card in your theme's colours and accent, in any Slidev theme; restyle it with a few CSS variables or drop it with `frame="none"` ([details](components/README.md#frame-and-accent)).
 
 ## 🧩 Supported notations
 

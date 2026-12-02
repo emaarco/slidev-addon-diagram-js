@@ -378,4 +378,11 @@ describe('BpmnPathSimulation.vue', () => {
     expect(bpmnJs.viewers).toHaveLength(2)
     expect(lastSimulatedVariables()).toEqual({ orderTotal: 2000 })
   })
+
+  it('drops its card with frame="none"', async () => {
+    const wrapper = await mountRendered({ frame: 'none' })
+
+    expect(wrapper.classes()).toContain('diagram-tile--frameless')
+    expect(wrapper.classes()).not.toContain('diagram-tile--card')
+  })
 })

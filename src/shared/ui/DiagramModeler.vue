@@ -1,5 +1,11 @@
 <template>
-  <div class="diagram-modeler" :class="{ 'diagram-theme-dark': props.theme === 'dark' }" :style="{ width: props.width, height: $slots.panel ? undefined : props.height }">
+  <DiagramTile
+    ref="tileRef"
+    class="diagram-modeler"
+    :frame="props.frame"
+    :theme="props.theme"
+    :style="{ width: props.width, height: $slots.panel ? undefined : props.height }"
+  >
     <!-- With a panel the height is the preview's, and the panel adds its own below. -->
     <div class="diagram-modeler-preview" :style="{ height: $slots.panel ? props.height : '100%' }">
       <LiveDiagram
@@ -25,7 +31,7 @@
         v-if="renderedSource !== null"
         title="Open modeler"
         label="Edit"
-        :position="{ top: '12px', right: '12px', zIndex: 10 }"
+        :position="{ top: TILE_INSET, right: TILE_INSET, zIndex: 10 }"
         @click="openFullscreen"
       >
         <template #icon>
@@ -81,14 +87,16 @@
         ></div>
       </template>
     </FullscreenOverlay>
-  </div>
+  </DiagramTile>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onUnmounted, ref } from 'vue'
+import { nextTick, onUnmounted, ref, watch } from 'vue'
 import type { DiagramThemeName } from '../lib/DiagramTheme'
 import type { ModelerNotation, ModelerSession, PreviewNotation } from '../lib/notation'
 import { PageStylesheet } from '../lib/PageStylesheet'
+import { TILE_INSET, type TileFrame } from '../lib/TileFrame'
+import DiagramTile from './DiagramTile.vue'
 import FullscreenOverlay from './FullscreenOverlay.vue'
 import LiveDiagram from './LiveDiagram.vue'
 import StaticDiagram from './StaticDiagram.vue'
@@ -102,6 +110,7 @@ const props = defineProps<{
   modelerStyles?: string
   propertiesPanelOpen?: boolean
   theme?: DiagramThemeName
+  frame?: TileFrame
 }>()
 
 const previewSource = ref<string | undefined>(props.filePath ? undefined : props.notation.blankSource)
@@ -114,10 +123,14 @@ const panelHostRef = ref<HTMLDivElement | null>(null)
 const modelerStylesheet = props.modelerStyles ? new PageStylesheet(props.modelerStyles) : null
 let modelerSession: ModelerSession | null = null
 let latestOpenRequest = 0
+const tileRef = ref<InstanceType<typeof DiagramTile> | null>(null)
 
 function rememberRenderedSource(source: string): void {
   renderedSource.value = source
+  void tileRef.value?.shrinkToDrawnDiagram()
 }
+
+watch(previewSource, () => tileRef.value?.resetToFullWidth())
 
 async function openFullscreen(): Promise<void> {
   if (renderedSource.value === null) return

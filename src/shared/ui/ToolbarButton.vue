@@ -1,6 +1,6 @@
 <template>
   <button :style="resolvedStyle" :title="props.title" @click="emit('click', $event)">
-    <slot name="icon" />
+    <span v-if="$slots.icon" :style="iconStyle"><slot name="icon" /></span>
     <span v-if="props.label">{{ props.label }}</span>
   </button>
 </template>
@@ -32,6 +32,12 @@ const baseStyle: CSSProperties = {
   lineHeight: '1',
   color: 'var(--diagram-toolbar-button-color, #333)',
   boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
+}
+
+// On a slide the icon takes the tile's accent; in a fullscreen modeler, outside any tile, the button's text colour.
+const iconStyle: CSSProperties = {
+  display: 'flex',
+  color: 'var(--diagram-js-tile-accent, currentColor)',
 }
 
 const resolvedStyle = computed<CSSProperties>(() => {

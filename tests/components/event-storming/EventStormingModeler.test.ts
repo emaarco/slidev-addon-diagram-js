@@ -16,6 +16,7 @@ vi.mock('@miragon/event-storming-renderer', () => ({ Viewer: MockViewer, Modeler
 vi.mock('@slidev/client', () => ({ onSlideEnter: vi.fn() }))
 
 import EventStormingModeler from '../../../components/event-storming/EventStormingModeler.vue'
+import type { TileFrame } from '../../../src/shared/lib/TileFrame'
 
 const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="50" height="50"/></svg>'
 const FILE_SOURCE = 'title Order Checkout\nevent Order Placed [620, 300]'
@@ -35,7 +36,7 @@ function findButton(label: string): HTMLButtonElement | undefined {
 describe('EventStormingModeler.vue', () => {
   let wrapper: VueWrapper
 
-  function mountModeler(props: { eventStormingFilePath?: string, theme?: 'light' | 'dark' } = { eventStormingFilePath: 'checkout.storm' }) {
+  function mountModeler(props: { eventStormingFilePath?: string, theme?: 'light' | 'dark', frame?: TileFrame } = { eventStormingFilePath: 'checkout.storm' }) {
     wrapper = mount(EventStormingModeler, { attachTo: document.body, props })
   }
 
@@ -170,5 +171,12 @@ describe('EventStormingModeler.vue', () => {
 
     const [{ container }] = MockModeler.mock.calls[0]
     expect(container.hasAttribute('data-cd-theme')).toBe(false)
+  })
+
+  it('drops its card with frame="none"', async () => {
+    mountModeler({ eventStormingFilePath: 'checkout.storm', frame: 'none' })
+
+    expect(wrapper.classes()).toContain('diagram-tile--frameless')
+    expect(wrapper.classes()).not.toContain('diagram-tile--card')
   })
 })

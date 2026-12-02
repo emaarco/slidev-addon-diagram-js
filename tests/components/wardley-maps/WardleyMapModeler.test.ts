@@ -16,6 +16,7 @@ vi.mock('@miragon/wardley-renderer', () => ({ Viewer: MockViewer, Modeler: MockM
 vi.mock('@slidev/client', () => ({ onSlideEnter: vi.fn() }))
 
 import WardleyMapModeler from '../../../components/wardley-maps/WardleyMapModeler.vue'
+import type { TileFrame } from '../../../src/shared/lib/TileFrame'
 
 const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="50" height="50"/></svg>'
 const FILE_SOURCE = 'title Tea Shop\ncomponent Kettle [0.43, 0.35]'
@@ -35,7 +36,7 @@ function findButton(label: string): HTMLButtonElement | undefined {
 describe('WardleyMapModeler.vue', () => {
   let wrapper: VueWrapper
 
-  function mountModeler(props: { wardleyMapFilePath?: string, theme?: 'light' | 'dark' } = { wardleyMapFilePath: 'tea-shop.owm' }) {
+  function mountModeler(props: { wardleyMapFilePath?: string, theme?: 'light' | 'dark', frame?: TileFrame } = { wardleyMapFilePath: 'tea-shop.owm' }) {
     wrapper = mount(WardleyMapModeler, { attachTo: document.body, props })
   }
 
@@ -178,5 +179,12 @@ describe('WardleyMapModeler.vue', () => {
 
     const [{ container }] = MockModeler.mock.calls[0]
     expect(container.hasAttribute('data-cd-theme')).toBe(false)
+  })
+
+  it('drops its card with frame="none"', async () => {
+    mountModeler({ wardleyMapFilePath: 'tea-shop.owm', frame: 'none' })
+
+    expect(wrapper.classes()).toContain('diagram-tile--frameless')
+    expect(wrapper.classes()).not.toContain('diagram-tile--card')
   })
 })

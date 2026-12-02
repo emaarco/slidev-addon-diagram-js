@@ -245,4 +245,11 @@ describe('DmnTable.vue', () => {
 
     expect(viewer.destroy).toHaveBeenCalledOnce()
   })
+
+  it('drops its card with frame="none"', async () => {
+    const wrapper = mountTable({ frame: 'none' })
+
+    expect(wrapper.classes()).toContain('diagram-tile--frameless')
+    expect(wrapper.classes()).not.toContain('diagram-tile--card')
+  })
 })

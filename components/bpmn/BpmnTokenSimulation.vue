@@ -1,5 +1,11 @@
 <template>
-  <div class="bpmn-token-simulation" :class="{ 'diagram-theme-dark': theme === 'dark' }" :style="{ width: props.width, height: containerHeight }">
+  <DiagramTile
+    ref="tileRef"
+    class="bpmn-token-simulation"
+    :frame="props.frame"
+    :theme="theme"
+    :style="{ width: props.width, height: containerHeight }"
+  >
     <LiveDiagram
       :notation="notation"
       :filePath="props.bpmnFilePath"
@@ -12,7 +18,7 @@
       v-if="props.fullscreen && renderedSource !== null"
       title="Open in fullscreen"
       label="Expand"
-      :position="{ top: '20px', right: '20px', zIndex: 10 }"
+      :position="{ top: TILE_INSET, right: TILE_INSET, zIndex: 10 }"
       @click="openFullscreen"
     >
       <template #icon>
@@ -39,7 +45,7 @@
         </ToolbarButton>
       </template>
     </FullscreenOverlay>
-  </div>
+  </DiagramTile>
 </template>
 
 <script setup lang="ts">
@@ -52,6 +58,8 @@ import { DiagramFileLoader } from '../../src/shared/lib/DiagramFileLoader'
 import { EmbeddedViewer } from '../../src/shared/lib/EmbeddedViewer'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
+import { TILE_INSET, type TileFrame } from '../../src/shared/lib/TileFrame'
+import DiagramTile from '../../src/shared/ui/DiagramTile.vue'
 import FullscreenOverlay from '../../src/shared/ui/FullscreenOverlay.vue'
 import LiveDiagram from '../../src/shared/ui/LiveDiagram.vue'
 import ToolbarButton from '../../src/shared/ui/ToolbarButton.vue'
@@ -65,6 +73,7 @@ const props = withDefaults(defineProps<{
   engine?: Engine
   scenariosFilePath?: string
   theme?: DiagramThemeName
+  frame?: TileFrame
 }>(), {
   width: '100%',
   height: 'auto',
@@ -88,9 +97,11 @@ const renderedSource = ref<string | null>(null)
 const isFullscreen = ref(false)
 const fullscreenContainerRef = ref<HTMLDivElement | null>(null)
 let fullscreenViewer: EmbeddedViewer | null = null
+const tileRef = ref<InstanceType<typeof DiagramTile> | null>(null)
 
 function rememberRenderedSource(source: string): void {
   renderedSource.value = source
+  void tileRef.value?.shrinkToDrawnDiagram()
 }
 
 async function openFullscreen(): Promise<void> {

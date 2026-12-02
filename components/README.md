@@ -57,3 +57,63 @@ end users should mount it directly.
 | `wardley-maps/WardleyMapModeler.vue` | Preview plus fullscreen Wardley Map modeler |
 | `event-storming/EventStorming.vue` | Static SVG rendering of an Event Storming board |
 | `event-storming/EventStormingModeler.vue` | Preview plus fullscreen Event Storming modeler |
+
+## Frame and accent
+
+The interactive components (`BpmnModeler`, `BpmnTokenSimulation`,
+`BpmnPathSimulation`, `DmnModeler`, `DmnTable`, `DmnSimulate`,
+`TeamTopologiesModeler`, `WardleyMapModeler`, `EventStormingModeler`) draw
+their diagram and controls in one tile. Out of the box the tile draws a quiet
+card from the deck's text colour, so it fits any Slidev theme, light or dark:
+
+- background `color-mix(in srgb, currentColor 2.5%, transparent)`
+- border `1px solid color-mix(in srgb, currentColor 13%, transparent)`
+- radius `12px`, no shadow, controls (Edit, Expand) `8px` from the edges
+
+Restyle it from your deck's `style.css`, no `:deep` or `!important` needed:
+
+| Variable | Default |
+|---|---|
+| `--diagram-js-tile-background` | the 2.5% tint above |
+| `--diagram-js-tile-border` | the 13% line above |
+| `--diagram-js-tile-radius` | `12px` |
+| `--diagram-js-tile-shadow` | `none` |
+| `--diagram-js-tile-inset` | `8px`: distance of the controls to the tile's edges |
+| `--diagram-js-accent` | see below |
+
+```css
+/* A layout that frames diagrams itself: no card inside its frame. */
+.my-diagram-frame {
+  --diagram-js-tile-background: transparent;
+  --diagram-js-tile-border: none;
+  --diagram-js-tile-shadow: none;
+}
+```
+
+**`frame` prop.** `frame="card"` (default) draws the card. `frame="none"` drops
+it and shrinks the tile to the width of the drawn diagram, centred, so the
+controls sit at the diagram's corners. Where the diagram already fills the
+width (a wide diagram, the decision tables of `DmnTable` and `DmnSimulate`),
+`none` only drops the card. The bpmn.io watermark stays visible either way.
+
+**Accent.** The Edit and Expand icons, the path simulation's marked path,
+slider, checkboxes and focus ring, and `DmnSimulate`'s Simulate button take
+the tile's accent:
+
+```
+--diagram-js-accent → --miragon-blue → --slidev-theme-primary → #335DE5
+```
+
+(on a dark tile `--miragon-blue-bright` and `#6B8AFF`). Set
+`--diagram-js-accent` to choose it. Without it, a deck with the Miragon
+toolkit stays Miragon blue, and any other deck gets its theme's primary.
+The toolkit's blue comes first because Slidev core always defines
+`--slidev-theme-primary` (`#3ab9d5`) and the toolkit does not set it.
+Status colours stay: amber warnings, DMN's green matched rule, the token
+simulation's instance colours. The fullscreen modelers keep their own
+(Miragon) colours.
+
+The Miragon toolkit's `DiagramFrame` (layouts `bpmn`, `dmn`, `mermaid`)
+already is a frame. Until the toolkit turns the tile's card off itself, add
+the rule above with `.mg-frame` as the selector to the deck's `style.css`, as
+this repo's example deck does.

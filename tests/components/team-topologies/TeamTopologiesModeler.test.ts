@@ -17,6 +17,7 @@ vi.mock('@slidev/client', () => ({ onSlideEnter: vi.fn() }))
 
 import { emptyDocument, parseDocument, serializeDocument } from '@miragon/team-topologies-schema-model'
 import TeamTopologiesModeler from '../../../components/team-topologies/TeamTopologiesModeler.vue'
+import type { TileFrame } from '../../../src/shared/lib/TileFrame'
 
 const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="50" height="50"/></svg>'
 const FILE_DOCUMENT = emptyDocument('Online shop')
@@ -37,7 +38,7 @@ function findButton(label: string): HTMLButtonElement | undefined {
 describe('TeamTopologiesModeler.vue', () => {
   let wrapper: VueWrapper
 
-  function mountModeler(props: { teamTopologiesFilePath?: string, theme?: 'light' | 'dark' } = { teamTopologiesFilePath: 'teams.tt' }) {
+  function mountModeler(props: { teamTopologiesFilePath?: string, theme?: 'light' | 'dark', frame?: TileFrame } = { teamTopologiesFilePath: 'teams.tt' }) {
     wrapper = mount(TeamTopologiesModeler, { attachTo: document.body, props })
   }
 
@@ -168,5 +169,12 @@ describe('TeamTopologiesModeler.vue', () => {
 
     const [{ container }] = MockModeler.mock.calls[0]
     expect(container.hasAttribute('data-cd-theme')).toBe(false)
+  })
+
+  it('drops its card with frame="none"', async () => {
+    mountModeler({ teamTopologiesFilePath: 'teams.tt', frame: 'none' })
+
+    expect(wrapper.classes()).toContain('diagram-tile--frameless')
+    expect(wrapper.classes()).not.toContain('diagram-tile--card')
   })
 })
