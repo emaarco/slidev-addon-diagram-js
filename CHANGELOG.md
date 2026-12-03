@@ -26,6 +26,14 @@
 
 * deploy live demo to GitHub Pages ([#27](https://github.com/emaarco/slidev-addon-bpmn/issues/27)) ([31b93b5](https://github.com/emaarco/slidev-addon-bpmn/commit/31b93b5a2af1899027dff55001e8b58e93099156))
 
+## [2.18.0](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.17.0...v2.18.0) (2026-12-03)
+
+
+### Features
+
+* frame the interactive tile and follow the theme accent ([#231](https://github.com/emaarco/slidev-addon-diagram-js/issues/231)) ([9d6cd25](https://github.com/emaarco/slidev-addon-diagram-js/commit/9d6cd25f1c29e374869ad35c140fb135a8bd6ce2)), closes [#230](https://github.com/emaarco/slidev-addon-diagram-js/issues/230)
+* zoom from group to group of a BPMN process with BpmnExplore ([#233](https://github.com/emaarco/slidev-addon-diagram-js/issues/233)) ([1af7dfa](https://github.com/emaarco/slidev-addon-diagram-js/commit/1af7dfa7040419a93322a35618686c43fec28cdc))
+
 ## [2.17.0](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.16.0...v2.17.0) (2026-12-02)
 
 
