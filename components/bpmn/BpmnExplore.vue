@@ -13,7 +13,7 @@
       :height="props.height"
       @rendered="exploreShownViewer"
     />
-    <p v-if="props.steps.length" class="bpmn-explore-caption">{{ caption }}</p>
+    <p v-if="caption" class="bpmn-explore-caption">{{ caption }}</p>
     <p v-if="focusError" class="bpmn-explore-error">{{ focusError }}</p>
   </DiagramTile>
 </template>
@@ -109,7 +109,6 @@ function focusCurrentShot(durationMs: number): void {
 }
 
 .bpmn-explore-caption {
-  min-height: 1.5em;
   margin: 4px 0 0;
   text-align: center;
   font-size: 0.9em;

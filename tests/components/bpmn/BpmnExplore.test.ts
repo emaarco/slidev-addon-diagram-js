@@ -103,12 +103,12 @@ describe('BpmnExplore.vue', () => {
     vi.unstubAllGlobals()
   })
 
-  it('shows the whole process before the first click', async () => {
+  it('shows the whole process before the first click, without a caption line', async () => {
     const wrapper = await mountRendered()
 
     expect(viewbox()).toEqual(OVERVIEW)
     expect(dimmed()).toEqual([])
-    expect(wrapper.find('.bpmn-explore-caption').text()).toBe('')
+    expect(wrapper.find('.bpmn-explore-caption').exists()).toBe(false)
   })
 
   it('frames one group per click, with its caption below the diagram', async () => {
@@ -132,7 +132,7 @@ describe('BpmnExplore.vue', () => {
 
     expect(viewbox()).toEqual(OVERVIEW)
     expect(dimmed()).toEqual([])
-    expect(wrapper.find('.bpmn-explore-caption').text()).toBe('')
+    expect(wrapper.find('.bpmn-explore-caption').exists()).toBe(false)
   })
 
   it('names a group by its caption or its id, and shows the whole process for all', async () => {
@@ -146,7 +146,7 @@ describe('BpmnExplore.vue', () => {
 
     await click(3)
     expect(viewbox()).toEqual(OVERVIEW)
-    expect(wrapper.find('.bpmn-explore-caption').text()).toBe('')
+    expect(wrapper.find('.bpmn-explore-caption').exists()).toBe(false)
   })
 
   it('keeps the last shot when the slide has more clicks than shots', async () => {

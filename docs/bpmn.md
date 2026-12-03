@@ -114,7 +114,7 @@ The controls sit in a strip below the diagram, in the deck's font, and diagram a
 
 ## `<BpmnExplore>` — Walk through a process
 
-Turns a long process into a camera ride: the slide starts with the whole process, and every slide click zooms to the `bpmn:Group` its step names and fades everything outside it. The group's caption (its category value) runs below the diagram, and a click back zooms out again. The groups only frame the shots: they are not drawn, so draw them in any modeler around the parts you want to show. Since the shots are read from the model, they still fit after a re-layout.
+Turns a long process into a camera ride: the slide starts with the whole process, and every slide click zooms to the `bpmn:Group` its step names and fades everything outside it. The group's caption (its category value) runs below the diagram, in a line that is only there while a group with a caption is framed, and a click back zooms out again. The groups only frame the shots: they are not drawn, so draw them in any modeler around the parts you want to show. Since the shots are read from the model, they still fit after a re-layout.
 
 ```vue
 <BpmnExplore bpmnFilePath="./bike-order-groups.bpmn" height="300px" :steps="['Credit check', 'Manual review', 'Extras', 'all']" />
