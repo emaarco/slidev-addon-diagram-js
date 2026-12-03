@@ -32,7 +32,7 @@ enableAutoUnmount(afterEach)
 
 const DIMMED = 'bpmn-explore-dimmed'
 // The whole process and group Order in the fake's 800×500 canvas (see BpmnExploreNotation.test.ts).
-const OVERVIEW = { x: -50, y: -93.75, width: 1100, height: 687.5 }
+const OVERVIEW = { x: -25, y: -78.125, width: 1050, height: 656.25 }
 const ORDER_SHOT = { x: 50, y: 25, width: 400, height: 250 }
 // Group Payment (500, 50, 300×200), centred on (650, 150).
 const PAYMENT_SHOT = { x: 450, y: 25, width: 400, height: 250 }
@@ -103,40 +103,37 @@ describe('BpmnExplore.vue', () => {
     vi.unstubAllGlobals()
   })
 
-  it('shows the whole process before the first click, without a caption line', async () => {
-    const wrapper = await mountRendered()
+  it('shows the whole process before the first click', async () => {
+    await mountRendered()
 
     expect(viewbox()).toEqual(OVERVIEW)
     expect(dimmed()).toEqual([])
-    expect(wrapper.find('.bpmn-explore-caption').exists()).toBe(false)
   })
 
-  it('frames one group per click, with its caption below the diagram', async () => {
+  it('frames one group per click and draws nothing but the diagram', async () => {
     const wrapper = await mountRendered({ transition: 0 })
 
     await click(1)
     expect(viewbox()).toEqual(ORDER_SHOT)
     expect(dimmed()).toContain('Task_Pay')
-    expect(wrapper.find('.bpmn-explore-caption').text()).toBe('Order')
 
     await click(3)
     expect(viewbox()).toEqual(PAYMENT_SHOT)
-    expect(wrapper.find('.bpmn-explore-caption').text()).toBe('Payment')
+    expect(wrapper.find('.bpmn-explore > :not(.live-diagram)').exists()).toBe(false)
   })
 
   it('shows the whole process again on a click back to the start', async () => {
-    const wrapper = await mountRendered({ transition: 0 })
+    await mountRendered({ transition: 0 })
     await click(1)
 
     await click(0)
 
     expect(viewbox()).toEqual(OVERVIEW)
     expect(dimmed()).toEqual([])
-    expect(wrapper.find('.bpmn-explore-caption').exists()).toBe(false)
   })
 
   it('names a group by its caption or its id, and shows the whole process for all', async () => {
-    const wrapper = await mountRendered({ transition: 0, steps: ['Payment', 'Group_Order', 'all'] })
+    await mountRendered({ transition: 0, steps: ['Payment', 'Group_Order', 'all'] })
 
     await click(1)
     expect(viewbox()).toEqual(PAYMENT_SHOT)
@@ -146,7 +143,6 @@ describe('BpmnExplore.vue', () => {
 
     await click(3)
     expect(viewbox()).toEqual(OVERVIEW)
-    expect(wrapper.find('.bpmn-explore-caption').exists()).toBe(false)
   })
 
   it('keeps the last shot when the slide has more clicks than shots', async () => {
@@ -220,11 +216,10 @@ describe('BpmnExplore.vue', () => {
     })
 
     it('registers no clicks without steps and shows the whole process', async () => {
-      const wrapper = await mountRendered({ steps: [] })
+      await mountRendered({ steps: [] })
 
       expect(slide.register).not.toHaveBeenCalled()
       expect(viewbox()).toEqual(OVERVIEW)
-      expect(wrapper.find('.bpmn-explore-caption').exists()).toBe(false)
     })
 
     it('unregisters its clicks when it is unmounted', async () => {

@@ -266,7 +266,8 @@ implementing `StaticNotation` and `ModelerNotation`.
   arrow keys reach the modeler without changing the slide.
 - Diagram file paths are resolved relative to `window.location.origin + import.meta.env.BASE_URL`
   (`src/shared/lib/utils/resolveWithinBase.ts`).
-- `fitDiagram` lets a small diagram grow up to 2× by default. BPMN components expose that cap as
+- `fitDiagram` pads a diagram by 5% of its shorter side (of the longer one, a wide and flat process lost a quarter of a
+  flat canvas to the pad) and lets a small diagram grow up to 2× by default. BPMN components expose that cap as
   the `maxScale` prop; the DMN DRD preview passes `1` so it is never enlarged past its native size.
 - **Theme follows the deck:** without a `theme` prop, `DocumentTheme` resolves the theme from the
   `dark` class on `<html>` (Slidev's dark mode) and watches it with a `MutationObserver`. Each

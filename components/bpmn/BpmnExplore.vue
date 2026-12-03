@@ -13,7 +13,6 @@
       :height="props.height"
       @rendered="exploreShownViewer"
     />
-    <p v-if="caption" class="bpmn-explore-caption">{{ caption }}</p>
     <p v-if="focusError" class="bpmn-explore-error">{{ focusError }}</p>
   </DiagramTile>
 </template>
@@ -62,7 +61,6 @@ const notation = computed(() => new BpmnExploreNotation({
   onShown: (viewer) => { shownViewer = viewer },
 }))
 
-const caption = ref<string | null>(null)
 const focusError = ref<string | null>(null)
 const tileRef = ref<InstanceType<typeof DiagramTile> | null>(null)
 
@@ -94,7 +92,7 @@ async function exploreShownViewer(): Promise<void> {
 function focusCurrentShot(durationMs: number): void {
   if (!exploredViewer) return
   try {
-    caption.value = exploredViewer.focus(shots.value.at(slide?.$clicks.value ?? 0), durationMs)
+    exploredViewer.focus(shots.value.at(slide?.$clicks.value ?? 0), durationMs)
     focusError.value = null
   } catch (error) {
     focusError.value = error instanceof Error ? error.message : String(error)
@@ -106,12 +104,6 @@ function focusCurrentShot(durationMs: number): void {
 .bpmn-explore {
   display: flex;
   flex-direction: column;
-}
-
-.bpmn-explore-caption {
-  margin: 4px 0 0;
-  text-align: center;
-  font-size: 0.9em;
 }
 
 .bpmn-explore-error {

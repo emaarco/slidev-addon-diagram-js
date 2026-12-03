@@ -226,10 +226,10 @@ eyebrow: Bpmn-Explore
 accent: blue
 ---
 
-Each click zooms to a `bpmn:Group`, which stays hidden; its caption runs below.
+Each click zooms to a `bpmn:Group`, which only frames the shot and stays hidden.
 
 <DiagramFrame padding="compact">
-<BpmnExplore bpmnFilePath="/bike-order-groups.bpmn" :steps="['Credit check', 'Manual review', 'Extras', 'all']" height="220px" />
+<BpmnExplore bpmnFilePath="/bike-order-groups.bpmn" :steps="['Credit check', 'Manual review', 'Extras', 'all']" height="254px" />
 </DiagramFrame>
 
 ---

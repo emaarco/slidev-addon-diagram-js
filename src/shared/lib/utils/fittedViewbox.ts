@@ -10,7 +10,8 @@ export interface CanvasSize {
   height: number
 }
 
-// Centre the bounds with a pad on every side, proportional to their larger dimension.
+// Centre the bounds with a pad on every side, proportional to their shorter side: a pad from the longer side would take a
+// wide and flat process a large share of the canvas height.
 const DIAGRAM_PADDING_RATIO = 0.05
 
 // Default cap on how far a diagram may be enlarged past its native pixel size.
@@ -30,7 +31,7 @@ export function fittedViewbox(
   if (!bounds.width || !bounds.height || !outer.width || !outer.height) return null
 
   // 1. Pad the bounds proportionally on every side.
-  const pad = Math.max(bounds.width, bounds.height) * ratio
+  const pad = Math.min(bounds.width, bounds.height) * ratio
   let x = bounds.x - pad
   let y = bounds.y - pad
   let width = bounds.width + pad * 2

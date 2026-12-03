@@ -53,16 +53,14 @@ export class BpmnExploreViewer extends BpmnLiveViewer {
 
   /**
    * Frames the group `step` names and dims what lies outside it, or shows the whole process for `'all'`. Moves the
-   * camera and fades over `durationMs`. Returns the group's caption. Throws before changing the view when the process
-   * has no such group.
+   * camera and fades over `durationMs`. Throws before changing the view when the process has no such group.
    */
-  focus(step: ExploreStep, durationMs: number): string | null {
+  focus(step: ExploreStep, durationMs: number): void {
     const group = step === 'all' ? null : this.groups.named(step)
     this.focusedGroup = group
     this.container.style.setProperty(FADE_DURATION_PROPERTY, `${durationMs}ms`)
     this.dim(group)
     this.moveCamera(durationMs)
-    return group?.caption ?? null
   }
 
   // Keeps the framed group, or the whole process, in view when the canvas changes its size.

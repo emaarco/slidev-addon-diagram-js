@@ -11,8 +11,8 @@ import { fakeGroupedRegistry } from './fakeGroupedRegistry'
 const DIMMED = 'bpmn-explore-dimmed'
 const HIDDEN_GROUP = 'bpmn-explore-group'
 
-// The whole process (inner 1000×500) in the 800×500 canvas, padded by 5%.
-const OVERVIEW = { x: -50, y: -93.75, width: 1100, height: 687.5 }
+// The whole process (inner 1000×500) in the 800×500 canvas, padded by 5% of its height.
+const OVERVIEW = { x: -25, y: -78.125, width: 1050, height: 656.25 }
 // Group Order (100, 50, 300×200), padded and capped at 2×, centred on (250, 150).
 const ORDER_SHOT = { x: 50, y: 25, width: 400, height: 250 }
 
@@ -73,9 +73,8 @@ describe('BpmnExploreViewer', () => {
   it.each([['caption', 'Order'], ['id', 'Group_Order']])('frames a group named by its %s and dims what lies outside it', async (_, step) => {
     const viewer = await showViewer()
 
-    const caption = viewer.focus(step, 0)
+    viewer.focus(step, 0)
 
-    expect(caption).toBe('Order')
     expect(bpmnJs.lastViewer().fittedViewbox()).toEqual(ORDER_SHOT)
     expect(bpmnJs.lastViewer().canvas.marked(DIMMED)).toEqual([
       'Event_End', 'Event_End_label', 'Flow_Check_Pay', 'Flow_Pay_End', 'Task_Pay', 'Task_Ship',
@@ -86,9 +85,8 @@ describe('BpmnExploreViewer', () => {
     const viewer = await showViewer()
     viewer.focus('Order', 0)
 
-    const caption = viewer.focus('all', 0)
+    viewer.focus('all', 0)
 
-    expect(caption).toBeNull()
     expect(bpmnJs.lastViewer().fittedViewbox()).toEqual(OVERVIEW)
     expect(bpmnJs.lastViewer().canvas.marked(DIMMED)).toEqual([])
   })

@@ -39,14 +39,14 @@ describe('fitDiagram', () => {
 
     fitDiagram(canvas)
 
-    // pad = 2000 * 0.05 = 100. Padded box: x=-100 y=-100 w=2200 h=1200.
-    // outerAspect 2, boxAspect 1.83 → expand width. newWidth = 1200 * 2 = 2400.
-    // x shifts by -(2400-2200)/2 = -100 → x = -200.
+    // pad = 1000 * 0.05 = 50 (the shorter side). Padded box: x=-50 y=-50 w=2100 h=1100.
+    // outerAspect 2, boxAspect 1.91 → expand width. newWidth = 1100 * 2 = 2200.
+    // x shifts by -(2200-2100)/2 = -50 → x = -100.
     expect(canvas._setter).toHaveBeenLastCalledWith({
-      x: -200,
-      y: -100,
-      width: 2400,
-      height: 1200,
+      x: -100,
+      y: -50,
+      width: 2200,
+      height: 1100,
     })
   })
 
@@ -59,14 +59,14 @@ describe('fitDiagram', () => {
 
     fitDiagram(canvas)
 
-    // pad = 1000 * 0.05 = 50. Padded box: x=-50 y=-50 w=1100 h=200.
-    // outerAspect 1, boxAspect 5.5. newHeight = 1100/1 = 1100.
-    // y shifts by -(1100-200)/2 = -450 → y = -50 - 450 = -500.
+    // pad = 100 * 0.05 = 5 (the shorter side). Padded box: x=-5 y=-5 w=1010 h=110.
+    // outerAspect 1, boxAspect 9.18. newHeight = 1010/1 = 1010.
+    // y shifts by -(1010-110)/2 = -450 → y = -5 - 450 = -455.
     expect(canvas._setter).toHaveBeenLastCalledWith({
-      x: -50,
-      y: -500,
-      width: 1100,
-      height: 1100,
+      x: -5,
+      y: -455,
+      width: 1010,
+      height: 1010,
     })
   })
 
@@ -108,7 +108,7 @@ describe('fitDiagram', () => {
 
   it('enlarges a small-but-real diagram to fill the card (up to the cap)', () => {
     // Regression guard: a 560×224 process smaller than its 1000×500 pane must scale UP
-    // to fill it — old MAX_SCALE=1 clamped to native 1× (width 1000); the 2× cap lets ~1.62 apply.
+    // to fill it — old MAX_SCALE=1 clamped to native 1× (width 1000); the 2× cap lets ~1.72 apply.
     const canvas = createCanvas(
       { x: 0, y: 0, width: 560, height: 224 },
       { width: 1000, height: 500 },
@@ -116,16 +116,16 @@ describe('fitDiagram', () => {
 
     fitDiagram(canvas)
 
-    // pad=28 → box 616×280. fitScale min(1.62, 1.79)=1.62 (<2, no clamp).
-    // boxAspect 2.2 > outerAspect 2 → expand height to 616/2=308, y=-28-14=-42.
+    // pad=11.2 → box 582.4×246.4. fitScale min(1.72, 2.03)=1.72 (<2, no clamp).
+    // boxAspect 2.36 > outerAspect 2 → expand height to 582.4/2=291.2, y=-11.2-22.4=-33.6.
     expect(canvas._setter).toHaveBeenLastCalledWith({
-      x: -28,
-      y: -42,
-      width: 616,
-      height: 308,
+      x: expect.closeTo(-11.2),
+      y: expect.closeTo(-33.6),
+      width: expect.closeTo(582.4),
+      height: expect.closeTo(291.2),
     })
 
-    // Genuinely enlarged: viewbox width 616 < outer 1000 → zoom ~1.62×, not native 1×.
+    // Genuinely enlarged: viewbox width 582.4 < outer 1000 → zoom ~1.72×, not native 1×.
     const [box] = canvas._setter.mock.calls.at(-1) as [Box]
     expect(box.width).toBeLessThan(1000)
   })
