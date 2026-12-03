@@ -76,3 +76,19 @@
 .diagram-theme-dark {
   --bds-path-taken: #6b8aff;
 }
+
+/* BpmnExplore: the groups only frame the shots and are not drawn; what lies outside the framed group fades over the
+   camera's move, which BpmnExploreViewer sets on its container (0ms where the camera jumps: overview, export,
+   reduced motion, a slide opened at a click).
+   diagram-js writes display: block inline on every element, so hiding a group takes !important. */
+.djs-element.bpmn-explore-group {
+  display: none !important;
+}
+
+.djs-element.bpmn-explore-dimmed {
+  opacity: 0.2;
+}
+
+.bpmn-explore .djs-element {
+  transition: opacity var(--bpmn-explore-transition, 0ms) ease-in-out;
+}

@@ -30,7 +30,7 @@ accent: blue
 
 | Notation | Static | Simulation | Modeler |
 |---|---|---|---|
-| BPMN | `Bpmn` | `BpmnTokenSimulation`<br>`BpmnPathSimulation` | `BpmnModeler` |
+| BPMN | `Bpmn` | `BpmnTokenSimulation`<br>`BpmnPathSimulation`<br>`BpmnExplore` | `BpmnModeler` |
 | DMN | `DmnDrd`, `DmnTable` | `DmnSimulate` | `DmnModeler` |
 | Team Topologies | `TeamTopologies` | | `TeamTopologiesModeler` |
 | Wardley Maps | `WardleyMap` | `WardleyMapExplore` | `WardleyMapModeler` |
@@ -218,6 +218,19 @@ accent: blue
 - No token simulation, so it fits a **column**
 
 </SplitView>
+
+---
+layout: content
+title: Walk through a process
+eyebrow: Bpmn-Explore
+accent: blue
+---
+
+Each click zooms to a `bpmn:Group`, which stays hidden; its caption runs below.
+
+<DiagramFrame padding="compact">
+<BpmnExplore bpmnFilePath="/bike-order-groups.bpmn" :steps="['Credit check', 'Manual review', 'Extras', 'all']" height="220px" />
+</DiagramFrame>
 
 ---
 layout: content

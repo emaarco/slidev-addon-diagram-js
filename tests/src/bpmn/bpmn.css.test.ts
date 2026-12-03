@@ -19,4 +19,10 @@ describe('bpmn.css', () => {
   it('draws the simulated path in the lighter Miragon blue on the dark theme', () => {
     expect(bpmnCss).toMatch(/\.diagram-theme-dark \{\s*--bds-path-taken: #6b8aff;/)
   })
+
+  it('hides the groups a BpmnExplore walks through and fades what lies outside the framed one over its transition', () => {
+    expect(bpmnCss).toMatch(/\.djs-element\.bpmn-explore-group \{\s*display: none !important;/)
+    expect(bpmnCss).toMatch(/\.djs-element\.bpmn-explore-dimmed \{\s*opacity: 0\.2;/)
+    expect(bpmnCss).toMatch(/\.bpmn-explore \.djs-element \{\s*transition: opacity var\(--bpmn-explore-transition, 0ms\)/)
+  })
 })

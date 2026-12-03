@@ -13,7 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint:deps": "depcruise components src --config .dependency-cruiser.cjs --output-type err",
-    "lint:bpmn": "bpmnlint public/newsletter.bpmn public/bike-order.bpmn && bpmnlint -c .bpmnlintrc.camunda7.json public/loan-approval.bpmn",
+    "lint:bpmn": "bpmnlint public/newsletter.bpmn public/bike-order.bpmn public/bike-order-groups.bpmn && bpmnlint -c .bpmnlintrc.camunda7.json public/loan-approval.bpmn",
     "knip": "knip",
     "knip:fix": "knip --fix",
     "lint": "oxlint components src setup"

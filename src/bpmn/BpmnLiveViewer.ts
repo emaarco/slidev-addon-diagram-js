@@ -8,7 +8,7 @@ export class BpmnLiveViewer implements LiveViewer {
   constructor(
     protected readonly container: HTMLElement,
     viewerOptions: Record<string, unknown>,
-    private readonly maxScale?: number,
+    protected readonly maxScale?: number,
   ) {
     this.viewer = new BpmnViewer({ container, ...viewerOptions })
   }

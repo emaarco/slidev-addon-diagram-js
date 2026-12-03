@@ -10,6 +10,9 @@ const LARGE_DIAGRAM: Viewbox = {
   outer: { width: 800, height: 500 },
 }
 
+// The root element of every fake diagram: the process.
+export const ROOT_ELEMENT = { id: 'Process_1' }
+
 export const SMALL_DIAGRAM: Viewbox = {
   inner: { x: 0, y: 0, width: 100, height: 50 },
   outer: { width: 800, height: 500 },
@@ -46,9 +49,15 @@ export type FakeBpmnDiagram = ReturnType<typeof createFakeBpmnDiagram>
 
 function createFakeBpmnDiagram(options: Record<string, any>) {
   const listeners = new Map<string, Array<() => void>>()
+  const markers = new Map<string, Set<string>>()
   const canvas = {
     resized: vi.fn(),
     viewbox: vi.fn((box?: object) => (box ? undefined : bpmnJs.viewbox)),
+    getRootElement: vi.fn(() => ROOT_ELEMENT),
+    addMarker: vi.fn((id: string, marker: string) => { markers.set(marker, (markers.get(marker) ?? new Set()).add(id)) }),
+    removeMarker: vi.fn((id: string, marker: string) => { markers.get(marker)?.delete(id) }),
+    // The ids that carry `marker`, sorted.
+    marked: (marker: string): string[] => [...(markers.get(marker) ?? [])].sort(),
   }
   const transactionBoundaries = { show: vi.fn() }
   const eventBus = {
