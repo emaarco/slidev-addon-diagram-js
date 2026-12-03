@@ -27,7 +27,7 @@ Each notation has a static viewer for exports and a modeler for live editing; it
 
 | Notation | File | Components | Docs |
 |---|---|---|---|
-| BPMN 2.0 | `.bpmn` | `<Bpmn>`, `<BpmnTokenSimulation>`, `<BpmnPathSimulation>`, `<BpmnModeler>` | [BPMN](./docs/bpmn.md) |
+| BPMN 2.0 | `.bpmn` | `<Bpmn>`, `<BpmnTokenSimulation>`, `<BpmnPathSimulation>`, `<BpmnExplore>`, `<BpmnModeler>` | [BPMN](./docs/bpmn.md) |
 | DMN 1.3 | `.dmn` | `<DmnDrd>`, `<DmnTable>`, `<DmnSimulate>`, `<DmnModeler>` | [DMN](./docs/dmn.md) |
 | Team Topologies | `.tt` | `<TeamTopologies>`, `<TeamTopologiesModeler>` | [Team Topologies](./docs/team-topologies.md) |
 | Wardley Maps | `.owm` | `<WardleyMap>`, `<WardleyMapExplore>`, `<WardleyMapModeler>` | [Wardley Maps](./docs/wardley-maps.md) |

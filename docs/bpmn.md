@@ -4,7 +4,7 @@
 
 ![Example BPMN diagram in Slidev](./bpmn-example.png)
 
-Four components for BPMN 2.0 processes: a static viewer for exports, an animated token simulation for walkthroughs, a path simulation for what-if questions, and a live modeler for workshops.
+Five components for BPMN 2.0 processes: a static viewer for exports, an animated token simulation for walkthroughs, a path simulation for what-if questions, a camera that walks through a process group by group, and a live modeler for workshops.
 
 ## `<Bpmn>` — Static viewer
 
@@ -111,6 +111,31 @@ Like the data simulation, the path follows conditional flows that leave an activ
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it and fits the tile to the drawn diagram, so the controls sit at its corners. See [Frame and accent](../components/README.md#frame-and-accent). |
 
 The controls sit in a strip below the diagram, in the deck's font, and diagram and strip share the tile's card. The path, slider, checkboxes and focus ring take the tile's accent (see [Frame and accent](../components/README.md#frame-and-accent)). To colour only the path, set `--bds-path-taken` in the component's `style` (the tile sets it from the accent, so a value on an ancestor does not reach the path); the fade of everything else is `--bds-path-skipped-opacity`. The strip takes its colours from `--bpmn-path-text`, `--bpmn-path-muted`, `--bpmn-path-line`, `--bpmn-path-outline`, `--bpmn-path-field`, `--bpmn-path-accent`, `--bpmn-path-focus`, `--bpmn-path-danger` and `--bpmn-path-danger-surface` (light defaults from the Miragon design system); set them on any ancestor to match a deck theme. `--bpmn-path-accent` and `--bpmn-path-focus` win over the tile's accent.
+
+## `<BpmnExplore>` — Walk through a process
+
+Turns a long process into a camera ride: the slide starts with the whole process, and every slide click zooms to the `bpmn:Group` its step names and fades everything outside it. A click back zooms out again. The groups only frame the shots: they are not drawn, so draw them in any modeler around the parts you want to show. Since the shots are read from the model, they still fit after a re-layout.
+
+```vue
+<BpmnExplore bpmnFilePath="./bike-order-groups.bpmn" height="300px" :steps="['Credit check', 'Manual review', 'Extras', 'all']" />
+```
+
+A step names a group by its id or its caption; `'all'` shows the whole process again. The steps set the order, so a group can come twice and the camera can zoom out in between. Slidev needs the number of clicks before the process has loaded, so the clicks come from `steps`, not from the groups of the model; without `steps` the component shows the whole process.
+
+An element lies in a group with its centre, a sequence flow with all its waypoints, and a label goes with its element; a pool, lane or sub-process around the group stays too. Whatever lies outside fades. The camera takes `transition` milliseconds from one shot to the next. It jumps in the slide overview, in the PDF and PNG export (one image per click) and when the system asks for reduced motion.
+
+**Props:**
+
+| Name | Type | Default | Description |
+|------|------|---------|-------------|
+| `bpmnFilePath` | `string` | *required* | Path to the `.bpmn` file (relative to `public/`) |
+| `steps` | `string[]` | `[]` | One per slide click: a group by id or caption, or `'all'` for the whole process. A group the process lacks is named below the diagram. |
+| `transition` | `number` | `600` | How long the camera takes from one shot to the next, in milliseconds; `0` jumps |
+| `width` | `string` | `'100%'` | Width of the component |
+| `height` | `string` | `'400px'` | Height of the diagram |
+| `maxScale` | `number` | `2` | Cap on how far the whole process or a group is enlarged past its native size |
+| `theme` | `'light' \| 'dark'` | the deck's mode | As for `<BpmnPathSimulation>`. |
+| `frame` | `'card' \| 'none'` | `'card'` | As for `<BpmnPathSimulation>`. See [Frame and accent](../components/README.md#frame-and-accent). |
 
 ## `<BpmnModeler>` — Live modeler
 

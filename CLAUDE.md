@@ -90,7 +90,9 @@ src/                    all other production code, published with the package
     lib/DarkCanvas.ts         dark theme of the Miragon renderers: repaints their light brand neutrals, follows a live modeler
     lib/DocumentTheme.ts      effective theme of a component: its `theme` prop, else the deck's mode (`html.dark`)
     lib/TileFrame.ts          the `frame` prop type (`'card' | 'none'`) and the controls' inset (`--diagram-js-tile-inset`)
-    lib/utils/                fitDiagram (pad, clamp, centre a canvas viewbox), shrinkWrapWidth, SVG and URL helpers
+    lib/Bounds.ts             a rectangle on the canvas: contains, encloses, fitted into a canvas, moved towards another
+    lib/ViewboxAnimation.ts   moves a diagram-js canvas to a viewbox frame by frame (requestAnimationFrame)
+    lib/utils/                fittedViewbox/fitDiagram (pad, clamp, centre a canvas viewbox), shrinkWrapWidth, SVG and URL helpers
     ui/StaticDiagram.vue      renders a StaticNotation from a file or a given source as SVG
     ui/LiveDiagram.vue        renders a LiveNotation in a live viewer (EmbeddedViewer + onSlideEnter)
     ui/DiagramTile.vue        root of every interactive component: card, `frame`, shrink-wrap, accent (see below)
@@ -121,7 +123,7 @@ Every component is a thin wrapper that hands a notation object to a shared UI co
 | Interface | Implemented by | Used by |
 |---|---|---|
 | `StaticNotation` — `rendering: 'static'`, `exportSvg(source, container)` | `BpmnDiagramNotation`, `DrdDiagramNotation`, `TeamTopologiesNotation`, `WardleyMapNotation`, `EventStormingNotation` | `StaticDiagram.vue` |
-| `LiveNotation` — `rendering: 'live'`, `createViewer(container)` → `LiveViewer { show, fit?, destroy }` | `BpmnModelerNotation`, `BpmnTokenSimulationNotation`, `BpmnPathSimulationNotation`, `DmnModelerNotation`, `DecisionTableNotation`, `WardleyExploreNotation` | `LiveDiagram.vue`, `EmbeddedViewer` |
+| `LiveNotation` — `rendering: 'live'`, `createViewer(container)` → `LiveViewer { show, fit?, destroy }` | `BpmnModelerNotation`, `BpmnTokenSimulationNotation`, `BpmnPathSimulationNotation`, `BpmnExploreNotation`, `DmnModelerNotation`, `DecisionTableNotation`, `WardleyExploreNotation` | `LiveDiagram.vue`, `EmbeddedViewer` |
 | `ModelerNotation` — `blankSource`, `hasPropertiesPanel?`, `openModeler(source, { canvas, propertiesPanel? })` → `ModelerSession { exportChanges, resized?, destroy }` | `BpmnModelerNotation`, `DmnModelerNotation`, the three Miragon notations | `DiagramModeler.vue` |
 
 `DiagramModeler` picks the preview from the `rendering` discriminant: a live viewer for BPMN and
@@ -157,6 +159,19 @@ and `components/wardley-maps/`.
   keep their value from `variables` or the scenarios, the diagram is unmarked (`clear()`) until a control is set, and a gateway that only waits for `missingVariables` gets no notice. `steps` registers slide clicks
   through `useSlideContext().$clicksContext`, like the toolkit's stepped `Figure`. The marked path is
   the result; only a gateway that cannot decide gets a notice below the diagram, with its reason.
+- **`BpmnExplore.vue`** — `LiveDiagram` with `BpmnExploreNotation`, the BPMN counterpart of `WardleyMapExplore`: every
+  slide click frames the `bpmn:Group` of the next of `steps` (by id or caption, `'all'` for the whole process).
+  `ExploreShots` maps a click to its step. `BpmnExploreViewer` reads the groups on import (`ExploreGroups`), hides them
+  and their labels (marker `bpmn-explore-group`, with `!important` because diagram-js writes `display: block` inline)
+  and on `focus(step, durationMs)` dims what `ExploreGroup.keepsInFocus` rejects (`bpmn-explore-dimmed`: a shape by its
+  centre unless it encloses the group, a connection by all its waypoints, a label by its `labelTarget`) and moves the
+  camera with `ViewboxAnimation` to the group's `Bounds.fittedInto(canvas)`; it
+  sets the fade's duration (`--bpmn-explore-transition`) on its container to the move's. The clicks come from `steps`, never from the groups: Slidev clamps the
+  current click to the registered total when the slide mounts, before the file has loaded, so a click count found
+  after the import breaks deep links and the export with clicks (it showed only the overview). The camera animates
+  only for `$renderContext` `slide`/`presenter` outside print mode and without `prefers-reduced-motion`; otherwise it
+  jumps, so an export shows each shot. The demo model is `public/bike-order-groups.bpmn`, a copy of the bike order with
+  groups, so the other bike-order slides draw none.
 - **`BpmnModeler.vue`** — `DiagramModeler` with `BpmnModelerNotation`. `engine` (`"zeebe"` |
   `"camunda7"`) mounts the properties panel; the engine wiring lives in `src/bpmn/engines/`
   (one `BpmnEngine` file per engine, registered in `engines/bpmnEngines.ts`, which also derives
@@ -251,7 +266,8 @@ implementing `StaticNotation` and `ModelerNotation`.
   arrow keys reach the modeler without changing the slide.
 - Diagram file paths are resolved relative to `window.location.origin + import.meta.env.BASE_URL`
   (`src/shared/lib/utils/resolveWithinBase.ts`).
-- `fitDiagram` lets a small diagram grow up to 2× by default. BPMN components expose that cap as
+- `fitDiagram` pads a diagram by 5% of its shorter side (of the longer one, a wide and flat process lost a quarter of a
+  flat canvas to the pad) and lets a small diagram grow up to 2× by default. BPMN components expose that cap as
   the `maxScale` prop; the DMN DRD preview passes `1` so it is never enlarged past its native size.
 - **Theme follows the deck:** without a `theme` prop, `DocumentTheme` resolves the theme from the
   `dark` class on `<html>` (Slidev's dark mode) and watches it with a `MutationObserver`. Each
@@ -259,7 +275,7 @@ implementing `StaticNotation` and `ModelerNotation`.
   `DmnSimulate` render the current source again with the new notation. An open fullscreen modeler
   keeps the theme it was opened with.
 - **Tile frame and accent** (`DiagramTile`): the root of `DiagramModeler` and of `BpmnTokenSimulation`,
-  `BpmnPathSimulation`, `DmnTable` and `DmnSimulate`. By default it draws a card from `currentColor`
+  `BpmnPathSimulation`, `BpmnExplore`, `DmnTable` and `DmnSimulate`. By default it draws a card from `currentColor`
   (2.5% background, 13% border, 12px radius), restyled through `--diagram-js-tile-background`, `-border`,
   `-radius`, `-shadow` and `-inset` (controls' distance to the edges, `TILE_INSET`). `frame="none"` drops the
   card and, once the parent reports a render (`shrinkToDrawnDiagram()`), sets the tile's `max-width` to the drawn

@@ -8,6 +8,7 @@ here becomes usable in any `.md` slide **without an import**:
 ```md
 <Bpmn bpmnFilePath="/diagram.bpmn" />
 <BpmnTokenSimulation bpmnFilePath="/diagram.bpmn" />
+<BpmnExplore bpmnFilePath="/diagram.bpmn" :steps="['Group_1', 'all']" />
 <BpmnModeler engine="zeebe" />
 <DmnDrd dmnFilePath="/decision.dmn" />
 <DmnTable dmnFilePath="/decision.dmn" />
@@ -45,6 +46,7 @@ end users should mount it directly.
 |---|---|
 | `bpmn/Bpmn.vue` | Static SVG rendering (off-screen render, best for PDF export) |
 | `bpmn/BpmnTokenSimulation.vue` | Interactive viewer with animated token-flow simulation |
+| `bpmn/BpmnExplore.vue` | Process walked through click by click, zooming from one `bpmn:Group` to the next |
 | `bpmn/BpmnModeler.vue` | Live BPMN modeler; optional `engine` prop mounts a properties panel |
 | `dmn/DmnDrd.vue` | Static SVG rendering of the DRD (off-screen render, best for PDF export) |
 | `dmn/DmnTable.vue` | Renders a DMN decision table directly in the DOM |
@@ -61,7 +63,7 @@ end users should mount it directly.
 ## Frame and accent
 
 The interactive components (`BpmnModeler`, `BpmnTokenSimulation`,
-`BpmnPathSimulation`, `DmnModeler`, `DmnTable`, `DmnSimulate`,
+`BpmnPathSimulation`, `BpmnExplore`, `DmnModeler`, `DmnTable`, `DmnSimulate`,
 `TeamTopologiesModeler`, `WardleyMapModeler`, `EventStormingModeler`) draw
 their diagram and controls in one tile. Out of the box the tile draws a quiet
 card from the deck's text colour, so it fits any Slidev theme, light or dark:
