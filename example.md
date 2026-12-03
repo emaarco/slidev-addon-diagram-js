@@ -229,7 +229,7 @@ accent: blue
 Each click zooms to a `bpmn:Group`, which only frames the shot and stays hidden.
 
 <DiagramFrame padding="compact">
-<BpmnExplore bpmnFilePath="/bike-order-groups.bpmn" :steps="['Credit check', 'Manual review', 'Extras', 'all']" height="254px" />
+<BpmnExplore bpmnFilePath="/bike-order-groups.bpmn" :steps="['Credit check', 'Manual review', 'Extras', 'all']" height="301px" />
 </DiagramFrame>
 
 ---
