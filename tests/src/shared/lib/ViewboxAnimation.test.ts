@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { Bounds } from '../../../../src/shared/lib/Bounds'
 import { ViewboxAnimation } from '../../../../src/shared/lib/ViewboxAnimation'
 
 type Box = { x: number; y: number; width: number; height: number }
@@ -26,8 +27,8 @@ function runFrame(time: number): void {
   frames.forEach(frame => frame(time))
 }
 
-const OVERVIEW: Box = { x: 0, y: 0, width: 1000, height: 500 }
-const GROUP: Box = { x: 400, y: 200, width: 250, height: 125 }
+const OVERVIEW = Bounds.of({ x: 0, y: 0, width: 1000, height: 500 })
+const GROUP = Bounds.of({ x: 400, y: 200, width: 250, height: 125 })
 
 describe('ViewboxAnimation', () => {
   beforeEach(() => {

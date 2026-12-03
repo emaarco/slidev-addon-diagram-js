@@ -90,6 +90,7 @@ src/                    all other production code, published with the package
     lib/DarkCanvas.ts         dark theme of the Miragon renderers: repaints their light brand neutrals, follows a live modeler
     lib/DocumentTheme.ts      effective theme of a component: its `theme` prop, else the deck's mode (`html.dark`)
     lib/TileFrame.ts          the `frame` prop type (`'card' | 'none'`) and the controls' inset (`--diagram-js-tile-inset`)
+    lib/Bounds.ts             a rectangle on the canvas: contains, encloses, fitted into a canvas, moved towards another
     lib/ViewboxAnimation.ts   moves a diagram-js canvas to a viewbox frame by frame (requestAnimationFrame)
     lib/utils/                fittedViewbox/fitDiagram (pad, clamp, centre a canvas viewbox), shrinkWrapWidth, SVG and URL helpers
     ui/StaticDiagram.vue      renders a StaticNotation from a file or a given source as SVG
@@ -160,10 +161,11 @@ and `components/wardley-maps/`.
   the result; only a gateway that cannot decide gets a notice below the diagram, with its reason.
 - **`BpmnExplore.vue`** — `LiveDiagram` with `BpmnExploreNotation`, the BPMN counterpart of `WardleyMapExplore`: every
   slide click frames the `bpmn:Group` of the next of `steps` (by id or caption, `'all'` for the whole process).
-  `BpmnExploreViewer` reads the groups on import, hides them and their labels (marker `bpmn-explore-group`, with
-  `!important` because diagram-js writes `display: block` inline) and on `focus(step, durationMs)` dims what lies
-  outside (`bpmn-explore-dimmed`: a shape by its centre unless it encloses the group, a connection by all its
-  waypoints, a label by its `labelTarget`) and moves the camera with `ViewboxAnimation` to `fittedViewbox(group)`; it
+  `ExploreShots` maps a click to its step. `BpmnExploreViewer` reads the groups on import (`ExploreGroups`), hides them
+  and their labels (marker `bpmn-explore-group`, with `!important` because diagram-js writes `display: block` inline)
+  and on `focus(step, durationMs)` dims what `ExploreGroup.keepsInFocus` rejects (`bpmn-explore-dimmed`: a shape by its
+  centre unless it encloses the group, a connection by all its waypoints, a label by its `labelTarget`) and moves the
+  camera with `ViewboxAnimation` to the group's `Bounds.fittedInto(canvas)`; it
   sets the fade's duration (`--bpmn-explore-transition`) on its container to the move's. The clicks come from `steps`, never from the groups: Slidev clamps the
   current click to the registered total when the slide mounts, before the file has loaded, so a click count found
   after the import breaks deep links and the export with clicks (it showed only the overview). The camera animates

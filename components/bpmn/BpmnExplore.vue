@@ -24,6 +24,7 @@ import { useSlideContext } from '@slidev/client'
 import '../../src/bpmn/bpmn.css'
 import { BpmnExploreNotation } from '../../src/bpmn/BpmnExploreNotation'
 import type { BpmnExploreViewer } from '../../src/bpmn/BpmnExploreViewer'
+import { ExploreShots } from '../../src/bpmn/ExploreShots'
 import type { ExploreStep } from '../../src/bpmn/ExploreStep'
 import { parseMaxScale } from '../../src/bpmn/utils/parseMaxScale'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
@@ -66,10 +67,11 @@ const focusError = ref<string | null>(null)
 const tileRef = ref<InstanceType<typeof DiagramTile> | null>(null)
 
 // Slidev needs the number of clicks when the slide mounts, before the process has loaded: steps name the shots.
-const slide = props.steps.length ? useSlideContext() : null
+const shots = computed(() => new ExploreShots(props.steps))
+const slide = shots.value.clicks ? useSlideContext() : null
 if (slide) {
   const clickKey = `bpmn-explore-shots-${useId()}`
-  slide.$clicksContext.register(clickKey, { delta: 0, max: props.steps.length })
+  slide.$clicksContext.register(clickKey, { delta: 0, max: shots.value.clicks })
   onUnmounted(() => slide.$clicksContext.unregister(clickKey))
   watch(slide.$clicks, () => focusCurrentShot(cameraDurationMs.value))
 }
@@ -91,10 +93,8 @@ async function exploreShownViewer(): Promise<void> {
 
 function focusCurrentShot(durationMs: number): void {
   if (!exploredViewer) return
-  // A slide may have more clicks than steps; the last step stays.
-  const shotIndex = Math.min(slide?.$clicks.value ?? 0, props.steps.length) - 1
   try {
-    caption.value = exploredViewer.focus(shotIndex >= 0 ? props.steps[shotIndex] : 'all', durationMs)
+    caption.value = exploredViewer.focus(shots.value.at(slide?.$clicks.value ?? 0), durationMs)
     focusError.value = null
   } catch (error) {
     focusError.value = error instanceof Error ? error.message : String(error)

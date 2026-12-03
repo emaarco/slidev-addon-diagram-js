@@ -1,6 +1,6 @@
+import { Bounds } from './Bounds'
 import { easeInOutCubic } from './utils/easeInOutCubic'
 import type { ViewboxBounds } from './utils/fittedViewbox'
-import { interpolateViewbox } from './utils/interpolateViewbox'
 
 // The part of a diagram-js Canvas the animation needs: its viewbox, read and set.
 interface ViewboxCanvas {
@@ -14,19 +14,18 @@ export class ViewboxAnimation {
   constructor(private readonly canvas: ViewboxCanvas) {}
 
   // Moves to `target` over `durationMs`; with 0 it jumps there.
-  to(target: ViewboxBounds, durationMs: number): void {
+  to(target: Bounds, durationMs: number): void {
     this.cancel()
     if (durationMs <= 0) {
       this.canvas.viewbox(target)
       return
     }
-    const { x, y, width, height } = this.canvas.viewbox()
-    const from = { x, y, width, height }
+    const from = Bounds.of(this.canvas.viewbox())
     let startedAt: number | undefined
     const step = (now: number): void => {
       startedAt ??= now
       const progress = Math.min(1, (now - startedAt) / durationMs)
-      this.canvas.viewbox(progress < 1 ? interpolateViewbox(from, target, easeInOutCubic(progress)) : target)
+      this.canvas.viewbox(progress < 1 ? from.towards(target, easeInOutCubic(progress)) : target)
       this.frameId = progress < 1 ? requestAnimationFrame(step) : undefined
     }
     this.frameId = requestAnimationFrame(step)
