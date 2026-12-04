@@ -158,7 +158,7 @@ eyebrow: Bpmn-Token-Simulation
 accent: blue
 ---
 
-With `engine="zeebe"`, FEEL conditions and io mappings decide the path.
+With `engine="zeebe"`, FEEL decides the path from the data in the pill; ▶ starts with it.
 
 <BpmnTokenSimulation bpmnFilePath="/bike-order.bpmn" engine="zeebe" scenariosFilePath="/bike-order.scenarios.json" height="300px" />
 
@@ -180,10 +180,10 @@ eyebrow: Bpmn-Path-Simulation
 accent: blue
 ---
 
-Move the order total: the gateways decide at once, no token needed.
+Move the order total in the data pill: the gateways decide at once, no token needed.
 
 <DiagramFrame padding="compact">
-<BpmnPathSimulation bpmnFilePath="/bike-order.bpmn" scenariosFilePath="/bike-order.scenarios.json" :controls="['orderTotal', 'creditworthy', 'insurance']" :ranges="{ orderTotal: { max: 8000, step: 100 } }" height="220px" />
+<BpmnPathSimulation bpmnFilePath="/bike-order.bpmn" scenariosFilePath="/bike-order.scenarios.json" :controls="['orderTotal', 'creditworthy']" :ranges="{ orderTotal: { max: 8000, step: 100 } }" height="280px" />
 </DiagramFrame>
 
 ---
@@ -209,7 +209,7 @@ accent: blue
 <SplitView ratio="1.3/1">
 <template #visual>
 <DiagramFrame padding="compact">
-<BpmnPathSimulation bpmnFilePath="/loan-approval.bpmn" engine="camunda7" :variables="{ score: 640 }" height="200px" />
+<BpmnPathSimulation bpmnFilePath="/loan-approval.bpmn" engine="camunda7" :variables="{ score: 640 }" height="240px" />
 </DiagramFrame>
 </template>
 
@@ -242,7 +242,7 @@ accent: blue
 `pathSimulation` on the modeler: **Open** it, switch to **Path**, change a condition, and the path follows.
 
 <DiagramFrame padding="compact">
-<BpmnModeler bpmnFilePath="/bike-order.bpmn" engine="zeebe" pathSimulation scenariosFilePath="/bike-order.scenarios.json" :controls="['orderTotal', 'creditworthy', 'insurance']" :ranges="{ orderTotal: { max: 8000, step: 100 } }" height="220px" />
+<BpmnModeler bpmnFilePath="/bike-order.bpmn" engine="zeebe" pathSimulation scenariosFilePath="/bike-order.scenarios.json" :controls="['orderTotal', 'creditworthy']" :ranges="{ orderTotal: { max: 8000, step: 100 } }" height="250px" />
 </DiagramFrame>
 
 ---
@@ -260,7 +260,7 @@ Marks the path the gateways take for the given data, without a token.
 | `variables` | object | The data to start from |
 | `scenariosFilePath` | string | Or a scenario file |
 | `scenario` | id, `none` | Start scenario, or empty controls |
-| `controls` | `auto`, `none`, list | Controls below the diagram |
+| `controls` | `auto`, `none`, list | Controls in the data pill |
 | `steps` | object[] | Variables per slide click |
 
 `<BpmnPathSimulation bpmnFilePath="/bike-order.bpmn" height="300px" />`

@@ -239,6 +239,23 @@ describe('DiagramModeler.vue', () => {
     })
   })
 
+  describe('with data', () => {
+    const DATA = { data: `<template #data="{ placement, mode }"><p class="test-data">{{ placement }} {{ mode }}</p></template>` }
+
+    it('shows the data inside the tile, which keeps its height, and bottom-left in the workspace in its mode', async () => {
+      mockFetchSuccess()
+      mountModeler({ filePath: 'board.storm' }, staticNotation(), DATA)
+      await flushPromises()
+
+      expect(wrapper.find('.diagram-modeler-preview .test-data').text()).toBe('tile model')
+      expect((wrapper.element as HTMLElement).style.height).toBe('500px')
+
+      await openWorkspace()
+      expect(document.body.querySelector('.diagram-workspace .workspace-bottom-left .test-data')?.textContent).toBe('workspace model')
+      expect(wrapper.find('.diagram-modeler-preview .test-data').exists()).toBe(true)
+    })
+  })
+
   it('opens the modeler fullscreen with the rendered source', async () => {
     await mountRenderedModeler()
 

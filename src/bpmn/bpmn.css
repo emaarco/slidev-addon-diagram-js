@@ -72,6 +72,71 @@
   --bds-path-taken: var(--dj-accent);
 }
 
+/* Path simulation: a gateway that waits for a variable or cannot decide (GatewayNotices) gets an amber stroke, a soft
+   amber fill instead of the plugin's red, and a marker on its corner whose tooltip gives the reason. */
+.djs-element.djs-element.path-gateway--undecided .djs-visual > polygon {
+  stroke: var(--dj-warning) !important;
+  fill: var(--dj-warning-surface) !important;
+}
+
+.path-gateway-notice {
+  position: relative;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  color: var(--dj-text);
+  background: var(--dj-raised);
+  border: 2px solid var(--dj-warning);
+  border-radius: 50%;
+  box-shadow: var(--dj-shadow-1);
+  cursor: help;
+}
+
+.diagram-theme-dark .path-gateway-notice {
+  color: var(--dj-warning);
+}
+
+.path-gateway-notice svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.path-gateway-notice:focus-visible {
+  outline: 2px solid var(--dj-focus);
+  outline-offset: 2px;
+}
+
+.path-gateway-notice-tip {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  font: 500 11px/16px var(--dj-font);
+  white-space: nowrap;
+  color: var(--dj-text);
+  background: var(--dj-raised);
+  border: 1px solid var(--dj-line);
+  border-radius: var(--dj-radius-sm);
+  box-shadow: var(--dj-shadow-2);
+  pointer-events: none;
+}
+
+.path-gateway-notice:hover .path-gateway-notice-tip,
+.path-gateway-notice:focus-visible .path-gateway-notice-tip {
+  display: block;
+}
+
 /* Token simulation in the accent role, on tiles and in the workspace: play buttons, tokens, counters and the hovered
    scope instead of the plugin's green; the scope colours come from AccentScopeColors. Doubled classes: the plugin's
    own rules may load again after this sheet and must not win. */
@@ -97,12 +162,36 @@
   left: 64px;
 }
 
-/* The data simulation's on/off switch sits next to the plugin's toggle, which is hidden here: top-right instead. */
-.diagram-workspace .bds-data-toggle {
-  top: 12px !important;
+/* The data pill switches the data simulation on the tile and in the workspace ("No data" is off, any data on), so the
+   plugin's own switch is not shown. */
+.dj-scope .bds-data-toggle {
+  display: none !important;
+}
+
+/* A tile's bottom-left corner belongs to the data pill: the run's speed control moves to the top-right, below Open
+   (LiveDiagram insets the canvas by 5px). */
+.diagram-modeler-preview:has(.data-pill-anchor) .bpmn-simulation-chrome .bts-set-animation-speed {
+  top: calc(var(--diagram-js-tile-inset, 8px) + 25px);
+  right: calc(var(--diagram-js-tile-inset, 8px) - 5px);
+  bottom: auto;
+  left: auto;
+  transform: scale(var(--bts-toggle-scale, 1));
+  transform-origin: top right;
+}
+
+/* The bottom-left row of the workspace belongs to the Boundaries chip and the data pill: the run's speed control moves
+   to the top-right corner, its notifications above the row. */
+.diagram-workspace .bts-set-animation-speed {
+  top: 12px;
   right: 12px;
-  left: auto !important;
-  font-size: 13px !important;
+  bottom: auto;
+  left: auto;
+  transform: none;
+}
+
+.diagram-workspace .bts-notifications {
+  left: 12px;
+  bottom: 56px;
 }
 
 /* Its log and notifications on the window's surfaces. */

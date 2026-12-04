@@ -15,6 +15,7 @@ import { BpmnSimulationViewer } from '../../../src/bpmn/BpmnSimulationViewer'
 import { BpmnTokenSimulationNotation } from '../../../src/bpmn/BpmnTokenSimulationNotation'
 import { accentScopeColorsModule, silencedNotificationsModule } from '../../../src/bpmn/tokenSimulationViewerModules'
 import { bpmnJs, SMALL_DIAGRAM } from './fakeBpmnJs'
+import { fakeDataSimulationServices, fakeScenarioData } from './fakeScenarioData'
 
 const SCENARIOS = { scenarios: [{ id: 'small-order' }] }
 
@@ -60,13 +61,13 @@ describe('BpmnTokenSimulationNotation', () => {
   })
 
   describe('with data simulation', () => {
+    beforeEach(() => { bpmnJs.services = fakeDataSimulationServices() })
+
     it.each([
       ['zeebe' as const, { zeebe: { name: 'zeebe' } }],
       ['camunda7' as const, { camunda: { name: 'camunda' } }],
-    ])('adds the data simulation with the %s moddle and the loaded scenarios', async (engine, moddleExtensions) => {
-      const notation = new BpmnTokenSimulationNotation({
-        dataSimulation: { engine, loadScenarios: vi.fn().mockResolvedValue(SCENARIOS) },
-      })
+    ])('adds the data simulation with the %s moddle and the tile\'s scenarios', async (engine, moddleExtensions) => {
+      const notation = new BpmnTokenSimulationNotation({ dataSimulation: { engine, data: fakeScenarioData(SCENARIOS) } })
 
       await notation.createViewer(container)
 
@@ -79,20 +80,25 @@ describe('BpmnTokenSimulationNotation', () => {
       })
     })
 
-    it('asks for the scenarios for every viewer it creates', async () => {
-      const loadScenarios = vi.fn().mockResolvedValue(SCENARIOS)
-      const notation = new BpmnTokenSimulationNotation({ dataSimulation: { engine: 'zeebe', loadScenarios } })
+    it('starts ▶ with the tile\'s data and names its variables once the diagram is shown', async () => {
+      const data = fakeScenarioData(SCENARIOS)
+      data.runData.mockReturnValue({ scenarioId: 'small-order', variables: { orderTotal: 1290 } })
+      const viewer = await new BpmnTokenSimulationNotation({ dataSimulation: { engine: 'zeebe', data } }).createViewer(container)
+      const start = vi.fn()
 
-      await notation.createViewer(container)
-      await notation.createViewer(container)
+      ;(bpmnJs.services.dataStartForm as { open: (event: unknown, start: () => void) => void }).open({}, start)
+      await viewer.show('<definitions/>')
 
-      expect(loadScenarios).toHaveBeenCalledTimes(2)
-      expect(bpmnJs.viewers.map(viewer => viewer.options.dataSimulation.scenarios)).toEqual([SCENARIOS, SCENARIOS])
+      expect(start).toHaveBeenCalled()
+      expect(data.attach).toHaveBeenCalledWith(expect.anything(), 'tile', false)
+      viewer.destroy()
+      expect(data.detach).toHaveBeenCalledWith(data.attach.mock.lastCall![0])
     })
 
     it('creates no viewer when the scenarios cannot be loaded', async () => {
-      const loadScenarios = vi.fn().mockRejectedValue(new Error('Failed to fetch BPMN file: 404'))
-      const notation = new BpmnTokenSimulationNotation({ dataSimulation: { engine: 'zeebe', loadScenarios } })
+      const data = fakeScenarioData()
+      data.load.mockRejectedValue(new Error('Failed to fetch BPMN file: 404'))
+      const notation = new BpmnTokenSimulationNotation({ dataSimulation: { engine: 'zeebe', data } })
 
       await expect(notation.createViewer(container)).rejects.toThrow('Failed to fetch BPMN file: 404')
       expect(bpmnJs.viewers).toHaveLength(0)

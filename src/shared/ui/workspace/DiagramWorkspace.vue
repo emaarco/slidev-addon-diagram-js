@@ -174,15 +174,22 @@
               <div v-if="$slots.panel" class="workspace-panel-host"><slot name="panel" /></div>
               <div ref="panelHostRef" class="workspace-panel-host"></div>
             </div>
-            <button
-              v-if="overlay && view === 'visual'"
-              type="button"
-              class="workspace-chip"
-              :aria-pressed="isOverlayShown"
-              @click="toggleOverlay"
-            >
-              <WorkspaceIcon name="layers" :size="14" />{{ overlay.label }}
-            </button>
+            <!-- Bottom-left, its left edge aligned with the palette above it: the Boundaries chip, then the data pill of
+                 the running mode (the tile's `data` slot, which decides per mode). -->
+            <div v-if="view === 'visual' && (overlay || $slots.data)" class="workspace-bottom-left">
+              <button
+                v-if="overlay"
+                type="button"
+                class="workspace-chip"
+                :aria-pressed="isOverlayShown"
+                @click="toggleOverlay"
+              >
+                <WorkspaceIcon name="layers" :size="14" />{{ overlay.label }}
+              </button>
+              <div v-if="$slots.data && session" class="workspace-data-host">
+                <slot name="data" :mode="mode" />
+              </div>
+            </div>
             <div v-if="showsZoom && zoomLevel !== null" class="workspace-zoom" role="group" aria-label="Zoom">
               <button type="button" title="Zoom out" :aria-disabled="zoomLevel <= ZOOM_STEPS[0]" @click="zoomBy(-1)">
                 <WorkspaceIcon name="minus" :size="14" />
@@ -1196,12 +1203,36 @@ defineExpose({ panelHost: panelHostRef })
   display: none;
 }
 
-/* Bottom-left, aligned with the palette: the Boundaries chip. */
-.diagram-workspace .workspace-chip {
+/* The bottom-left row of islands, from the palette's left edge to the zoom panel: the Boundaries chip at its natural
+   width, the data pill in the room that is left (the pill measures that room). */
+.diagram-workspace .workspace-bottom-left {
   position: absolute;
   left: 12px;
+  right: 180px;
   bottom: 12px;
   z-index: 15;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.diagram-workspace .workspace-bottom-left > *,
+.diagram-workspace .workspace-data-host > * {
+  pointer-events: auto;
+}
+
+.diagram-workspace .workspace-data-host {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.diagram-workspace .workspace-chip {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;

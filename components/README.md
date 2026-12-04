@@ -75,7 +75,8 @@ The row above the canvas also holds:
 - **Modes**: a switch when the slide offers more than editing. **Model** edits the diagram; **Simulate** runs the
   token simulation (BPMN, editing locked while it runs; with `engine` + `scenariosFilePath` the scenarios' data decides
   the gateways) or evaluates the open decision table (DMN, on every edit); **Path** marks the path the data takes and
-  follows every edit (BPMN). The path controls and a decision's inputs show at the bottom of the canvas in their mode.
+  follows every edit (BPMN). In Path and in Simulate with data the **data pill** sits bottom-left, the same pill as on
+  the tile (see [The data pill](#the-data-pill)); a decision's inputs show at the bottom of the canvas in Simulate.
 - **Back** (DMN): a DMN file opens on its requirement diagram (a file without one on its table). dmn-js' drill-down
   icon or the outline opens a decision's table, the arrow returns. Simulate on a diagram with one decision opens it,
   with several it asks which one.
@@ -89,15 +90,31 @@ The row above the canvas also holds:
 - **More** (`⋯`): **Export as PNG** (twice the size, on white) and **Export as SVG** (always light), **Copy** the
   source, and with `save` the File group with Save and Save as….
 
-With `transactionBoundaries` (Camunda 7) a **Boundaries** chip bottom-left hides and shows them.
+With `transactionBoundaries` (Camunda 7) a **Boundaries** chip bottom-left, before the data pill, hides and shows them.
+While the token simulation runs, its speed control sits top-right and its notifications above the bottom-left row.
 
-Esc closes a dialog first, then the More menu, the outline and the source, then the window.
+Esc closes a dialog first, then the data pill's drawer, the More menu, the outline and the source, then the window.
 
 Where Open starts: `BpmnTokenSimulation` and `DmnSimulate` in Simulate (`DmnSimulate` on its table with the values
-typed on the tile, the table editable), `BpmnPathSimulation` in Path with its controls, the modelers and `DmnTable` in
+typed on the tile, the table editable), `BpmnPathSimulation` in Path with its data, the modelers and `DmnTable` in
 Model (`DmnTable` on its table). `BpmnModeler` offers Simulate with `tokenSimulation` and Path with `pathSimulation`.
 `BpmnTokenSimulation`'s `:fullscreen="false"` hides Open; the Explore components have no Open. Done hands the edits
 back to the tile: `DmnSimulate` then simulates the edited table.
+
+
+## The data pill
+
+`BpmnPathSimulation`, `BpmnModeler` with `pathSimulation`, and `BpmnTokenSimulation` / `BpmnModeler tokenSimulation`
+with `engine` + `scenariosFilePath` carry their data in a pill inside the tile, bottom-left, as high as Open and at the
+same inset; the tile keeps the height it was given. The pill holds the scenario (when there is a choice), the inputs
+inline when all of them fit (at most two on a tile), else `N inputs` / `+N`, which opens a drawer over the lower
+diagram with every input and **Reset**. Esc, the chevron or a click outside close the drawer. A changed value gets a
+dot. In the workspace the same pill sits bottom-left (up to three inputs inline) while Path, or Simulate with data,
+runs. Tile and workspace share one state: a value set on the slide is there in the workspace, and back after Done.
+
+The result is the diagram: the marked path, and on a gateway that waits for a variable or cannot decide an amber
+marker whose tooltip says why (`Credit OK? needs orderTotal`). The token simulation's ▶ starts at once with the pill's
+scenario and values; on **No data** it runs as the plain click-through.
 
 ## Save
 
@@ -137,7 +154,7 @@ the deck runs, not on the slide:
   suggested as `new-diagram.<ext>`, a file as `<name>-copy.<ext>` next to it.
 
 Save writes the model only: the same text as the file. BPMN scenarios files
-and the values of the simulation controls are not written. A copy saved with
+and the values in the data pill are not written. A copy saved with
 Save as into `public/` does not change the slide: point its file prop at the
 new file to keep it after a reload.
 
@@ -185,7 +202,7 @@ width (a wide diagram, the decision tables of `DmnTable` and `DmnSimulate`),
 `none` only drops the card. The bpmn.io watermark stays visible either way.
 
 **Accent, colours and font.** The addon ships neutral defaults and no brand. Its controls (Open, the
-path simulation's controls, `DmnSimulate`'s form, the workspace window with its toasts and dialogs) and the marked path
+data pill, `DmnSimulate`'s form, the workspace window with its toasts and dialogs) and the marked path
 read a few variables. Set them on `:root`: the workspace is teleported to `<body>`, so a variable set on a slide
 element does not reach it.
 

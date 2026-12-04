@@ -20,6 +20,7 @@ import { DiagramTheme } from '../../../src/shared/lib/DiagramTheme'
 import { BpmnModelerNotation } from '../../../src/bpmn/BpmnModelerNotation'
 import { BpmnModelerSession } from '../../../src/bpmn/BpmnModelerSession'
 import { bpmnJs, FakeBpmnViewer, SMALL_DIAGRAM } from './fakeBpmnJs'
+import { fakeDataSimulationServices, fakeScenarioData } from './fakeScenarioData'
 
 const DEFAULT_OPTIONS = { tokenSimulation: false, transactionBoundaries: false }
 
@@ -64,14 +65,16 @@ describe('BpmnModelerNotation', () => {
       expect(bpmnJs.lastViewer().options.bpmnRenderer).toEqual({ defaultFillColor: 'transparent', defaultStrokeColor: '#e6e6e6', defaultLabelColor: '#e6e6e6' })
     })
 
-    it('previews with the path simulation and hands it over once the diagram is shown', async () => {
-      const onTarget = vi.fn()
-      const pathSimulation = { engine: 'camunda7' as const, onTarget, onModelChanged: vi.fn() }
+    it('previews with the path simulation, which joins the tile\'s data once the diagram is shown', async () => {
+      const data = fakeScenarioData()
+      const pathSimulation = { engine: 'camunda7' as const, data }
       const viewer = await new BpmnModelerNotation({ ...DEFAULT_OPTIONS, tokenSimulation: true, pathSimulation }).createViewer(container)
 
       expect(bpmnJs.lastViewer().options).toMatchObject({ additionalModules: ['path-simulation'], dataSimulation: { engine: 'camunda7' } })
       await viewer.show('<definitions/>')
-      expect(onTarget).toHaveBeenCalledWith(expect.objectContaining({ simulate: expect.any(Function) }), 'preview')
+      expect(data.attach).toHaveBeenCalledWith(expect.objectContaining({ simulate: expect.any(Function) }), 'tile', true)
+      viewer.destroy()
+      expect(data.detach).toHaveBeenCalledWith(data.attach.mock.lastCall![0])
     })
 
     it('adds the token simulation viewer modules with token simulation', async () => {
@@ -84,7 +87,8 @@ describe('BpmnModelerNotation', () => {
 
     it('previews the token simulation with its data simulation', async () => {
       const scenarios = { scenarios: [] }
-      const dataSimulation = { engine: 'zeebe' as const, loadScenarios: async () => scenarios }
+      bpmnJs.services = fakeDataSimulationServices()
+      const dataSimulation = { engine: 'zeebe' as const, data: fakeScenarioData(scenarios) }
 
       await new BpmnModelerNotation({ ...DEFAULT_OPTIONS, tokenSimulation: true, dataSimulation }).createViewer(container)
 

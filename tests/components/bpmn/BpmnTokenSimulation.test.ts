@@ -6,7 +6,11 @@ vi.mock('bpmn-js/lib/Viewer', async () => ({ default: (await import('../../src/b
 vi.mock('bpmn-js/lib/Modeler', async () => ({ default: (await import('../../src/bpmn/fakeBpmnJs')).FakeBpmnModeler }))
 vi.mock('bpmn-js-token-simulation/lib/viewer', () => ({ default: 'token-simulation-viewer' }))
 vi.mock('bpmn-js-token-simulation', () => ({ default: 'token-simulation-modeler' }))
-vi.mock('@emaarco/bpmn-js-data-simulation', () => ({ default: 'data-simulation', PathSimulationModule: 'path-simulation' }))
+vi.mock('@emaarco/bpmn-js-data-simulation', async importOriginal => ({
+  ...await importOriginal<object>(),
+  default: 'data-simulation',
+  PathSimulationModule: 'path-simulation',
+}))
 vi.mock('../../../src/bpmn/engines/zeebe', () => ({
   zeebeEngine: { additionalModules: ['zeebe-module'], moddleExtensions: { zeebe: { name: 'zeebe' } }, supportsTransactionBoundaries: false },
 }))
@@ -26,7 +30,12 @@ import { bpmnJs, SMALL_DIAGRAM } from '../../src/bpmn/fakeBpmnJs'
 enableAutoUnmount(afterEach)
 
 const BPMN_XML = '<definitions id="newsletter"></definitions>'
-const SCENARIOS = { scenarios: [{ id: 'small-order' }] }
+const SCENARIOS = {
+  scenarios: [
+    { id: 'small-order', name: 'Small order', variables: { orderTotal: 1290 } },
+    { id: 'large-order', name: 'Large order', variables: { orderTotal: 6890 } },
+  ],
+}
 
 function mockFetchFiles(files: Record<string, string>) {
   const fetchMock = vi.fn().mockImplementation((url: string) => {
@@ -322,6 +331,66 @@ describe('BpmnTokenSimulation.vue', () => {
   })
 
   describe('data simulation', () => {
+    beforeEach(() => {
+      bpmnJs.services = {
+        pathSimulation: {
+          simulate: vi.fn(),
+          clear: vi.fn(),
+          deriveVariables: vi.fn(() => [{ name: 'orderTotal', type: 'number', range: { min: 0, max: 10000, step: 100 } }]),
+          variablesOf: vi.fn((scenario?: { variables: object }) => ({ ...scenario?.variables })),
+        },
+        dataSimulation: { setEnabled: vi.fn(), selectScenario: vi.fn(), setStartVariables: vi.fn() },
+        dataStartForm: { open: vi.fn() },
+      }
+    })
+
+    function startRun(): ReturnType<typeof vi.fn> {
+      const start = vi.fn()
+      ;(bpmnJs.services.dataStartForm as { open: (event: unknown, start: () => void) => void }).open({}, start)
+      return start
+    }
+
+    function dataSimulation() {
+      return bpmnJs.services.dataSimulation as Record<'setEnabled' | 'selectScenario' | 'setStartVariables', ReturnType<typeof vi.fn>>
+    }
+
+    it('shows the data pill in the tile, and ▶ starts at once with its scenario and values', async () => {
+      mockFetchFiles({ 'test.bpmn': BPMN_XML, 'test.scenarios.json': JSON.stringify(SCENARIOS) })
+      const wrapper = await mountAndRender({ engine: 'zeebe', scenariosFilePath: 'test.scenarios.json' })
+
+      const scenario = wrapper.find('.data-pill--tile select[aria-label="Scenario"]')
+      expect((scenario.element as HTMLSelectElement).value).toBe('small-order')
+      expect(dataSimulation().setEnabled).toHaveBeenLastCalledWith(true)
+
+      await scenario.setValue('large-order')
+      expect(startRun()).toHaveBeenCalled()
+      expect(dataSimulation().selectScenario).toHaveBeenLastCalledWith('large-order')
+      expect(dataSimulation().setStartVariables).toHaveBeenLastCalledWith({ orderTotal: 6890 })
+    })
+
+    it('runs the plain click-through on "No data"', async () => {
+      mockFetchFiles({ 'test.bpmn': BPMN_XML, 'test.scenarios.json': JSON.stringify(SCENARIOS) })
+      const wrapper = await mountAndRender({ engine: 'zeebe', scenariosFilePath: 'test.scenarios.json' })
+
+      await wrapper.find('.data-pill--tile select[aria-label="Scenario"]').setValue('')
+
+      expect(dataSimulation().setEnabled).toHaveBeenLastCalledWith(false)
+    })
+
+    it('keeps the values set on the tile in Simulate in the workspace', async () => {
+      mockFetchFiles({ 'test.bpmn': BPMN_XML, 'test.scenarios.json': JSON.stringify(SCENARIOS) })
+      const wrapper = await mountAndRender({ engine: 'zeebe', scenariosFilePath: 'test.scenarios.json' })
+      await wrapper.find('.data-pill--tile input[name="orderTotal"]').setValue('4000')
+
+      await openWorkspace()
+
+      const input = document.body.querySelector<HTMLInputElement>('.diagram-workspace .data-pill--workspace input[name="orderTotal"]')
+      expect(input?.value).toBe('4000')
+      startRun()
+      expect(dataSimulation().selectScenario).toHaveBeenLastCalledWith(null)
+      expect(dataSimulation().setStartVariables).toHaveBeenLastCalledWith({ orderTotal: 4000 })
+    })
+
     it.each([
       ['zeebe', { zeebe: { name: 'zeebe' } }],
       ['camunda7', { camunda: { name: 'camunda' } }],

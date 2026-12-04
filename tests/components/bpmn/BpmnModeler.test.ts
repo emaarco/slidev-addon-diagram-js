@@ -232,44 +232,44 @@ describe('BpmnModeler.vue', () => {
       pathSimulation.deriveVariables.mockReturnValue([{ name: 'orderTotal', type: 'number', range: { min: 0, max: 10000, step: 100 } }])
     })
 
-    it('marks the path on the preview with its controls below', async () => {
+    it('marks the path on the preview with the data pill inside the tile', async () => {
       const wrapper = await mountWithPath()
 
       expect(bpmnJs.lastViewer().options.additionalModules).toEqual(['path-simulation'])
       expect(pathSimulation.simulate).toHaveBeenLastCalledWith({ orderTotal: 1290 })
-      expect(wrapper.find('.diagram-modeler-preview + .bpmn-path-controls input[name="orderTotal"]').exists()).toBe(true)
+      expect(wrapper.find('.diagram-modeler-preview .data-pill--tile input[name="orderTotal"]').exists()).toBe(true)
     })
 
-    it('opens in Model with the controls hidden and the modeler unmarked', async () => {
+    it('opens in Model without the data pill and with the modeler unmarked', async () => {
       await mountWithPath()
       const simulations = pathSimulation.simulate.mock.calls.length
 
       await click(OPEN)
 
-      const dock = document.body.querySelector<HTMLElement>('.workspace-panel-dock')!
-      expect(dock.style.display).toBe('none')
+      expect(document.body.querySelector('.diagram-workspace .data-pill-anchor')).toBeNull()
       expect(pathSimulation.simulate).toHaveBeenCalledTimes(simulations)
     })
 
-    it('takes the controls and the values into Path, follows every edit and clears the path back in Model', async () => {
+    it('shows the data pill with the values in Path, follows every edit and unmarks the modeler back in Model', async () => {
       await mountWithPath()
       await click(OPEN)
 
       await switchMode('Path')
-      expect(document.body.querySelector<HTMLElement>('.workspace-panel-dock')!.style.display).toBe('')
-      expect(document.body.querySelector('.workspace-panel-host input[name="orderTotal"]')).not.toBeNull()
+      expect(document.body.querySelector<HTMLInputElement>('.diagram-workspace .data-pill--workspace input[name="orderTotal"]')?.value).toBe('1290')
       expect(bpmnJs.lastModeler().options.additionalModules).toContain('path-simulation')
       const simulations = pathSimulation.simulate.mock.calls.length
 
       bpmnJs.lastModeler().fire('commandStack.changed')
       await settle()
 
-      expect(pathSimulation.simulate).toHaveBeenCalledTimes(simulations + 1)
+      // On the modeler, and on the tile underneath.
+      expect(pathSimulation.simulate).toHaveBeenCalledTimes(simulations + 2)
       expect(pathSimulation.simulate).toHaveBeenLastCalledWith({ orderTotal: 1290 })
 
       pathSimulation.clear.mockClear()
       await switchMode('Model')
       expect(pathSimulation.clear).toHaveBeenCalledOnce()
+      expect(document.body.querySelector('.diagram-workspace .data-pill-anchor')).toBeNull()
     })
 
     it('gives a variable an edit adds a control, even next to a listed controls', async () => {
@@ -278,8 +278,8 @@ describe('BpmnModeler.vue', () => {
       await mountAndRender({ bpmnFilePath: 'test.bpmn', pathSimulation: true, controls: ['creditworthy'], variables: { orderTotal: 1290 } })
       await click(OPEN)
       await switchMode('Path')
-      const labels = () => [...document.body.querySelectorAll('.workspace-panel-host .bpmn-path-label')].map(label => label.textContent)
-      expect(labels()).toEqual([])
+      const names = () => [...document.body.querySelectorAll('.diagram-workspace .data-pill-var')].map(row => row.getAttribute('data-name'))
+      expect(names()).toEqual([])
 
       pathSimulation.deriveVariables.mockReturnValue([
         { name: 'orderTotal', type: 'number', range: { min: 0, max: 10000, step: 100 } },
@@ -288,14 +288,61 @@ describe('BpmnModeler.vue', () => {
       bpmnJs.lastModeler().fire('commandStack.changed')
       await settle()
 
-      expect(labels()).toEqual(['testSize'])
+      expect(names()).toEqual(['testSize'])
     })
 
-    it('shows no controls without pathSimulation', async () => {
+    it('shows no data pill without pathSimulation', async () => {
       mockFetchSuccess()
       const wrapper = await mountAndRender()
 
-      expect(wrapper.find('.bpmn-path-controls').exists()).toBe(false)
+      expect(wrapper.find('.data-pill-anchor').exists()).toBe(false)
+    })
+  })
+
+  describe('with the token simulation and data', () => {
+    const SCENARIOS = { scenarios: [{ id: 'small-order', name: 'Small order', variables: { orderTotal: 1290 } }] }
+
+    beforeEach(() => {
+      bpmnJs.services = {
+        pathSimulation: {
+          simulate: vi.fn(() => ({ taken: [], skipped: [], decisions: {}, measures: {} })),
+          clear: vi.fn(),
+          deriveVariables: vi.fn(() => [{ name: 'orderTotal', type: 'number', range: { min: 0, max: 10000, step: 100 } }]),
+          variablesOf: vi.fn((scenario?: { variables: object }) => ({ ...scenario?.variables })),
+        },
+        dataSimulation: { setEnabled: vi.fn(), selectScenario: vi.fn(), setStartVariables: vi.fn() },
+        dataStartForm: { open: vi.fn() },
+        elementRegistry: { get: () => undefined },
+      }
+      vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve({
+        ok: true,
+        text: () => Promise.resolve(url.endsWith('.json') ? JSON.stringify(SCENARIOS) : BPMN_XML),
+      })))
+    })
+
+    it('runs the preview with the scenarios\' data, the data pill on the tile and in Simulate, ▶ starting with it', async () => {
+      const wrapper = await mountAndRender({ bpmnFilePath: 'test.bpmn', tokenSimulation: true, engine: 'zeebe', scenariosFilePath: 'test.scenarios.json' })
+
+      expect(bpmnJs.lastViewer().options.dataSimulation).toEqual({ engine: 'zeebe', scenarios: SCENARIOS })
+      expect(wrapper.find('.data-pill--tile input[name="orderTotal"]').exists()).toBe(true)
+
+      await click(OPEN)
+      expect(document.body.querySelector('.diagram-workspace .data-pill-anchor')).toBeNull()
+      await switchMode('Simulate')
+      expect(document.body.querySelector('.diagram-workspace .data-pill--workspace input[name="orderTotal"]')).not.toBeNull()
+      const start = vi.fn()
+      ;(bpmnJs.services.dataStartForm as { open: (event: unknown, start: () => void) => void }).open({}, start)
+      expect(bpmnJs.services.dataSimulation).toMatchObject({ setStartVariables: expect.any(Function) })
+      expect((bpmnJs.services.dataSimulation as { setStartVariables: ReturnType<typeof vi.fn> }).setStartVariables).toHaveBeenLastCalledWith({ orderTotal: 1290 })
+      expect(start).toHaveBeenCalled()
+    })
+
+    it('decides the gateways in Simulate from the path\'s data, FEEL without an engine', async () => {
+      await mountAndRender({ bpmnFilePath: 'test.bpmn', tokenSimulation: true, pathSimulation: true, variables: { orderTotal: 1290 } })
+      await click(OPEN)
+
+      expect(bpmnJs.lastModeler().options).toMatchObject({ dataSimulation: { engine: 'zeebe' } })
+      expect(bpmnJs.lastModeler().options.additionalModules).toContain('path-simulation')
     })
   })
 

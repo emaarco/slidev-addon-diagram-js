@@ -10,6 +10,8 @@ export interface BpmnPathSimulationOptions {
   theme?: DiagramTheme
   // Called with every viewer once it has imported its diagram.
   onShown: (viewer: BpmnPathSimulationViewer) => void
+  // Called with every viewer before it is destroyed.
+  onDestroyed?: (viewer: BpmnPathSimulationViewer) => void
 }
 
 export class BpmnPathSimulationNotation implements LiveNotation {
@@ -19,13 +21,13 @@ export class BpmnPathSimulationNotation implements LiveNotation {
   constructor(private readonly options: BpmnPathSimulationOptions) {}
 
   async createViewer(container: HTMLElement): Promise<LiveViewer> {
-    const { engine, maxScale, theme, onShown } = this.options
+    const { engine, maxScale, theme, onShown, onDestroyed } = this.options
     const viewerOptions = {
       additionalModules: [PathSimulationModule],
       moddleExtensions: bpmnEngines[engine].moddleExtensions,
       dataSimulation: { engine },
       bpmnRenderer: theme?.rendererColors() ?? {},
     }
-    return new BpmnPathSimulationViewer(container, viewerOptions, maxScale, onShown)
+    return new BpmnPathSimulationViewer(container, viewerOptions, maxScale, onShown, onDestroyed)
   }
 }

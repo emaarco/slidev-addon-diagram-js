@@ -44,6 +44,9 @@
           <span class="diagram-modeler-unsaved-dot" aria-label="unsaved changes"></span>
         </template>
       </ToolbarButton>
+
+      <!-- The data pill inside the tile, bottom-left; the workspace shows the same slot bottom-left on its canvas. -->
+      <slot name="data" placement="tile" :mode="props.openMode ?? 'model'" />
     </div>
 
     <!-- A strip below the preview, e.g. simulation controls. It moves into the workspace while that is open. -->
@@ -70,6 +73,9 @@
       <!-- The window's own panel: controls that exist only there (a decision's inputs in Simulate). -->
       <template v-if="$slots.workspacePanel" #panel>
         <slot name="workspacePanel" />
+      </template>
+      <template v-if="$slots.data" #data="{ mode }">
+        <slot name="data" placement="workspace" :mode="mode" />
       </template>
     </DiagramWorkspace>
   </DiagramTile>
