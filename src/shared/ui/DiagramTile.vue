@@ -1,7 +1,7 @@
 <template>
   <div
     ref="tileRef"
-    class="diagram-tile"
+    class="diagram-tile dj-scope"
     :class="{ 'diagram-tile--card': props.frame === 'card', 'diagram-tile--frameless': props.frame === 'none', 'diagram-theme-dark': props.theme === 'dark' }"
     :style="{ maxWidth: shrunkWidth === null ? undefined : `${shrunkWidth}px` }"
   >
@@ -11,6 +11,7 @@
 
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
+import './diagramRoles.css'
 import type { DiagramThemeName } from '../lib/DiagramTheme'
 import type { TileFrame } from '../lib/TileFrame'
 import { shrinkWrapWidth } from '../lib/utils/shrinkWrapWidth'
@@ -46,18 +47,10 @@ defineExpose({ shrinkToDrawnDiagram, resetToFullWidth })
 </script>
 
 <style scoped>
-/* The accent of the tile's controls and of the marked path follows the host deck: --diagram-js-accent, then the
-   Miragon toolkit's blue, then the theme's primary. The toolkit comes before the primary because Slidev core always
-   defines --slidev-theme-primary (#3ab9d5) and the toolkit does not set it: a toolkit deck would turn teal. The
-   fullscreen modelers are teleported out of the tile and keep the Miragon blue. */
+/* The tile is a .dj-scope: its controls take their colours, font and radius from the roles in diagramRoles.css, the
+   accent from --diagram-js-accent, else the theme's primary. */
 .diagram-tile {
-  --diagram-js-tile-accent: var(--diagram-js-accent, var(--miragon-blue, var(--slidev-theme-primary, #335DE5)));
-  --bds-path-taken: var(--diagram-js-tile-accent);
   box-sizing: border-box;
-}
-
-.diagram-tile.diagram-theme-dark {
-  --diagram-js-tile-accent: var(--diagram-js-accent, var(--miragon-blue-bright, var(--slidev-theme-primary, #6B8AFF)));
 }
 
 /* A quiet card from the host's text colour, so it fits any theme, light or dark. A host that frames the tile itself
@@ -66,7 +59,7 @@ defineExpose({ shrinkToDrawnDiagram, resetToFullWidth })
 .diagram-tile--card {
   background: var(--diagram-js-tile-background, color-mix(in srgb, currentColor 2.5%, transparent));
   border: var(--diagram-js-tile-border, 1px solid color-mix(in srgb, currentColor 13%, transparent));
-  border-radius: var(--diagram-js-tile-radius, 12px);
+  border-radius: var(--diagram-js-tile-radius, var(--diagram-js-radius, 12px));
   box-shadow: var(--diagram-js-tile-shadow, none);
 }
 

@@ -61,6 +61,7 @@ describe('DiagramTile.vue', () => {
 
   it('takes the dark accent with theme="dark"', () => {
     expect(mountTile({ theme: 'dark' }).classes()).toContain('diagram-theme-dark')
+    expect(mountTile({ theme: 'dark' }).classes()).toContain('dj-scope')
   })
 
   describe('styles (jsdom applies no CSS, so the source is checked)', () => {
@@ -69,14 +70,14 @@ describe('DiagramTile.vue', () => {
     it('lets a deck restyle the card or turn it off through public variables', () => {
       expect(tileStyles).toContain('background: var(--diagram-js-tile-background, color-mix(in srgb, currentColor 2.5%, transparent))')
       expect(tileStyles).toContain('border: var(--diagram-js-tile-border, 1px solid color-mix(in srgb, currentColor 13%, transparent))')
-      expect(tileStyles).toContain('border-radius: var(--diagram-js-tile-radius, 12px)')
+      expect(tileStyles).toContain('border-radius: var(--diagram-js-tile-radius, var(--diagram-js-radius, 12px))')
       expect(tileStyles).toContain('box-shadow: var(--diagram-js-tile-shadow, none)')
     })
 
-    it('takes its accent from --diagram-js-accent, then the toolkit blue, then the theme primary', () => {
-      expect(tileStyles).toContain('--diagram-js-tile-accent: var(--diagram-js-accent, var(--miragon-blue, var(--slidev-theme-primary, #335DE5)))')
-      expect(tileStyles).toContain('--diagram-js-tile-accent: var(--diagram-js-accent, var(--miragon-blue-bright, var(--slidev-theme-primary, #6B8AFF)))')
-      expect(tileStyles).toContain('--bds-path-taken: var(--diagram-js-tile-accent)')
+    it('is a .dj-scope, so its controls take the roles, and knows no deck template', () => {
+      expect(tileStyles).toContain('class="diagram-tile dj-scope"')
+      expect(tileStyles).toContain("import './diagramRoles.css'")
+      expect(tileStyles).not.toMatch(/--miragon-/)
     })
   })
 })

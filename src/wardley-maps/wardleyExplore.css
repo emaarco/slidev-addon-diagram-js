@@ -6,11 +6,7 @@
 @import 'diagram-js/assets/diagram-js.css';
 
 .wardley-map-explore {
-  --wardley-explore-new: #335de5;
-}
-
-.wardley-map-explore.diagram-theme-dark {
-  --wardley-explore-new: #6b8aff;
+  --wardley-explore-new: var(--dj-accent);
 }
 
 /* A layout's `svg { height: auto }` (the toolkit's mermaid frame) would shrink the canvas to 150px. */

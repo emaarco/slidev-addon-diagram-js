@@ -18,8 +18,23 @@
   margin-right: 0.15em;
 }
 
-/* The toolkit's DiagramFrame (layouts bpmn, dmn, mermaid) is the frame: the addon's interactive tiles draw no card of
-   their own inside it. Drop this once the toolkit sets these variables in DiagramFrame itself. */
+/* The Miragon CI on the addon's public variables, and no card inside the toolkit's DiagramFrame (layouts bpmn, dmn,
+   mermaid). Drop both once the deck runs a toolkit release that sets them itself (Miragon/brand-toolbox#347). On :root,
+   so the fullscreen modeler, which the addon teleports to <body>, gets them too. */
+:root {
+  --diagram-js-accent: var(--miragon-blue, #335DE5);
+  --diagram-js-accent-dark: var(--miragon-blue-bright, #6B8AFF);
+  --diagram-js-accent-fill: var(--miragon-blue, #335DE5);
+  --diagram-js-surface: #FFFFFF;
+  --diagram-js-surface-dark: #282828;
+  --diagram-js-text: #1D1D1D;
+  --diagram-js-text-dark: #FFFFFF;
+  --diagram-js-line: #E6E2E2;
+  --diagram-js-line-dark: #464646;
+  --diagram-js-font: var(--miragon-font, "Geist Variable", "Geist", system-ui, sans-serif);
+  --diagram-js-radius: 12px;
+}
+
 .mg-frame {
   --diagram-js-tile-background: transparent;
   --diagram-js-tile-border: none;

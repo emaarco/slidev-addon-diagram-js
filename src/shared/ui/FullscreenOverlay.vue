@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="props.open" class="fullscreen-overlay" :class="{ 'diagram-theme-dark': props.theme === 'dark' }">
+    <div v-if="props.open" class="fullscreen-overlay dj-scope" :class="{ 'diagram-theme-dark': props.theme === 'dark' }">
       <div class="fullscreen-overlay-main">
         <slot />
         <div class="fullscreen-overlay-toolbar">
@@ -13,6 +13,7 @@
 </template>
 
 <script setup lang="ts">
+import './diagramRoles.css'
 import { onUnmounted, watch } from 'vue'
 import type { DiagramThemeName } from '../lib/DiagramTheme'
 
@@ -40,15 +41,10 @@ function keepKeyStrokesFromSlideNavigation(event: KeyboardEvent): void {
   width: 100vw;
   height: 100vh;
   z-index: 9999;
-  background: white;
-  color: #22242a;
+  background: var(--dj-surface);
+  color: var(--dj-text);
+  font-family: var(--dj-font);
   display: flex;
-}
-
-.fullscreen-overlay.diagram-theme-dark {
-  background: #1e1e1e;
-  color: #e6e6e6;
-  color-scheme: dark;
 }
 
 .fullscreen-overlay-main {

@@ -18,7 +18,6 @@
         :controls="props.controls"
         :ranges="props.ranges"
         :scenario="props.scenario"
-        :theme="theme"
         :divider="!inFullscreen"
       />
     </template>

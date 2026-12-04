@@ -33,20 +33,20 @@ const ACTION_LABELS: Record<SaveNoticeAction, string> = { overwrite: 'Overwrite'
   gap: 8px;
   max-width: min(640px, calc(100vw - 240px));
   padding: 8px 8px 8px 12px;
-  border: 1px solid #e6e2e2;
+  border: 1px solid var(--dj-line);
   border-left: 3px solid var(--save-notice-tone);
-  border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 4px 16px rgb(29 29 29 / 12%);
-  color: #22242a;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  border-radius: var(--dj-radius-sm);
+  background: var(--dj-raised);
+  box-shadow: var(--dj-shadow-2);
+  color: var(--dj-text);
+  font-family: var(--dj-font);
   font-size: 12px;
   line-height: 1.4;
 }
 
-.save-notice-success { --save-notice-tone: #2e7d32; }
-.save-notice-info { --save-notice-tone: #335de5; }
-.save-notice-error { --save-notice-tone: #c62828; }
+.save-notice-success { --save-notice-tone: var(--dj-success); }
+.save-notice-info { --save-notice-tone: var(--dj-accent); }
+.save-notice-error { --save-notice-tone: var(--dj-danger); }
 
 .save-notice-message {
   flex: 1;
@@ -55,10 +55,10 @@ const ACTION_LABELS: Record<SaveNoticeAction, string> = { overwrite: 'Overwrite'
 .save-notice-action,
 .save-notice-dismiss {
   cursor: pointer;
-  border: 1px solid #ccc;
-  border-radius: 3px;
+  border: 1px solid var(--dj-line);
+  border-radius: var(--dj-radius-sm);
   padding: 3px 8px;
-  background: white;
+  background: var(--dj-surface);
   color: inherit;
   font: inherit;
   white-space: nowrap;
@@ -70,19 +70,4 @@ const ACTION_LABELS: Record<SaveNoticeAction, string> = { overwrite: 'Overwrite'
   font-size: 14px;
   line-height: 1;
 }
-
-.diagram-theme-dark .save-notice {
-  border-color: #464646;
-  background: #282828;
-  color: #e6e6e6;
-}
-
-.diagram-theme-dark .save-notice-action {
-  border-color: #4d4d4d;
-  background: #262626;
-}
-
-.diagram-theme-dark .save-notice-success { --save-notice-tone: #66bb6a; }
-.diagram-theme-dark .save-notice-info { --save-notice-tone: #6b8aff; }
-.diagram-theme-dark .save-notice-error { --save-notice-tone: #ef5350; }
 </style>

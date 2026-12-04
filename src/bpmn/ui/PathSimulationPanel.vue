@@ -1,5 +1,5 @@
 <template>
-  <div class="bpmn-path-controls" :class="{ 'diagram-theme-dark': props.theme === 'dark' }">
+  <div class="bpmn-path-controls">
     <p v-if="scenarioError" class="text-red-500">{{ scenarioError }}</p>
 
     <!-- Only the one thing the marked path cannot say: why a gateway did not decide. -->
@@ -85,7 +85,6 @@ import {
   type Variables,
 } from '@emaarco/bpmn-js-data-simulation'
 import { DiagramFileLoader } from '../../shared/lib/DiagramFileLoader'
-import type { DiagramThemeName } from '../../shared/lib/DiagramTheme'
 import type { PathSimulationTarget } from '../PathSimulationTarget'
 
 const props = withDefaults(defineProps<{
@@ -99,7 +98,6 @@ const props = withDefaults(defineProps<{
   ranges?: Record<string, Partial<NumberRange>>
   scenario?: string
   steps?: Variables[]
-  theme?: DiagramThemeName
   // A line above the controls, separating them from the diagram they sit below.
   divider?: boolean
 }>(), {
@@ -266,29 +264,15 @@ function updateFromText(field: PathVariable, event: Event): void {
 </script>
 
 <style scoped>
-/* Colours follow the roles of the Miragon design system (--cd-ui-*). A deck theme restyles the panel
-   by setting the --bpmn-path-* custom properties on any ancestor; the dark theme sets them here.
-   Accent and focus ring: --bpmn-path-accent / --bpmn-path-focus, else the tile's accent on a slide, else the Miragon
-   blue (the panel in a fullscreen modeler is outside the tile). */
+/* Colours follow the addon's roles (diagramRoles.css), light or dark with the tile or fullscreen modeler around the
+   panel. A deck restyles the panel through the --bpmn-path-* custom properties on any ancestor. */
 .bpmn-path-controls {
-  --bpmn-path-resolved-accent: var(--bpmn-path-accent, var(--diagram-js-tile-accent, #335de5));
-  --bpmn-path-resolved-focus: var(--bpmn-path-focus, var(--diagram-js-tile-accent, #2b50d4));
+  --bpmn-path-resolved-accent: var(--bpmn-path-accent, var(--dj-accent));
+  --bpmn-path-resolved-focus: var(--bpmn-path-focus, var(--dj-focus));
   font-family: inherit;
   font-size: 12px;
   line-height: 1.4;
-  color: var(--bpmn-path-text, #1d1d1d);
-}
-
-.bpmn-path-controls.diagram-theme-dark {
-  --bpmn-path-text: #ffffff;
-  --bpmn-path-muted: #bbbbbb;
-  --bpmn-path-line: #464646;
-  --bpmn-path-outline: #8f8a8a;
-  --bpmn-path-field: #1d1d1d;
-  --bpmn-path-resolved-accent: var(--bpmn-path-accent, var(--diagram-js-tile-accent, #6b8aff));
-  --bpmn-path-resolved-focus: var(--bpmn-path-focus, var(--diagram-js-tile-accent, #6b8aff));
-  --bpmn-path-danger: #fb6d73;
-  --bpmn-path-danger-surface: #282828;
+  color: var(--bpmn-path-text, var(--dj-text));
 }
 
 .bpmn-path-panel {
@@ -299,7 +283,7 @@ function updateFromText(field: PathVariable, event: Event): void {
 .bpmn-path-panel--divided {
   margin: 2px var(--diagram-js-tile-inset, 8px) 0;
   padding-block: 10px var(--diagram-js-tile-inset, 8px);
-  border-top: 1px solid var(--bpmn-path-line, #e6e2e2);
+  border-top: 1px solid var(--bpmn-path-line, var(--dj-line));
 }
 
 /* One row of fields, never wrapped: a second row would grow past the slide. What does not fit scrolls sideways.
@@ -322,7 +306,7 @@ function updateFromText(field: PathVariable, event: Event): void {
   justify-content: flex-end;
   gap: 4px;
   padding: 0 14px;
-  border-left: 1px solid var(--bpmn-path-line, #e6e2e2);
+  border-left: 1px solid var(--bpmn-path-line, var(--dj-line));
 }
 
 .bpmn-path-field:first-child {
@@ -353,8 +337,8 @@ function updateFromText(field: PathVariable, event: Event): void {
   padding: 0 8px;
   font: inherit;
   color: inherit;
-  background: var(--bpmn-path-field, #f9f7f7);
-  border: 1px solid var(--bpmn-path-outline, #8f8a8a);
+  background: var(--bpmn-path-field, var(--dj-ground));
+  border: 1px solid var(--bpmn-path-outline, var(--dj-contour));
   border-radius: 6px;
 }
 
@@ -392,7 +376,7 @@ function updateFromText(field: PathVariable, event: Event): void {
 }
 
 .bpmn-path-input.is-invalid {
-  border-color: var(--bpmn-path-danger, #cd1839);
+  border-color: var(--bpmn-path-danger, var(--dj-danger));
 }
 
 /* Slider: a thin track filled in the accent up to the value, a round thumb. */
@@ -409,13 +393,13 @@ function updateFromText(field: PathVariable, event: Event): void {
 .bpmn-path-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(to right, var(--bpmn-path-resolved-accent) var(--bpmn-path-fill), var(--bpmn-path-line, #e6e2e2) var(--bpmn-path-fill));
+  background: linear-gradient(to right, var(--bpmn-path-resolved-accent) var(--bpmn-path-fill), var(--bpmn-path-line, var(--dj-line)) var(--bpmn-path-fill));
 }
 
 .bpmn-path-slider::-moz-range-track {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(to right, var(--bpmn-path-resolved-accent) var(--bpmn-path-fill), var(--bpmn-path-line, #e6e2e2) var(--bpmn-path-fill));
+  background: linear-gradient(to right, var(--bpmn-path-resolved-accent) var(--bpmn-path-fill), var(--bpmn-path-line, var(--dj-line)) var(--bpmn-path-fill));
 }
 
 .bpmn-path-slider::-webkit-slider-thumb {
@@ -425,7 +409,7 @@ function updateFromText(field: PathVariable, event: Event): void {
   margin-top: -5px;
   border-radius: 50%;
   background: var(--bpmn-path-resolved-accent);
-  border: 2px solid var(--bpmn-path-field, #f9f7f7);
+  border: 2px solid var(--bpmn-path-field, var(--dj-ground));
   box-shadow: 0 0 0 1px var(--bpmn-path-resolved-accent);
 }
 
@@ -434,19 +418,19 @@ function updateFromText(field: PathVariable, event: Event): void {
   height: 10px;
   border-radius: 50%;
   background: var(--bpmn-path-resolved-accent);
-  border: 2px solid var(--bpmn-path-field, #f9f7f7);
+  border: 2px solid var(--bpmn-path-field, var(--dj-ground));
   box-shadow: 0 0 0 1px var(--bpmn-path-resolved-accent);
 }
 
 /* Unset: a hollow thumb at the start until the slider is moved. */
 .bpmn-path-slider.is-unset::-webkit-slider-thumb {
-  background: var(--bpmn-path-field, #f9f7f7);
-  box-shadow: 0 0 0 1px var(--bpmn-path-outline, #8f8a8a);
+  background: var(--bpmn-path-field, var(--dj-ground));
+  box-shadow: 0 0 0 1px var(--bpmn-path-outline, var(--dj-contour));
 }
 
 .bpmn-path-slider.is-unset::-moz-range-thumb {
-  background: var(--bpmn-path-field, #f9f7f7);
-  box-shadow: 0 0 0 1px var(--bpmn-path-outline, #8f8a8a);
+  background: var(--bpmn-path-field, var(--dj-ground));
+  box-shadow: 0 0 0 1px var(--bpmn-path-outline, var(--dj-contour));
 }
 
 /* Checkbox: inset like a field, checked shows the tick and border in the accent, no blue fill. */
@@ -465,8 +449,8 @@ function updateFromText(field: PathVariable, event: Event): void {
   width: 16px;
   height: 16px;
   margin: 0;
-  background: var(--bpmn-path-field, #f9f7f7);
-  border: 1.5px solid var(--bpmn-path-outline, #8f8a8a);
+  background: var(--bpmn-path-field, var(--dj-ground));
+  border: 1.5px solid var(--bpmn-path-outline, var(--dj-contour));
   border-radius: 4px;
   cursor: pointer;
 }
@@ -494,23 +478,23 @@ function updateFromText(field: PathVariable, event: Event): void {
   left: 3px;
   top: 6px;
   width: 7px;
-  border-top: 2px solid var(--bpmn-path-muted, #6b6666);
+  border-top: 2px solid var(--bpmn-path-muted, var(--dj-text-muted));
 }
 
 /* As wide as "false", so toggling a switch never reflows the controls. */
 .bpmn-path-check-value {
   min-width: 2.6em;
-  color: var(--bpmn-path-muted, #6b6666);
+  color: var(--bpmn-path-muted, var(--dj-text-muted));
   font-variant-numeric: tabular-nums;
 }
 
 .bpmn-path-stuck {
   margin: 6px var(--diagram-js-tile-inset, 8px) 0;
   padding: 6px 10px;
-  border: 1px solid var(--bpmn-path-danger, #cd1839);
+  border: 1px solid var(--bpmn-path-danger, var(--dj-danger));
   border-left-width: 4px;
   border-radius: 6px;
-  background: var(--bpmn-path-danger-surface, #fbeef0);
+  background: var(--bpmn-path-danger-surface, var(--dj-danger-surface));
 }
 
 .bpmn-path-stuck:last-child {
