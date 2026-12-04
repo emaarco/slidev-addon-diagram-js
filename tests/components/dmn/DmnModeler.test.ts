@@ -5,7 +5,7 @@ enableAutoUnmount(afterEach)
 
 const { MockDmnViewer, viewer, viewerCanvas, MockDmnModeler, modeler, modelerCanvas } = vi.hoisted(() => {
   const viewerCanvas = { resized: vi.fn(), viewbox: vi.fn() }
-  const modelerCanvas = { resized: vi.fn(), viewbox: vi.fn() }
+  const modelerCanvas = { resized: vi.fn(), viewbox: vi.fn(), zoom: vi.fn(() => 1) }
   return {
     MockDmnViewer: vi.fn(),
     viewerCanvas,
@@ -22,6 +22,11 @@ const { MockDmnViewer, viewer, viewerCanvas, MockDmnModeler, modeler, modelerCan
       importXML: vi.fn(),
       saveXML: vi.fn(),
       getActiveViewer: vi.fn(),
+      getActiveView: vi.fn(),
+      getViews: vi.fn(),
+      getDefinitions: vi.fn(),
+      open: vi.fn(),
+      on: vi.fn(),
       destroy: vi.fn(),
     },
   }
@@ -79,9 +84,15 @@ async function clickBodyButton(title: string) {
   await settle()
 }
 
+const DONE = 'Back to the slide (Esc)'
+
 async function openModeler(wrapper: VueWrapper) {
-  await wrapper.find('button[title="Open modeler"]').trigger('click')
+  await wrapper.find('button[title="Open"]').trigger('click')
   await settle()
+}
+
+function propertiesAside(): HTMLElement {
+  return document.body.querySelector<HTMLElement>('.diagram-modeler-properties-panel')!.parentElement!
 }
 
 function modelerOptions(): any {
@@ -98,7 +109,11 @@ describe('DmnModeler.vue', () => {
 
     modeler.importXML.mockResolvedValue(undefined)
     modeler.saveXML.mockResolvedValue({ xml: ORIGINAL_XML })
-    modeler.getActiveViewer.mockReturnValue({ get: (name: string) => (name === 'canvas' ? modelerCanvas : undefined) })
+    const modelerServices: Record<string, unknown> = { canvas: modelerCanvas, eventBus: { on: vi.fn() }, selection: { get: () => [] } }
+    modeler.getActiveViewer.mockReturnValue({ get: (name: string) => modelerServices[name] })
+    modeler.getActiveView.mockReturnValue({ type: 'drd', element: { id: 'Definitions_1' } })
+    modeler.getViews.mockReturnValue([DRD_VIEW])
+    modeler.getDefinitions.mockReturnValue({ id: 'Definitions_1', name: 'Dinner' })
     MockDmnModeler.mockImplementation(function () { return modeler })
 
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -110,7 +125,7 @@ describe('DmnModeler.vue', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Loading DMN diagram...')
-    expect(wrapper.find('button[title="Open modeler"]').exists()).toBe(false)
+    expect(wrapper.find('button[title="Open"]').exists()).toBe(false)
   })
 
   it('renders the DRD preview after a successful load', async () => {
@@ -121,7 +136,7 @@ describe('DmnModeler.vue', () => {
     expect(MockDmnViewer).toHaveBeenCalledWith({ container: wrapper.find('.live-diagram-canvas').element, drd: { drdRenderer: {} } })
     expect(viewer.importXML).toHaveBeenCalledWith(ORIGINAL_XML)
     expect(viewer.open).toHaveBeenCalledWith(DRD_VIEW)
-    expect(wrapper.find('button[title="Open modeler"]').exists()).toBe(true)
+    expect(wrapper.find('button[title="Open"]').exists()).toBe(true)
   })
 
   it('keeps a small DRD at native size instead of enlarging it to fill the card', async () => {
@@ -169,7 +184,7 @@ describe('DmnModeler.vue', () => {
     await settle()
 
     expect(wrapper.text()).toContain('Failed to load DMN')
-    expect(wrapper.find('button[title="Open modeler"]').exists()).toBe(false)
+    expect(wrapper.find('button[title="Open"]').exists()).toBe(false)
   })
 
   it('previews a blank diagram when no dmnFilePath is given', async () => {
@@ -182,18 +197,19 @@ describe('DmnModeler.vue', () => {
     expect(viewer.importXML).toHaveBeenCalledWith(expect.stringContaining('New Decision Model'))
   })
 
-  it('opens the fullscreen modeler with the loaded XML when Edit is clicked', async () => {
+  it('opens the workspace with the loaded XML when Open is clicked', async () => {
     mockFetchSuccess()
     const wrapper = mountModeler()
     await settle()
 
     await openModeler(wrapper)
 
-    const canvas = document.body.querySelector('.diagram-modeler-canvas')
+    const canvas = document.body.querySelector('.diagram-workspace .workspace-canvas')
     expect(canvas).not.toBeNull()
     expect(modelerOptions()).toEqual({ container: canvas, drd: { drdRenderer: {} } })
     expect(modeler.importXML).toHaveBeenCalledWith(ORIGINAL_XML)
-    expect(bodyButton('Show properties panel') ?? bodyButton('Hide properties panel')).toBeUndefined()
+    expect(bodyButton('Properties')).toBeUndefined()
+    expect([...document.body.querySelectorAll('.workspace-location-step')].map(step => step.textContent)).toEqual(['test.dmn', 'Dinner'])
   })
 
   it('opens the modeler in the dark theme with theme="dark"', async () => {
@@ -204,7 +220,8 @@ describe('DmnModeler.vue', () => {
     await openModeler(wrapper)
 
     expect(modelerOptions().drd.drdRenderer).toEqual({ defaultFillColor: 'transparent', defaultStrokeColor: '#e6e6e6', defaultLabelColor: '#e6e6e6' })
-    expect(document.body.querySelector('.fullscreen-overlay')!.classList).toContain('diagram-theme-dark')
+    expect(document.body.querySelector('.diagram-workspace')!.classList).toContain('diagram-theme-dark')
+    expect(document.body.querySelector('.diagram-workspace')!.classList).toContain('dmn-theme-dark')
   })
 
   it('nests the Camunda properties panel config under the drd key', async () => {
@@ -225,32 +242,31 @@ describe('DmnModeler.vue', () => {
     const wrapper = mountModeler({ dmnFilePath: 'test.dmn', engine: 'camunda', propertiesPanelOpen: true })
     await settle()
     await openModeler(wrapper)
-    const panel = document.body.querySelector<HTMLElement>('.diagram-modeler-properties-panel')!
-    expect(panel.style.display).toBe('')
+    expect(propertiesAside().style.display).toBe('')
     modelerCanvas.resized.mockClear()
 
-    await clickBodyButton('Hide properties panel')
+    await clickBodyButton('Properties')
 
-    expect(panel.style.display).toBe('none')
+    expect(propertiesAside().style.display).toBe('none')
     expect(modelerCanvas.resized).toHaveBeenCalledOnce()
 
-    await clickBodyButton('Show properties panel')
+    await clickBodyButton('Properties')
 
-    expect(panel.style.display).toBe('')
+    expect(propertiesAside().style.display).toBe('')
   })
 
-  it('saves and re-renders the preview when the model changed on close', async () => {
+  it('saves and re-renders the preview when the model changed on Done', async () => {
     mockFetchSuccess()
     const wrapper = mountModeler()
     await settle()
     await openModeler(wrapper)
     modeler.saveXML.mockResolvedValue({ xml: CHANGED_XML })
 
-    await clickBodyButton('Close modeler')
+    await clickBodyButton(DONE)
 
     expect(modeler.saveXML).toHaveBeenCalledWith({ format: true })
     expect(modeler.destroy).toHaveBeenCalledOnce()
-    expect(document.body.querySelector('.diagram-modeler-canvas')).toBeNull()
+    expect(document.body.querySelector('.workspace-canvas')).toBeNull()
     expect(MockDmnViewer).toHaveBeenCalledTimes(2)
     expect(viewer.importXML).toHaveBeenLastCalledWith(CHANGED_XML)
   })
@@ -261,20 +277,20 @@ describe('DmnModeler.vue', () => {
     await settle()
     await openModeler(wrapper)
     modeler.saveXML.mockResolvedValue({ xml: CHANGED_XML })
-    await clickBodyButton('Close modeler')
+    await clickBodyButton(DONE)
 
     await openModeler(wrapper)
 
     expect(modeler.importXML).toHaveBeenLastCalledWith(CHANGED_XML)
   })
 
-  it('does not re-render the preview when nothing changed on close', async () => {
+  it('does not re-render the preview when nothing changed on Done', async () => {
     mockFetchSuccess()
     const wrapper = mountModeler()
     await settle()
     await openModeler(wrapper)
 
-    await clickBodyButton('Close modeler')
+    await clickBodyButton(DONE)
 
     expect(modeler.destroy).toHaveBeenCalledOnce()
     expect(MockDmnViewer).toHaveBeenCalledOnce()
@@ -287,11 +303,11 @@ describe('DmnModeler.vue', () => {
     await openModeler(wrapper)
     modeler.saveXML.mockRejectedValue(new Error('save failed'))
 
-    await clickBodyButton('Close modeler')
+    await clickBodyButton(DONE)
 
     expect(modeler.destroy).toHaveBeenCalledOnce()
     expect(MockDmnViewer).toHaveBeenCalledOnce()
-    expect(document.body.querySelector('.diagram-modeler-canvas')).toBeNull()
+    expect(document.body.querySelector('.workspace-canvas')).toBeNull()
   })
 
   it('destroys the open modeler and the preview viewer on unmount', async () => {

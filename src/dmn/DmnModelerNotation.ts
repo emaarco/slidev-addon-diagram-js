@@ -1,8 +1,7 @@
 import { DiagramTheme } from '../shared/lib/DiagramTheme'
 import type { LiveNotation, LiveViewer, ModelerContainers, ModelerNotation, ModelerSession } from '../shared/lib/notation'
-import { DmnModelerSession } from './DmnModelerSession'
+import { type DmnModelerOptions, DmnModelerSession } from './DmnModelerSession'
 import { DrdLiveViewer } from './DrdLiveViewer'
-import type { Engine } from './engines/dmnEngines'
 
 const BLANK_DMN = `<?xml version="1.0" encoding="UTF-8"?>
 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" id="blank_definitions" name="New Decision Model" namespace="http://camunda.org/schema/1.0/dmn">
@@ -19,10 +18,10 @@ export class DmnModelerNotation implements LiveNotation, ModelerNotation {
   readonly hasPropertiesPanel: boolean
 
   constructor(
-    private readonly engine?: Engine,
+    private readonly options: DmnModelerOptions = {},
     private readonly theme = new DiagramTheme(),
   ) {
-    this.hasPropertiesPanel = !!engine
+    this.hasPropertiesPanel = !!options.engine
   }
 
   async createViewer(container: HTMLElement): Promise<LiveViewer> {
@@ -30,6 +29,6 @@ export class DmnModelerNotation implements LiveNotation, ModelerNotation {
   }
 
   openModeler(source: string, containers: ModelerContainers): Promise<ModelerSession> {
-    return DmnModelerSession.open(source, containers, this.engine, this.theme)
+    return DmnModelerSession.open(source, containers, this.options, this.theme)
   }
 }

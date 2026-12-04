@@ -53,6 +53,9 @@ Renders DMN Decision Tables directly in the slide. Perfect for presenting busine
 | `showDrdButton` | `boolean` | `false` | Show or hide the built-in "View DRD" button |
 | `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws the table light on dark, for dark slides. |
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it. A decision table is as wide as its tile, so the tile does not shrink. See [Frame and accent](../components/README.md#frame-and-accent). |
+| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. See [Save](../components/README.md#save). |
+
+**Open** opens the DMN modeler on the same table in a window over the slide, to edit rules live; Done shows the edited table on the slide.
 
 ## `<DmnSimulate>` — Live decision simulation
 
@@ -91,7 +94,7 @@ Use the **Fullscreen** button next to the form to blow the whole simulation up t
 
 ## `<DmnModeler>` — Live modeler
 
-Embeds an interactive DMN modeler for live editing. A thumbnail of the DRD is shown in the slide; clicking **Edit** opens the model fullscreen where you can rearrange the DRD and double-click a decision to edit its table. On **Close**, any changes are reflected back in the slide thumbnail. Ideal for workshops, trainings, and collaborative sessions.
+Embeds an interactive DMN modeler for live editing. A thumbnail of the DRD is shown in the slide; clicking **Open** opens the model in a window over the slide where you can rearrange the DRD and drill into a decision to edit its table. On **Done** (or Esc), any changes are reflected back in the slide thumbnail. Ideal for workshops, trainings, and collaborative sessions.
 
 ```vue
 <DmnModeler
@@ -113,7 +116,7 @@ Pass `engine="camunda"` to mount the Camunda properties panel side-by-side with 
 <DmnModeler dmnFilePath="./my-decisions.dmn" engine="camunda" height="500px" />
 ```
 
-In fullscreen mode, the panel can be hidden and shown again via the toolbar — handy when you need the full canvas width.
+In the workspace, the **Properties** button hides and shows the panel — handy when you need the full canvas width.
 
 **Props:**
 
@@ -124,6 +127,6 @@ In fullscreen mode, the panel can be hidden and shown again via the toolbar — 
 | `height` | `string` | `'500px'` | Height of the modeler container |
 | `engine` | `'camunda'` | — | Optional engine. Mounts a `dmn-js-properties-panel` configured for Camunda. Omit for a panel-less modeler. |
 | `propertiesPanelOpen` | `boolean` | `false` | Shows the properties panel expanded when the modeler opens. It starts collapsed by default; the toolbar button toggles it either way. |
-| `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws strokes and labels light on transparent fills, for dark slides. Colours set on elements in the model are kept. The fullscreen modeler follows: canvas, palette, menus and properties panel. |
+| `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws strokes and labels light on transparent fills, for dark slides. Colours set on elements in the model are kept. The workspace behind Open follows: window, canvas, palette, menus, decision tables and properties panel. |
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it and fits the tile to the drawn diagram, so the controls sit at its corners. See [Frame and accent](../components/README.md#frame-and-accent). |
-| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the fullscreen modeler. In `slidev dev` Save writes the file in `public/`; Save as keeps a copy, also in a built deck. See [Save](../components/README.md#save). |
+| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. In `slidev dev` Save writes the file in `public/`; Save as keeps a copy, also in a built deck. See [Save](../components/README.md#save). |

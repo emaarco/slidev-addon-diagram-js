@@ -26,9 +26,30 @@ export interface ModelerContainers {
   propertiesPanel?: HTMLElement
 }
 
+// One segment of the workspace's location field after the file name: the diagram, the open view, the selected element.
+export interface LocationStep {
+  readonly id?: string
+  readonly label: string
+}
+
+// What changed in a session: the model (an edit), the selection, the open view (a DMN decision) or the zoom.
+export type SessionChange = 'model' | 'selection' | 'view' | 'zoom'
+
 export interface ModelerSession {
   // The edited source, or null when the user changed nothing.
   exportChanges(): Promise<string | null>
+  // The current state as source text, edits included: what Save writes.
+  exportSource(): Promise<string>
+  location(): LocationStep[]
+  onChange(listener: (change: SessionChange) => void): void
+  // The width the canvas islands take on the left (the palette); fitting and zooming keep it free.
+  setLeftInset(width: number): void
+  // The zoom of the visible canvas (1 = 100 %), null where the view has none (a decision table).
+  zoom(): number | null
+  // Zooms around the centre of the free canvas.
+  zoomTo(scale: number): void
+  // Fits the diagram into the free canvas again.
+  fit(): void
   resized?(): void
   destroy(): void
 }
@@ -40,6 +61,6 @@ export interface ModelerNotation extends Notation {
   readonly fileExtension: string
   // The modeler gets a properties-panel container (`ModelerContainers.propertiesPanel`).
   readonly hasPropertiesPanel?: boolean
-  // Opens a fullscreen modeler on `source` in the given containers.
+  // Opens the modeler on `source` in the workspace's containers.
   openModeler(source: string, containers: ModelerContainers): Promise<ModelerSession>
 }

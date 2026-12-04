@@ -52,10 +52,10 @@ With an `engine` and a scenario file the token simulation runs with data, via [`
 | `bpmnFilePath` | `string` | *required* | Path to the `.bpmn` file (relative to `public/`) |
 | `width` | `string` | `'100%'` | Width of the diagram container |
 | `height` | `string` | `'auto'` | Height of the diagram container (defaults to 500px when 'auto') |
-| `fullscreen` | `boolean` | `true` | Show the button that expands the simulation to fullscreen |
+| `fullscreen` | `boolean` | `true` | Shows **Open**, which runs the simulation in the workspace window over the slide |
 | `engine` | `'zeebe' \| 'camunda7'` | — | With `scenariosFilePath`: runs the data simulation, reading FEEL (Zeebe) or the JUEL subset (Camunda 7) |
 | `scenariosFilePath` | `string` | — | With `engine`: the [scenario file](https://github.com/emaarco/bpmn-js-data-simulation/blob/main/docs/scenarios.md) the start dialog is prefilled from, including the items a multi-instance collection runs over |
-| `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws strokes and labels light on transparent fills, for dark slides. Colours set on elements in the model are kept. The fullscreen view stays light. |
+| `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws strokes and labels light on transparent fills, for dark slides. Colours set on elements in the model are kept. The workspace behind Open follows. |
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it and fits the tile to the drawn diagram, so the controls sit at its corners. See [Frame and accent](../components/README.md#frame-and-accent). |
 | `maxScale` | `number` | `2` | Cap on how far a small diagram is enlarged past its native size. Lower keeps it smaller; higher lets it fill more. |
 | `propertiesPanelOpen` | `boolean` | `false` | Shows the properties panel expanded when the modeler opens. It starts collapsed by default; the toolbar button toggles it either way. |
@@ -109,8 +109,11 @@ Like the data simulation, the path follows conditional flows that leave an activ
 | `maxScale` | `number` | `2` | Cap on how far a small diagram is enlarged past its native size |
 | `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck. `'dark'` draws the diagram for dark slides and the path in the dark tile's accent. |
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it and fits the tile to the drawn diagram, so the controls sit at its corners. See [Frame and accent](../components/README.md#frame-and-accent). |
+| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. See [Save](../components/README.md#save). |
 
-The controls sit in a strip below the diagram, in the deck's font, and diagram and strip share the tile's card. The path, slider, checkboxes and focus ring take the tile's accent (see [Frame and accent](../components/README.md#frame-and-accent)). To colour only the path, set `--bds-path-taken` in the component's `style` (the tile sets it from the accent, so a value on an ancestor does not reach the path; the fullscreen modeler sets it again, so there the accent decides); the fade of everything else is `--bds-path-skipped-opacity`. The strip takes its colours from `--bpmn-path-text`, `--bpmn-path-muted`, `--bpmn-path-line`, `--bpmn-path-outline`, `--bpmn-path-field`, `--bpmn-path-accent`, `--bpmn-path-focus`, `--bpmn-path-danger` and `--bpmn-path-danger-surface`; unset, they follow the addon's colour variables (light or dark with the tile, see [Frame and accent](../components/README.md#frame-and-accent)). Set them on any ancestor to restyle only the strip. `--bpmn-path-accent` and `--bpmn-path-focus` win over the accent.
+**Open** opens the BPMN modeler in a window over the slide with the path marked and the controls as a card at its bottom: edit the model and the path follows; Done shows the edited model on the slide. `engine` only says how the conditions are read, so the window has no properties panel.
+
+The controls sit in a strip below the diagram, in the deck's font, and diagram and strip share the tile's card. The path, slider, checkboxes and focus ring take the tile's accent (see [Frame and accent](../components/README.md#frame-and-accent)). To colour only the path, set `--bds-path-taken` in the component's `style` (the tile sets it from the accent, so a value on an ancestor does not reach the path; the workspace sets it again, so there the accent decides); the fade of everything else is `--bds-path-skipped-opacity`. The strip takes its colours from `--bpmn-path-text`, `--bpmn-path-muted`, `--bpmn-path-line`, `--bpmn-path-outline`, `--bpmn-path-field`, `--bpmn-path-accent`, `--bpmn-path-focus`, `--bpmn-path-danger` and `--bpmn-path-danger-surface`; unset, they follow the addon's colour variables (light or dark with the tile, see [Frame and accent](../components/README.md#frame-and-accent)). Set them on any ancestor to restyle only the strip. `--bpmn-path-accent` and `--bpmn-path-focus` win over the accent.
 
 ## `<BpmnExplore>` — Walk through a process
 
@@ -165,9 +168,9 @@ Pass an `engine` to mount an engine-specific properties panel side-by-side with 
 <BpmnModeler bpmnFilePath="./my-process.bpmn" engine="camunda7" height="500px" />
 ```
 
-In fullscreen mode, the panel can be hidden and shown again via the toolbar — handy when you need the full canvas width.
+In the workspace, the **Properties** button hides and shows the panel — handy when you need the full canvas width.
 
-With `pathSimulation` the modeler marks the path the data takes, like [`<BpmnPathSimulation>`](#bpmnpathsimulation--path-simulation), with the same controls below the preview. Open **Edit** and the controls move along as a card at the bottom of the fullscreen modeler: change a condition in the properties panel, add a flow or set a default, and the path follows at once. Close keeps the edited model and the values in the preview.
+With `pathSimulation` the modeler marks the path the data takes, like [`<BpmnPathSimulation>`](#bpmnpathsimulation--path-simulation), with the same controls below the preview. **Open** it and the controls move along as a card at the bottom of the workspace: change a condition in the properties panel, add a flow or set a default, and the path follows at once. Done keeps the edited model and the values in the preview.
 
 ```vue
 <BpmnModeler
@@ -188,9 +191,9 @@ With `pathSimulation` the modeler marks the path the data takes, like [`<BpmnPat
 | `engine` | `'zeebe' \| 'camunda7'` | — | Optional engine. Mounts a `bpmn-js-properties-panel` configured for the chosen engine. Omit for a panel-less modeler. |
 | `maxScale` | `number` | `2` | Cap on how far a small diagram is enlarged past its native size (e.g. a lone start event on a blank canvas). Lower keeps it smaller; higher lets it fill more. |
 | `tokenSimulation` | `boolean` | `false` | Adds the token simulation to the modeler |
-| `pathSimulation` | `boolean` | `false` | Marks the path for the data in the preview and in the fullscreen modeler, with controls, and follows every edit. Takes the preview over from `tokenSimulation`. The conditions are read in the `engine`'s expression language, FEEL without one. |
+| `pathSimulation` | `boolean` | `false` | Marks the path for the data in the preview and in the workspace, with controls, and follows every edit. Takes the preview over from `tokenSimulation`. The conditions are read in the `engine`'s expression language, FEEL without one. |
 | `variables`, `scenariosFilePath`, `scenario`, `controls`, `ranges` | | | With `pathSimulation`: as on [`<BpmnPathSimulation>`](#bpmnpathsimulation--path-simulation) |
 | `transactionBoundaries` | `boolean` | `false` | Overlays Camunda 7 transaction boundaries as bars across the sequence flows, in the accent (see [Frame and accent](../components/README.md#frame-and-accent)), overridable via `--transaction-boundary-background-color`. Only takes effect with `engine="camunda7"`. |
-| `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws strokes and labels light on transparent fills, for dark slides. Colours set on elements in the model are kept. The fullscreen modeler follows: canvas, palette, menus and properties panel. |
+| `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws strokes and labels light on transparent fills, for dark slides. Colours set on elements in the model are kept. The workspace behind Open follows: window, canvas, palette, menus and properties panel. |
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it and fits the tile to the drawn diagram, so the controls sit at its corners. See [Frame and accent](../components/README.md#frame-and-accent). |
-| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the fullscreen modeler. In `slidev dev` Save writes the file in `public/`; Save as keeps a copy, also in a built deck. See [Save](../components/README.md#save). |
+| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. In `slidev dev` Save writes the file in `public/`; Save as keeps a copy, also in a built deck. See [Save](../components/README.md#save). |

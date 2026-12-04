@@ -1,14 +1,15 @@
 import BpmnModeler from 'bpmn-js/lib/Modeler'
 import tokenSimulationModeler from 'bpmn-js-token-simulation'
 import { PathSimulationModule } from '@emaarco/bpmn-js-data-simulation'
+import { DiagramJsSession } from '../shared/lib/DiagramJsSession'
 import { DiagramTheme } from '../shared/lib/DiagramTheme'
-import type { ModelerContainers, ModelerSession } from '../shared/lib/notation'
-import { fitDiagram } from '../shared/lib/utils/fitDiagram'
+import type { ModelerContainers } from '../shared/lib/notation'
 import { DiagramPathSimulation } from './DiagramPathSimulation'
 import { type Engine, bpmnEngines } from './engines/bpmnEngines'
 import type { PathSimulationTarget } from './PathSimulationTarget'
+import { bpmnElementName } from './utils/bpmnElementName'
 
-export interface BpmnModelerPathOptions {
+interface BpmnModelerPathOptions {
   // The expression language the conditions are read in.
   engine: Engine
   // The diagram the path is marked on: the preview's viewer, the open modeler, or null once that is gone.
@@ -25,18 +26,19 @@ export interface BpmnModelerOptions {
   maxScale?: number
 }
 
-export class BpmnModelerSession implements ModelerSession {
-  private hasChanges = false
-
+export class BpmnModelerSession extends DiagramJsSession {
   private constructor(
     private readonly modeler: InstanceType<typeof BpmnModeler>,
-    private readonly pathOptions?: BpmnModelerPathOptions,
+    options: BpmnModelerOptions,
   ) {
-    const eventBus = modeler.get('eventBus') as any
-    eventBus.on('commandStack.changed', () => {
-      this.hasChanges = true
-      pathOptions?.onModelChanged()
+    super(modeler as any, {
+      exportSource: async () => (await modeler.saveXML({ format: true })).xml ?? '',
+      labelOf: bpmnElementName,
+      maxScale: options.maxScale,
+      onDestroy: () => options.pathSimulation?.onTarget(null, 'modeler'),
     })
+    const eventBus = modeler.get('eventBus') as any
+    eventBus.on('commandStack.changed', () => options.pathSimulation?.onModelChanged())
   }
 
   static async open(source: string, containers: ModelerContainers, options: BpmnModelerOptions, theme = new DiagramTheme()): Promise<BpmnModelerSession> {
@@ -48,32 +50,11 @@ export class BpmnModelerSession implements ModelerSession {
       throw err
     }
 
-    const session = new BpmnModelerSession(modeler, options.pathSimulation)
-    session.fit(options.maxScale)
+    const session = new BpmnModelerSession(modeler, options)
+    session.fit()
     if (options.transactionBoundaries) session.showTransactionBoundaries(options.engine)
     options.pathSimulation?.onTarget(new DiagramPathSimulation(name => modeler.get(name)), 'modeler')
     return session
-  }
-
-  async exportChanges(): Promise<string | null> {
-    if (!this.hasChanges) return null
-    const { xml } = await this.modeler.saveXML({ format: true })
-    return xml ?? null
-  }
-
-  resized(): void {
-    this.canvas().resized()
-  }
-
-  destroy(): void {
-    this.pathOptions?.onTarget(null, 'modeler')
-    this.modeler.destroy()
-  }
-
-  private fit(maxScale?: number): void {
-    const canvas = this.canvas()
-    canvas.resized()
-    fitDiagram(canvas, undefined, maxScale)
   }
 
   private showTransactionBoundaries(engine?: Engine): void {
@@ -83,10 +64,6 @@ export class BpmnModelerSession implements ModelerSession {
     }
     const transactionBoundaries = this.modeler.get('transactionBoundaries') as any
     transactionBoundaries.show()
-  }
-
-  private canvas(): any {
-    return this.modeler.get('canvas')
   }
 
   private static modelerConfig(containers: ModelerContainers, options: BpmnModelerOptions, theme: DiagramTheme): Record<string, unknown> {

@@ -9,6 +9,7 @@
     :frame="props.frame"
     :save="props.save"
     :class="{ 'dmn-theme-dark': theme === 'dark' }"
+    :workspaceClass="{ 'dmn-theme-dark': theme === 'dark' }"
   />
 </template>
 
@@ -39,6 +40,6 @@ const props = withDefaults(defineProps<{
 })
 
 const theme = new DocumentTheme(() => props.theme).name
-const notation = computed(() => new DmnModelerNotation(props.engine, new DiagramTheme(theme.value)))
+const notation = computed(() => new DmnModelerNotation({ engine: props.engine }, new DiagramTheme(theme.value)))
 </script>
 

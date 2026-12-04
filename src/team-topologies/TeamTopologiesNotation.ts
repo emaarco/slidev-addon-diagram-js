@@ -6,7 +6,13 @@ import {
   serializeDocument,
 } from '@miragon/team-topologies-schema-model'
 import { DiagramTheme } from '../shared/lib/DiagramTheme'
+import { type DiagramElement, DiagramJsSession } from '../shared/lib/DiagramJsSession'
 import type { ModelerContainers, ModelerNotation, ModelerSession, StaticNotation } from '../shared/lib/notation'
+
+// The renderer keeps a team's name on its shape.
+interface TeamTopologiesElement extends DiagramElement {
+  ttLabel?: unknown
+}
 
 export class TeamTopologiesNotation implements StaticNotation, ModelerNotation {
   readonly kind = 'Team Topologies'
@@ -33,19 +39,15 @@ export class TeamTopologiesNotation implements StaticNotation, ModelerNotation {
     const modeler = new Modeler({ container: canvas })
     modeler.importDocument(this.parse(source))
     const stopPainting = this.theme.darkCanvas()?.follow(canvas)
-    const serialize = () => serializeDocument(modeler.exportDocument())
-    const importedSource = serialize()
+    const exportSource = async () => serializeDocument(modeler.exportDocument())
 
-    return {
-      exportChanges: async () => {
-        const source = serialize()
-        return source === importedSource ? null : source
-      },
-      destroy: () => {
-        stopPainting?.()
-        modeler.destroy()
-      },
-    }
+    const session = new DiagramJsSession(modeler, {
+      exportSource,
+      labelOf: element => String((element as TeamTopologiesElement).ttLabel ?? ''),
+      onDestroy: () => stopPainting?.(),
+    })
+    session.fit()
+    return session
   }
 
   private parse(source: string): TtDocument {

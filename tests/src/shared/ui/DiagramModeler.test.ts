@@ -11,6 +11,7 @@ vi.mock('../../../../src/shared/lib/utils/shrinkWrapWidth', () => ({ shrinkWrapW
 
 import type { LiveNotation, ModelerNotation, PreviewNotation, StaticNotation } from '../../../../src/shared/lib/notation'
 import DiagramModeler from '../../../../src/shared/ui/DiagramModeler.vue'
+import { type FakeSession, fakeSession } from '../fakeSession'
 import type { TileFrame } from '../../../../src/shared/lib/TileFrame'
 
 const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="50" height="50"/></svg>'
@@ -18,11 +19,6 @@ const FILE_SOURCE = 'title Order Checkout'
 const EDITED_SOURCE = 'title Order Checkout\nevent Order Placed [620, 300]'
 const MODELER_STYLES = '.djs-palette { top: 12px; }'
 
-type FakeSession = {
-  exportChanges: ReturnType<typeof vi.fn>
-  resized: ReturnType<typeof vi.fn>
-  destroy: ReturnType<typeof vi.fn>
-}
 
 function modelerStylesAreApplied(): boolean {
   return [...document.head.querySelectorAll('style')].some(style => style.textContent === MODELER_STYLES)
@@ -41,6 +37,15 @@ function findButton(label: string): HTMLButtonElement | undefined {
 
 function propertiesPanel(): HTMLElement | null {
   return document.body.querySelector('.diagram-modeler-properties-panel')
+}
+
+function propertiesToggle(): HTMLButtonElement | null {
+  return document.body.querySelector('button[title="Properties"]')
+}
+
+// The docked panel is hidden with v-show on its aside.
+function propertiesAreShown(): boolean {
+  return propertiesPanel()!.parentElement!.style.display !== 'none'
 }
 
 function pressKey(): void {
@@ -81,23 +86,23 @@ describe('DiagramModeler.vue', () => {
     await flushPromises()
   }
 
-  async function openModelerFullscreen() {
-    findButton('Edit')!.click()
+  async function openWorkspace() {
+    findButton('Open')!.click()
     await flushPromises()
   }
 
-  async function closeModeler() {
-    findButton('Close')!.click()
+  async function done() {
+    findButton('Done')!.click()
     await flushPromises()
   }
 
-  async function openAndCloseModeler() {
-    await openModelerFullscreen()
-    await closeModeler()
+  async function openAndCloseWorkspace() {
+    await openWorkspace()
+    await done()
   }
 
   beforeEach(() => {
-    session = { exportChanges: vi.fn().mockResolvedValue(null), resized: vi.fn(), destroy: vi.fn() }
+    session = fakeSession(FILE_SOURCE)
     exportSvg = vi.fn().mockResolvedValue(SAMPLE_SVG)
     openModeler = vi.fn().mockResolvedValue(session)
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -108,36 +113,36 @@ describe('DiagramModeler.vue', () => {
     wrapper.unmount()
   })
 
-  it('shows the preview and offers editing once the file is rendered', async () => {
+  it('shows the preview and offers Open once the file is rendered', async () => {
     mockFetchSuccess()
 
     mountModeler()
-    expect(findButton('Edit')).toBeUndefined()
+    expect(findButton('Open')).toBeUndefined()
     await flushPromises()
 
     expect(wrapper.html()).toContain('<svg')
-    expect(findButton('Edit')).toBeDefined()
+    expect(findButton('Open')).toBeDefined()
   })
 
-  it('puts the preview and the fullscreen modeler on the dark theme with theme="dark"', async () => {
+  it('puts the preview and the workspace on the dark theme with theme="dark"', async () => {
     mockFetchSuccess()
 
     mountModeler({ filePath: 'board.storm', theme: 'dark' })
     await flushPromises()
-    await openModelerFullscreen()
+    await openWorkspace()
 
     expect(wrapper.find('.diagram-modeler').classes()).toContain('diagram-theme-dark')
-    expect(document.body.querySelector('.fullscreen-overlay')!.classList).toContain('diagram-theme-dark')
-    // Teleported to <body>, the fullscreen modeler is a roles scope of its own.
-    expect(document.body.querySelector('.fullscreen-overlay')!.classList).toContain('dj-scope')
+    expect(document.body.querySelector('.diagram-workspace')!.classList).toContain('diagram-theme-dark')
+    // Teleported to <body>, the workspace is a roles scope of its own.
+    expect(document.body.querySelector('.diagram-workspace')!.classList).toContain('dj-scope')
   })
 
-  it('keeps the preview and the fullscreen modeler on the light theme by default', async () => {
+  it('keeps the preview and the workspace on the light theme by default', async () => {
     await mountRenderedModeler()
-    await openModelerFullscreen()
+    await openWorkspace()
 
     expect(wrapper.find('.diagram-modeler').classes()).not.toContain('diagram-theme-dark')
-    expect(document.body.querySelector('.fullscreen-overlay')!.classList).not.toContain('diagram-theme-dark')
+    expect(document.body.querySelector('.diagram-workspace')!.classList).not.toContain('diagram-theme-dark')
   })
 
   it('does not offer editing when the file cannot be loaded', async () => {
@@ -147,7 +152,7 @@ describe('DiagramModeler.vue', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Failed to load Event Storming')
-    expect(findButton('Edit')).toBeUndefined()
+    expect(findButton('Open')).toBeUndefined()
   })
 
   it('starts from the blank source without fetching when no file is given', async () => {
@@ -159,7 +164,7 @@ describe('DiagramModeler.vue', () => {
 
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(exportSvg.mock.calls[0][0]).toBe('title New Board')
-    expect(findButton('Edit')).toBeDefined()
+    expect(findButton('Open')).toBeDefined()
   })
 
   describe('the frame', () => {
@@ -167,12 +172,12 @@ describe('DiagramModeler.vue', () => {
       return (wrapper.element as HTMLElement).style
     }
 
-    it('draws a card with the Edit button at the tile inset by default', async () => {
+    it('draws a card with Open at the tile inset by default', async () => {
       await mountRenderedModeler()
 
       expect(wrapper.classes()).toContain('diagram-tile--card')
-      expect(findButton('Edit')!.style.top).toBe('var(--diagram-js-tile-inset, 8px)')
-      expect(findButton('Edit')!.style.right).toBe('var(--diagram-js-tile-inset, 8px)')
+      expect(findButton('Open')!.style.top).toBe('var(--diagram-js-tile-inset, 8px)')
+      expect(findButton('Open')!.style.right).toBe('var(--diagram-js-tile-inset, 8px)')
     })
 
     it('with frame="none" draws no card and shrinks to the diagram once it is rendered', async () => {
@@ -193,7 +198,7 @@ describe('DiagramModeler.vue', () => {
       await flushPromises()
       shrinkWrapWidth.mockReturnValue(null)
 
-      await openAndCloseModeler()
+      await openAndCloseWorkspace()
 
       expect(exportSvg).toHaveBeenLastCalledWith(EDITED_SOURCE, expect.anything())
       expect(tileStyle().maxWidth).toBe('')
@@ -201,7 +206,7 @@ describe('DiagramModeler.vue', () => {
   })
 
   describe('with a panel', () => {
-    const PANEL = { panel: `<template #panel="{ inFullscreen }"><p class="test-panel">{{ inFullscreen ? 'fullscreen' : 'preview' }}</p></template>` }
+    const PANEL = { panel: `<template #panel="{ inWorkspace }"><p class="test-panel">{{ inWorkspace ? 'workspace' : 'preview' }}</p></template>` }
 
     async function mountWithPanel() {
       mockFetchSuccess()
@@ -210,7 +215,7 @@ describe('DiagramModeler.vue', () => {
     }
 
     function panelHost(): HTMLElement | null {
-      return document.body.querySelector('.diagram-modeler-panel-host')
+      return document.body.querySelector('.workspace-panel-host')
     }
 
     it('shows the panel below the preview, which keeps the height', async () => {
@@ -222,14 +227,14 @@ describe('DiagramModeler.vue', () => {
       expect((wrapper.element as HTMLElement).style.height).toBe('')
     })
 
-    it('moves the panel into the fullscreen modeler and back on close', async () => {
+    it('moves the panel into the workspace and back on close', async () => {
       await mountWithPanel()
 
-      await openModelerFullscreen()
-      expect(panelHost()?.querySelector('.test-panel')?.textContent).toBe('fullscreen')
+      await openWorkspace()
+      expect(panelHost()?.querySelector('.test-panel')?.textContent).toBe('workspace')
       expect(wrapper.find('.test-panel').exists()).toBe(false)
 
-      await closeModeler()
+      await done()
       expect(wrapper.find('.test-panel').text()).toBe('preview')
     })
   })
@@ -237,41 +242,49 @@ describe('DiagramModeler.vue', () => {
   it('opens the modeler fullscreen with the rendered source', async () => {
     await mountRenderedModeler()
 
-    await openModelerFullscreen()
+    await openWorkspace()
 
     expect(openModeler).toHaveBeenCalledOnce()
     const [source, { canvas, propertiesPanel }] = openModeler.mock.calls[0]
     expect(source).toBe(FILE_SOURCE)
     expect(document.body.contains(canvas)).toBe(true)
     expect(propertiesPanel).toBeUndefined()
-    expect(findButton('Close')).toBeDefined()
+    expect(findButton('Done')).toBeDefined()
   })
 
   it('shows the edited diagram in the preview after closing', async () => {
     session.exportChanges.mockResolvedValue(EDITED_SOURCE)
     await mountRenderedModeler()
 
-    await openAndCloseModeler()
+    await openAndCloseWorkspace()
 
     expect(exportSvg).toHaveBeenCalledTimes(2)
     expect(exportSvg.mock.calls[1][0]).toBe(EDITED_SOURCE)
-    expect(findButton('Close')).toBeUndefined()
+    expect(findButton('Done')).toBeUndefined()
   })
 
   it('reopens the modeler with the edited source', async () => {
     session.exportChanges.mockResolvedValue(EDITED_SOURCE)
     await mountRenderedModeler()
-    await openAndCloseModeler()
+    await openAndCloseWorkspace()
 
-    await openModelerFullscreen()
+    await openWorkspace()
 
     expect(openModeler.mock.calls[1][0]).toBe(EDITED_SOURCE)
+  })
+
+  it('leaves the focus off the tile after Done, so the slide keys work again', async () => {
+    await mountRenderedModeler()
+
+    await openAndCloseWorkspace()
+
+    expect(document.activeElement?.tagName).not.toBe('BUTTON')
   })
 
   it('leaves the preview alone when nothing was edited', async () => {
     await mountRenderedModeler()
 
-    await openAndCloseModeler()
+    await openAndCloseWorkspace()
 
     expect(exportSvg).toHaveBeenCalledOnce()
   })
@@ -279,7 +292,7 @@ describe('DiagramModeler.vue', () => {
   it('destroys the modeler when closing', async () => {
     await mountRenderedModeler()
 
-    await openAndCloseModeler()
+    await openAndCloseWorkspace()
 
     expect(session.destroy).toHaveBeenCalledOnce()
   })
@@ -290,7 +303,7 @@ describe('DiagramModeler.vue', () => {
     })
     await mountRenderedModeler()
 
-    await openAndCloseModeler()
+    await openAndCloseWorkspace()
 
     expect(exportSvg).toHaveBeenCalledOnce()
     expect(session.destroy).toHaveBeenCalledOnce()
@@ -301,53 +314,55 @@ describe('DiagramModeler.vue', () => {
     session.exportChanges.mockRejectedValue(new Error('export failed'))
     await mountRenderedModeler()
 
-    await openAndCloseModeler()
+    await openAndCloseWorkspace()
 
     expect(exportSvg).toHaveBeenCalledOnce()
     expect(session.destroy).toHaveBeenCalledOnce()
-    expect(findButton('Close')).toBeUndefined()
+    expect(findButton('Done')).toBeUndefined()
   })
 
   it('destroys a modeler that finishes opening after the overlay was closed', async () => {
     let finishOpening!: (opened: FakeSession) => void
     openModeler.mockReturnValueOnce(new Promise((resolve) => { finishOpening = resolve }))
     await mountRenderedModeler()
-    await openModelerFullscreen()
+    await openWorkspace()
 
-    await closeModeler()
+    await done()
     finishOpening(session)
     await flushPromises()
 
     expect(session.destroy).toHaveBeenCalledOnce()
     expect(session.exportChanges).not.toHaveBeenCalled()
-    expect(findButton('Close')).toBeUndefined()
+    expect(findButton('Done')).toBeUndefined()
     expect(modelerStylesAreApplied()).toBe(false)
   })
 
-  it('closes the overlay when the modeler cannot be opened', async () => {
+  it('says in the window that the modeler cannot be opened, and Done closes it', async () => {
     openModeler.mockRejectedValueOnce(new Error('broken source'))
     await mountRenderedModeler()
 
-    await openModelerFullscreen()
+    await openWorkspace()
 
-    expect(findButton('Close')).toBeUndefined()
-    expect(modelerStylesAreApplied()).toBe(false)
+    expect(document.body.querySelector('.workspace-error')?.textContent).toContain('broken source')
     expect(console.error).toHaveBeenCalled()
-    expect(findButton('Edit')).toBeDefined()
+    await done()
+    expect(document.body.querySelector('.diagram-workspace')).toBeNull()
+    expect(modelerStylesAreApplied()).toBe(false)
+    expect(findButton('Open')).toBeDefined()
   })
 
-  it('keeps only the modeler of the latest Edit when an earlier one finishes opening late', async () => {
-    const lateSession: FakeSession = { exportChanges: vi.fn(), resized: vi.fn(), destroy: vi.fn() }
+  it('keeps only the modeler of the latest Open when an earlier one finishes opening late', async () => {
+    const lateSession = fakeSession()
     let finishFirstOpening!: (opened: FakeSession) => void
     openModeler.mockReturnValueOnce(new Promise((resolve) => { finishFirstOpening = resolve }))
     await mountRenderedModeler()
-    await openModelerFullscreen()
-    await closeModeler()
-    await openModelerFullscreen()
+    await openWorkspace()
+    await done()
+    await openWorkspace()
 
     finishFirstOpening(lateSession)
     await flushPromises()
-    await closeModeler()
+    await done()
 
     expect(lateSession.destroy).toHaveBeenCalledOnce()
     expect(lateSession.exportChanges).not.toHaveBeenCalled()
@@ -358,16 +373,16 @@ describe('DiagramModeler.vue', () => {
     await mountRenderedModeler()
     expect(modelerStylesAreApplied()).toBe(false)
 
-    await openModelerFullscreen()
+    await openWorkspace()
     expect(modelerStylesAreApplied()).toBe(true)
 
-    await closeModeler()
+    await done()
     expect(modelerStylesAreApplied()).toBe(false)
   })
 
   it('removes the modeler styles when the slide is unmounted with the modeler open', async () => {
     await mountRenderedModeler()
-    await openModelerFullscreen()
+    await openWorkspace()
 
     wrapper.unmount()
 
@@ -380,7 +395,7 @@ describe('DiagramModeler.vue', () => {
     document.addEventListener('keydown', modelerShortcuts)
     window.addEventListener('keydown', slideNavigation)
     await mountRenderedModeler()
-    await openModelerFullscreen()
+    await openWorkspace()
 
     pressKey()
 
@@ -394,7 +409,7 @@ describe('DiagramModeler.vue', () => {
     const slideNavigation = vi.fn()
     window.addEventListener('keydown', slideNavigation)
     await mountRenderedModeler()
-    await openAndCloseModeler()
+    await openAndCloseWorkspace()
 
     pressKey()
 
@@ -404,7 +419,7 @@ describe('DiagramModeler.vue', () => {
 
   it('destroys an open modeler when the slide is unmounted', async () => {
     await mountRenderedModeler()
-    await openModelerFullscreen()
+    await openWorkspace()
 
     wrapper.unmount()
 
@@ -417,7 +432,7 @@ describe('DiagramModeler.vue', () => {
     it('hands the modeler a properties panel container next to the canvas', async () => {
       await mountRenderedModeler(notationWithPanel())
 
-      await openModelerFullscreen()
+      await openWorkspace()
 
       const [, containers] = openModeler.mock.calls[0]
       expect(containers.propertiesPanel).toBe(propertiesPanel())
@@ -427,66 +442,66 @@ describe('DiagramModeler.vue', () => {
     it('offers no panel toggle without a properties panel', async () => {
       await mountRenderedModeler()
 
-      await openModelerFullscreen()
+      await openWorkspace()
 
       expect(propertiesPanel()).toBeNull()
-      expect(findButton('panel')).toBeUndefined()
+      expect(propertiesToggle()).toBeNull()
     })
 
     it('opens with the panel collapsed by default', async () => {
       await mountRenderedModeler(notationWithPanel())
 
-      await openModelerFullscreen()
+      await openWorkspace()
 
-      expect(propertiesPanel()!.style.display).toBe('none')
-      expect(findButton('Show panel')).toBeDefined()
+      expect(propertiesAreShown()).toBe(false)
+      expect(propertiesToggle()!.getAttribute('aria-pressed')).toBe('false')
     })
 
     it('opens with the panel expanded when asked to', async () => {
       await mountRenderedModeler(notationWithPanel(), true)
 
-      await openModelerFullscreen()
+      await openWorkspace()
 
-      expect(propertiesPanel()!.style.display).toBe('')
-      expect(findButton('Hide panel')).toBeDefined()
+      expect(propertiesAreShown()).toBe(true)
+      expect(propertiesToggle()!.getAttribute('aria-pressed')).toBe('true')
     })
 
     it('shows the panel and tells the modeler it was resized', async () => {
       await mountRenderedModeler(notationWithPanel())
-      await openModelerFullscreen()
+      await openWorkspace()
 
-      findButton('Show panel')!.click()
+      propertiesToggle()!.click()
       await flushPromises()
 
-      expect(propertiesPanel()!.style.display).toBe('')
-      expect(findButton('Hide panel')).toBeDefined()
+      expect(propertiesAreShown()).toBe(true)
+      expect(propertiesToggle()!.getAttribute('aria-pressed')).toBe('true')
       expect(session.resized).toHaveBeenCalledOnce()
     })
 
     it('hides the shown panel again', async () => {
       await mountRenderedModeler(notationWithPanel())
-      await openModelerFullscreen()
-      findButton('Show panel')!.click()
+      await openWorkspace()
+      propertiesToggle()!.click()
       await flushPromises()
 
-      findButton('Hide panel')!.click()
+      propertiesToggle()!.click()
       await flushPromises()
 
-      expect(propertiesPanel()!.style.display).toBe('none')
+      expect(propertiesAreShown()).toBe(false)
       expect(session.resized).toHaveBeenCalledTimes(2)
     })
 
     it('opens with the panel collapsed again after it was shown in the last session', async () => {
       await mountRenderedModeler(notationWithPanel())
-      await openModelerFullscreen()
-      findButton('Show panel')!.click()
+      await openWorkspace()
+      propertiesToggle()!.click()
       await flushPromises()
-      await closeModeler()
+      await done()
 
-      await openModelerFullscreen()
+      await openWorkspace()
 
-      expect(propertiesPanel()!.style.display).toBe('none')
-      expect(findButton('Show panel')).toBeDefined()
+      expect(propertiesAreShown()).toBe(false)
+      expect(propertiesToggle()!.getAttribute('aria-pressed')).toBe('false')
     })
   })
 
@@ -514,7 +529,7 @@ describe('DiagramModeler.vue', () => {
       const previewCanvas = wrapper.find('.live-diagram-canvas').element
       Object.defineProperty(previewCanvas, 'clientWidth', { get: () => 800 })
       Object.defineProperty(previewCanvas, 'clientHeight', { get: () => 600 })
-      await vi.waitFor(() => expect(findButton('Edit')).toBeDefined())
+      await vi.waitFor(() => expect(findButton('Open')).toBeDefined())
     }
 
     beforeEach(() => {
@@ -532,7 +547,7 @@ describe('DiagramModeler.vue', () => {
     it('opens the modeler with the source the live viewer shows', async () => {
       await mountLiveModeler()
 
-      await openModelerFullscreen()
+      await openWorkspace()
 
       expect(openModeler.mock.calls[0][0]).toBe(FILE_SOURCE)
     })
@@ -541,7 +556,7 @@ describe('DiagramModeler.vue', () => {
       session.exportChanges.mockResolvedValue(EDITED_SOURCE)
       await mountLiveModeler()
 
-      await openAndCloseModeler()
+      await openAndCloseWorkspace()
 
       await vi.waitFor(() => expect(previewViewers).toHaveLength(2))
       expect(previewViewers[1].show).toHaveBeenCalledWith(EDITED_SOURCE)

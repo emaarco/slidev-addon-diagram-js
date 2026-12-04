@@ -24,9 +24,9 @@ export type SaveOutcome =
   | { readonly kind: 'cancelled' }
 
 /**
- * The file behind a modeler tile: where Save writes, whether the tile holds edits that are not in it, and the writes
- * themselves. In `slidev dev` it writes the tile's own file through the dev server; a file picked with Save as replaces
- * it as the target for the session, also in a built deck.
+ * The file behind a modeler tile: its name, where Save writes, whether the tile or its open workspace holds edits that
+ * are not in it, and the writes themselves. In `slidev dev` it writes the tile's own file through the dev server; a file
+ * picked with Save as replaces it as the target for the session, also in a built deck.
  */
 export class DiagramFile {
   readonly hasUnsavedEdits = ref(false)
@@ -36,13 +36,21 @@ export class DiagramFile {
   private readonly picked = shallowRef<PickedFile | null>(null)
   private readonly endpoint = new DeckSaveEndpoint()
   private readonly path: string | null
+  // A tile without a file prop: Save asks where to write it.
+  readonly isNew: boolean
   private baseHash: Promise<string> | null = null
-  // The text last read from or written to the file: Close compares the edited source with it.
+  // Edits in the workspace so far: an edit made while a write runs keeps the file unsaved.
+  private edits = 0
+  // The text the tile started from or last wrote: Done compares the tile's source with it.
   private savedSource: string | null = null
 
   constructor(filePath: string | undefined, private readonly extension: string) {
     this.path = filePath || null
+    this.isNew = !this.path
   }
+
+  // The tab's name: a picked file, the tile's file, or `New diagram.<ext>`.
+  readonly name = computed(() => this.picked.value?.name ?? this.path?.split('/').pop() ?? `New diagram.${this.extension}`)
 
   readonly target = computed<SaveTarget | null>(() => {
     if (this.picked.value) return { kind: 'picked', label: this.picked.value.name }
@@ -64,16 +72,22 @@ export class DiagramFile {
     this.deckWritable.value = (await this.endpoint.status()).writable
   }
 
-  // The text the tile fetched from its file: the base of the conflict check.
+  // The text the tile first rendered: its file's text (the base of the conflict check), or the blank diagram.
   loaded(source: string): void {
     if (this.savedSource !== null) return
     this.savedSource = source
-    this.baseHash = globalThis.crypto?.subtle ? sha256Hex(source) : null
+    this.baseHash = this.path && globalThis.crypto?.subtle ? sha256Hex(source) : null
   }
 
-  // Close: the edited source goes back to the tile; it is unsaved unless it is what was saved last.
-  closed(editedSource: string | null): void {
-    if (editedSource !== null) this.hasUnsavedEdits.value = editedSource !== this.savedSource
+  // An edit in the open workspace.
+  edited(): void {
+    this.edits++
+    this.hasUnsavedEdits.value = true
+  }
+
+  // Done: the tile shows `tileSource`; it is unsaved unless it is what was saved last.
+  closed(tileSource: string): void {
+    this.hasUnsavedEdits.value = tileSource !== this.savedSource
   }
 
   // The name Save as suggests: a copy of the file, or `new-diagram.<ext>` for a new diagram.
@@ -124,6 +138,7 @@ export class DiagramFile {
   private async writeDeck(source: string, force: boolean): Promise<SaveOutcome> {
     if (this.saving.value || !this.path) return { kind: 'cancelled' }
     const label = DiagramFile.deckLabel(this.path)
+    const editsBefore = this.edits
     this.saving.value = true
     let result: DeckWriteResult
     try {
@@ -133,7 +148,7 @@ export class DiagramFile {
     }
     if (result.kind === 'saved') {
       this.baseHash = Promise.resolve(result.hash)
-      this.markSaved(source)
+      this.markSaved(source, editsBefore)
       return { kind: 'saved', label }
     }
     if (result.kind === 'conflict') return { kind: 'conflict', label, changedAt: result.changedAt }
@@ -143,6 +158,7 @@ export class DiagramFile {
 
   private async writePicked(source: string): Promise<SaveOutcome> {
     const file = this.picked.value!
+    const editsBefore = this.edits
     this.saving.value = true
     try {
       const writable = await file.createWritable()
@@ -153,12 +169,12 @@ export class DiagramFile {
     } finally {
       this.saving.value = false
     }
-    this.markSaved(source)
+    this.markSaved(source, editsBefore)
     return { kind: 'saved', label: file.name }
   }
 
-  private markSaved(source: string): void {
+  private markSaved(source: string, editsBefore: number): void {
     this.savedSource = source
-    this.hasUnsavedEdits.value = false
+    if (this.edits === editsBefore) this.hasUnsavedEdits.value = false
   }
 }

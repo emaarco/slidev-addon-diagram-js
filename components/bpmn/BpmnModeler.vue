@@ -9,7 +9,7 @@
     :frame="props.frame"
     :save="props.save"
   >
-    <template v-if="props.pathSimulation" #panel="{ inFullscreen }">
+    <template v-if="props.pathSimulation" #panel="{ inWorkspace }">
       <PathSimulationPanel
         :target="pathTarget"
         :revision="modelRevision"
@@ -18,7 +18,7 @@
         :controls="props.controls"
         :ranges="props.ranges"
         :scenario="props.scenario"
-        :divider="!inFullscreen"
+        :divider="!inWorkspace"
       />
     </template>
   </DiagramModeler>
@@ -69,7 +69,7 @@ const props = withDefaults(defineProps<{
 
 const theme = new DocumentTheme(() => props.theme).name
 
-// The path is marked on the open modeler while there is one, else on the preview.
+// The path is marked on the open workspace while there is one, else on the tile.
 const previewTarget = shallowRef<PathSimulationTarget | null>(null)
 const modelerTarget = shallowRef<PathSimulationTarget | null>(null)
 const pathTarget = computed(() => modelerTarget.value ?? previewTarget.value)

@@ -13,6 +13,8 @@ const { mockViewerImport, mockSaveSVG, mockViewerDestroy, MockViewer, mockModele
 }))
 
 vi.mock('@miragon/event-storming-renderer', () => ({ Viewer: MockViewer, Modeler: MockModeler, saveSVG: mockSaveSVG }))
+import { fakeDiagramServices } from '../../src/shared/fakeDiagramJs'
+
 vi.mock('@slidev/client', () => ({ onSlideEnter: vi.fn() }))
 
 import EventStormingModeler from '../../../components/event-storming/EventStormingModeler.vue'
@@ -52,7 +54,7 @@ describe('EventStormingModeler.vue', () => {
     })
     mockModelerExport.mockReturnValue(FILE_SOURCE)
     MockModeler.mockImplementation(function () {
-      return { importDSL: mockModelerImport, exportDSL: mockModelerExport, destroy: mockModelerDestroy }
+      return { get: fakeDiagramServices().get, importDSL: mockModelerImport, exportDSL: mockModelerExport, destroy: mockModelerDestroy }
     })
 
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -62,7 +64,7 @@ describe('EventStormingModeler.vue', () => {
     wrapper.unmount()
   })
 
-  it('shows a preview of the file with an Edit button', async () => {
+  it('shows a preview of the file with an Open button', async () => {
     mockFetchSuccess()
 
     mountModeler()
@@ -70,7 +72,7 @@ describe('EventStormingModeler.vue', () => {
 
     expect(mockViewerImport).toHaveBeenCalledWith(FILE_SOURCE)
     expect(wrapper.html()).toContain('<svg')
-    expect(findButton('Edit')).toBeDefined()
+    expect(findButton('Open')).toBeDefined()
   })
 
   it('uses the default size of the other modelers', async () => {
@@ -93,7 +95,7 @@ describe('EventStormingModeler.vue', () => {
 
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(mockViewerImport).toHaveBeenCalledWith('title New Board')
-    expect(findButton('Edit')).toBeDefined()
+    expect(findButton('Open')).toBeDefined()
   })
 
   it('opens the modeler with the file content', async () => {
@@ -101,23 +103,23 @@ describe('EventStormingModeler.vue', () => {
     mountModeler()
     await flushPromises()
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
 
     expect(MockModeler).toHaveBeenCalledOnce()
     expect(mockModelerImport).toHaveBeenCalledWith(FILE_SOURCE)
   })
 
-  it('mounts the modeler into the fullscreen overlay', async () => {
+  it('mounts the modeler into the workspace window', async () => {
     mockFetchSuccess()
     mountModeler()
     await flushPromises()
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
 
     const [{ container }] = MockModeler.mock.calls[0]
-    expect(container.closest('.fullscreen-overlay')).not.toBeNull()
+    expect(container.closest('.diagram-workspace')).not.toBeNull()
     expect(document.body.contains(container)).toBe(true)
   })
 
@@ -126,10 +128,10 @@ describe('EventStormingModeler.vue', () => {
     mountModeler()
     await flushPromises()
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
     mockModelerExport.mockReturnValue(EDITED_SOURCE)
-    findButton('Close')!.click()
+    findButton('Done')!.click()
     await flushPromises()
 
     expect(mockViewerImport).toHaveBeenLastCalledWith(EDITED_SOURCE)
@@ -142,9 +144,9 @@ describe('EventStormingModeler.vue', () => {
     await flushPromises()
     const rendersBeforeEditing = mockViewerImport.mock.calls.length
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
-    findButton('Close')!.click()
+    findButton('Done')!.click()
     await flushPromises()
 
     expect(mockViewerImport).toHaveBeenCalledTimes(rendersBeforeEditing)
@@ -154,7 +156,7 @@ describe('EventStormingModeler.vue', () => {
     mountModeler({ eventStormingFilePath: 'checkout.storm', theme: 'dark' })
     await flushPromises()
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
 
     const [{ container }] = MockModeler.mock.calls[0]
@@ -166,7 +168,7 @@ describe('EventStormingModeler.vue', () => {
     mountModeler()
     await flushPromises()
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
 
     const [{ container }] = MockModeler.mock.calls[0]

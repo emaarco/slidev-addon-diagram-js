@@ -59,7 +59,7 @@
   --bio-text-subtlest: #808080;
 }
 
-.fullscreen-overlay.diagram-theme-dark .bts-container {
+.diagram-workspace.diagram-theme-dark .bts-container {
   --token-simulation-element-stroke-color: #e6e6e6;
   --token-simulation-element-fill-color: #1e1e1e;
   --token-simulation-active-outgoing-flow-stroke-color: #e6e6e6;
@@ -67,7 +67,7 @@
   --token-simulation-highlighted-scope-fill-color: #2e2e2e;
 }
 
-/* Path simulation: the taken path in the accent role, on a tile and in the fullscreen modeler (both .dj-scope). */
+/* Path simulation: the taken path in the accent role, on a tile and in the workspace window (both .dj-scope). */
 .dj-scope {
   --bds-path-taken: var(--dj-accent);
 }

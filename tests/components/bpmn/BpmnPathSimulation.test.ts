@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/t
 import { ref } from 'vue'
 
 vi.mock('bpmn-js/lib/Viewer', async () => ({ default: (await import('../../src/bpmn/fakeBpmnJs')).FakeBpmnViewer }))
+vi.mock('bpmn-js/lib/Modeler', async () => ({ default: (await import('../../src/bpmn/fakeBpmnJs')).FakeBpmnModeler }))
 vi.mock('@emaarco/bpmn-js-data-simulation', async importOriginal => ({
   ...await importOriginal<object>(),
   PathSimulationModule: 'path-simulation',
@@ -384,5 +385,40 @@ describe('BpmnPathSimulation.vue', () => {
 
     expect(wrapper.classes()).toContain('diagram-tile--frameless')
     expect(wrapper.classes()).not.toContain('diagram-tile--card')
+  })
+
+  describe('Open', () => {
+    async function openWorkspace(props: Record<string, unknown> = {}) {
+      const wrapper = await mountRendered({ variables: { orderTotal: 6800 }, controls: ['orderTotal'], ...props })
+      document.body.querySelector<HTMLButtonElement>('button[title="Open"]')!.click()
+      await settle()
+      return wrapper
+    }
+
+    it('opens a modeler with the path in the workspace and moves the controls into it', async () => {
+      await openWorkspace()
+
+      expect(bpmnJs.lastModeler().options.additionalModules).toEqual(['path-simulation'])
+      expect(bpmnJs.lastModeler().options.dataSimulation).toEqual({ engine: 'zeebe' })
+      expect(document.body.querySelector('.diagram-workspace .workspace-panel-host input[name="orderTotal"]')).not.toBeNull()
+    })
+
+    it('marks the path on the modeler and follows every edit', async () => {
+      await openWorkspace()
+      const simulations = pathSimulation.simulate.mock.calls.length
+
+      bpmnJs.lastModeler().fire('commandStack.changed')
+      await settle()
+
+      expect(pathSimulation.simulate).toHaveBeenCalledTimes(simulations + 1)
+    })
+
+    it('reads engine as the language of the conditions: no properties panel', async () => {
+      await openWorkspace({ engine: 'camunda7' })
+
+      expect(bpmnJs.lastModeler().options.dataSimulation).toEqual({ engine: 'camunda7' })
+      expect(bpmnJs.lastModeler().options).not.toHaveProperty('propertiesPanel')
+      expect(document.body.querySelector('button[title="Properties"]')).toBeNull()
+    })
   })
 })

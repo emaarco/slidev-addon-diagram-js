@@ -150,4 +150,53 @@ describe('DiagramFile', () => {
     file.closed(EDITED)
     expect(file.hasUnsavedEdits.value).toBe(false)
   })
+
+  it('marks an edit in the workspace and clears it when Done hands back the text it started from', async () => {
+    devServer()
+    const file = await deckFile()
+
+    file.edited()
+    expect(file.hasUnsavedEdits.value).toBe(true)
+
+    file.closed(FILE_TEXT)
+    expect(file.hasUnsavedEdits.value).toBe(false)
+  })
+
+  it('counts a new diagram as unsaved only once it differs from the blank one', () => {
+    const file = new DiagramFile(undefined, 'bpmn')
+    file.loaded('<blank />')
+
+    file.closed('<blank />')
+    expect(file.hasUnsavedEdits.value).toBe(false)
+    file.closed(EDITED)
+    expect(file.hasUnsavedEdits.value).toBe(true)
+  })
+
+  it('is named after its file, a picked file, or as a new diagram', async () => {
+    vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({ name: 'mine.bpmn', createWritable: () => Promise.resolve({ write: vi.fn(), close: vi.fn() }) }))
+    const file = new DiagramFile('/diagrams/newsletter.bpmn', 'bpmn')
+    const blank = new DiagramFile(undefined, 'bpmn')
+
+    expect(file.name.value).toBe('newsletter.bpmn')
+    expect(file.isNew).toBe(false)
+    expect(blank.name.value).toBe('New diagram.bpmn')
+    expect(blank.isNew).toBe(true)
+
+    await file.saveToPickedFile(() => Promise.resolve(EDITED))
+    expect(file.name.value).toBe('mine.bpmn')
+  })
+
+  it('keeps an edit made while the file is written unsaved', async () => {
+    let answer!: (response: ReturnType<typeof json>) => void
+    devServer(new Promise(resolve => { answer = resolve }) as unknown as ReturnType<typeof json>)
+    const file = await deckFile()
+    file.edited()
+
+    const saving = file.save(EDITED)
+    file.edited()
+    answer(json(200, { hash: 'saved' }))
+    await saving
+
+    expect(file.hasUnsavedEdits.value).toBe(true)
+  })
 })

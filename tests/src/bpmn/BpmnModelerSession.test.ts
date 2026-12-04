@@ -144,19 +144,20 @@ describe('BpmnModelerSession', () => {
   })
 
   describe('exportChanges', () => {
-    it('reports no changes without saving when nothing changed', async () => {
-      const session = await open()
-
-      expect(await session.exportChanges()).toBeNull()
-      expect(bpmnJs.lastModeler().saveXML).not.toHaveBeenCalled()
-    })
-
-    it('saves formatted XML after the command stack changed', async () => {
+    it('reports no changes while the model serialises as it did after the import', async () => {
       const session = await open()
       bpmnJs.lastModeler().fire('commandStack.changed')
 
-      expect(await session.exportChanges()).toBe('<definitions>edited</definitions>')
+      expect(await session.exportChanges()).toBeNull()
       expect(bpmnJs.lastModeler().saveXML).toHaveBeenCalledWith({ format: true })
+    })
+
+    it('hands back the formatted XML once it differs, and the current XML for Save', async () => {
+      const session = await open()
+      bpmnJs.savedXml = '<definitions>edited again</definitions>'
+
+      expect(await session.exportChanges()).toBe('<definitions>edited again</definitions>')
+      expect(await session.exportSource()).toBe('<definitions>edited again</definitions>')
     })
 
     it('reports no changes when saving yields no XML', async () => {

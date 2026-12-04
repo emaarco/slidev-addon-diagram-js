@@ -53,6 +53,7 @@ function createFakeBpmnDiagram(options: Record<string, any>) {
   const canvas = {
     resized: vi.fn(),
     viewbox: vi.fn((box?: object) => (box ? undefined : bpmnJs.viewbox)),
+    zoom: vi.fn(() => 1),
     getRootElement: vi.fn(() => ROOT_ELEMENT),
     addMarker: vi.fn((id: string, marker: string) => { markers.set(marker, (markers.get(marker) ?? new Set()).add(id)) }),
     removeMarker: vi.fn((id: string, marker: string) => { markers.get(marker)?.delete(id) }),
@@ -65,7 +66,8 @@ function createFakeBpmnDiagram(options: Record<string, any>) {
       listeners.set(event, [...(listeners.get(event) ?? []), listener])
     }),
   }
-  const services: Record<string, unknown> = { canvas, eventBus, transactionBoundaries, ...bpmnJs.services }
+  const selection = { get: vi.fn(() => []) }
+  const services: Record<string, unknown> = { canvas, eventBus, selection, transactionBoundaries, ...bpmnJs.services }
 
   return {
     options,
