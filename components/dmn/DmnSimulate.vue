@@ -6,7 +6,7 @@
          not the CSS-transform-scaled Slidev slide. Teleport relocates the existing
          DOM nodes, so the dmn-js viewer instance stays intact — no re-render. -->
     <Teleport to="body" :disabled="!isFullscreen">
-      <div class="dmn-simulate" :class="{ 'dmn-simulate--fullscreen': isFullscreen, 'dmn-theme-dark': theme === 'dark' }">
+      <div class="dmn-simulate dj-scope" :class="{ 'dmn-simulate--fullscreen': isFullscreen, 'dmn-theme-dark': theme === 'dark', 'diagram-theme-dark': theme === 'dark' }">
         <p v-if="loading">Loading DMN decision table...</p>
         <p v-else-if="error" class="text-red-500">{{ error }}</p>
 
@@ -228,7 +228,8 @@ onBeforeUnmount(() => {
 .dmn-simulate {
   display: flex;
   flex-direction: column;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--dj-font);
+  color: var(--dj-text);
 }
 
 /* Fullscreen overlay: teleported to <body>, so `fixed` is viewport-relative and
@@ -241,7 +242,7 @@ onBeforeUnmount(() => {
   height: 100vh;
   padding: 20px 28px;
   box-sizing: border-box;
-  background: white;
+  background: var(--dj-surface);
   overflow: hidden;
 }
 
@@ -263,15 +264,16 @@ onBeforeUnmount(() => {
 .dmn-simulate .sim-field label {
   font-size: 11px;
   font-weight: 600;
-  color: #555;
+  color: var(--dj-text-muted);
 }
 
 .dmn-simulate .sim-field input {
   font-size: 13px;
   padding: 4px 6px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  background: white;
+  border: 1px solid var(--dj-contour);
+  border-radius: var(--dj-radius-sm);
+  background: var(--dj-surface);
+  color: var(--dj-text);
   min-width: 120px;
 }
 
@@ -280,34 +282,35 @@ onBeforeUnmount(() => {
 .dmn-simulate .sim-fullscreen {
   font-size: 13px;
   padding: 5px 12px;
-  border-radius: 4px;
+  border-radius: var(--dj-radius-sm);
   cursor: pointer;
-  border: 1px solid #ccc;
+  border: 1px solid var(--dj-line);
+  font-family: inherit;
 }
 
 .dmn-simulate .sim-fullscreen {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: white;
-  color: #555;
+  background: var(--dj-surface);
+  color: var(--dj-text);
 }
 
 .dmn-simulate .sim-fullscreen svg {
-  color: var(--diagram-js-tile-accent, currentColor);
+  color: var(--dj-accent);
 }
 
-/* The tile's accent on a slide; in fullscreen, teleported out of the tile, the blue it had. */
+/* The accent role, on a slide and in fullscreen (the teleported form is a .dj-scope of its own). */
 .dmn-simulate .sim-run {
-  background: var(--diagram-js-tile-accent, #3b82f6);
-  border-color: var(--diagram-js-tile-accent, #3b82f6);
-  color: white;
+  background: var(--dj-accent-fill);
+  border-color: var(--dj-accent-fill);
+  color: var(--dj-on-accent);
   font-weight: 600;
 }
 
 .dmn-simulate .sim-reset {
-  background: white;
-  color: #555;
+  background: var(--dj-surface);
+  color: var(--dj-text);
 }
 
 /* --- Simulation result line --- */
@@ -319,22 +322,20 @@ onBeforeUnmount(() => {
   padding: 8px 10px;
   margin: 5px;
   font-size: 14px;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
-  border-radius: 6px;
-  color: #065f46;
+  background: var(--dj-success-surface);
+  border: 1px solid var(--dj-success);
+  border-radius: var(--dj-radius-sm);
+  color: var(--dj-text);
 }
 
 .dmn-simulate .sim-result--miss {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #991b1b;
+  background: var(--dj-danger-surface);
+  border-color: var(--dj-danger);
 }
 
 .dmn-simulate .sim-result--warn {
-  background: #fffbeb;
-  border-color: #fde68a;
-  color: #92400e;
+  background: var(--dj-warning-surface);
+  border-color: var(--dj-warning);
 }
 
 .dmn-simulate .sim-arrow {
@@ -344,7 +345,7 @@ onBeforeUnmount(() => {
 /* Each reported output row as a pill — several appear for list policies. */
 .dmn-simulate .sim-output {
   padding: 1px 6px;
-  background: rgba(6, 95, 70, 0.08);
+  background: color-mix(in srgb, var(--dj-text) 6%, transparent);
   border-radius: 4px;
 }
 
@@ -371,52 +372,6 @@ onBeforeUnmount(() => {
 .dmn-simulate .dmn-decision-table-container tbody tr.sim-candidate td {
   background: #f1f5f9 !important;
   box-shadow: inset 0 0 0 9999px rgba(148, 163, 184, 0.14);
-}
-
-.dmn-simulate.dmn-theme-dark {
-  color: var(--dmn-dark-text);
-}
-
-.dmn-simulate--fullscreen.dmn-theme-dark {
-  background: var(--dmn-dark-surface);
-}
-
-.dmn-simulate.dmn-theme-dark .sim-field label {
-  color: var(--dmn-dark-text-subtle);
-}
-
-.dmn-simulate.dmn-theme-dark .sim-field input,
-.dmn-simulate.dmn-theme-dark .sim-reset,
-.dmn-simulate.dmn-theme-dark .sim-fullscreen {
-  background: var(--dmn-dark-surface-subtle);
-  border-color: var(--dmn-dark-border);
-  color: var(--dmn-dark-text);
-}
-
-.dmn-simulate.dmn-theme-dark .sim-result {
-  background: rgba(16, 185, 129, 0.15);
-  border-color: rgba(16, 185, 129, 0.4);
-  color: #6ee7b7;
-}
-
-.dmn-simulate.dmn-theme-dark .sim-result--miss {
-  background: rgba(239, 68, 68, 0.15);
-  border-color: rgba(239, 68, 68, 0.4);
-  color: #fca5a5;
-}
-
-.dmn-simulate.dmn-theme-dark .sim-result--warn {
-  background: rgba(245, 158, 11, 0.15);
-  border-color: rgba(245, 158, 11, 0.4);
-  color: #fcd34d;
-}
-
-.dmn-simulate.dmn-theme-dark .sim-output {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.dmn-simulate.dmn-theme-dark .sim-output strong {
-  color: inherit;
 }
 
 .dmn-simulate.dmn-theme-dark .dmn-decision-table-container tbody tr.sim-match td {

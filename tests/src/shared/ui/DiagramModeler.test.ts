@@ -128,6 +128,8 @@ describe('DiagramModeler.vue', () => {
 
     expect(wrapper.find('.diagram-modeler').classes()).toContain('diagram-theme-dark')
     expect(document.body.querySelector('.fullscreen-overlay')!.classList).toContain('diagram-theme-dark')
+    // Teleported to <body>, the fullscreen modeler is a roles scope of its own.
+    expect(document.body.querySelector('.fullscreen-overlay')!.classList).toContain('dj-scope')
   })
 
   it('keeps the preview and the fullscreen modeler on the light theme by default', async () => {

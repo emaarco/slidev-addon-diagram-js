@@ -137,24 +137,37 @@ controls sit at the diagram's corners. Where the diagram already fills the
 width (a wide diagram, the decision tables of `DmnTable` and `DmnSimulate`),
 `none` only drops the card. The bpmn.io watermark stays visible either way.
 
-**Accent.** The Edit and Expand icons, the path simulation's marked path,
-slider, checkboxes and focus ring, and `DmnSimulate`'s Simulate button take
-the tile's accent:
+**Accent, colours and font.** The addon ships neutral defaults and no brand. Its controls (Edit, Expand, the
+path simulation's controls, `DmnSimulate`'s form, the fullscreen modeler with its notices) and the marked path read a
+few variables. Set them on `:root`: the fullscreen modeler is teleported to `<body>`, so a variable set on a slide
+element does not reach it.
 
+| Variable | Default | Used for |
+|---|---|---|
+| `--diagram-js-accent` / `-accent-dark` | the theme's `--slidev-theme-primary` | icons, marked path, sliders, focus ring, primary buttons |
+| `--diagram-js-surface` / `-surface-dark` | white / `#1E1F22` | buttons, forms, the fullscreen modeler, notices |
+| `--diagram-js-text` / `-text-dark` | `#1F2328` / `#ECEDEE` | text; muted text and contours are mixed from it |
+| `--diagram-js-line` / `-line-dark` | `#E2E4E8` / `#3A3C40` | hairlines and borders |
+| `--diagram-js-accent-fill` | the accent, darkened | filled buttons, so their white label stays readable |
+| `--diagram-js-font` | `system-ui` | the controls' font |
+| `--diagram-js-radius` | `12px` | panels; small controls take half |
+
+The `-dark` variables apply where a tile or the fullscreen modeler is dark (`theme="dark"`, or the deck's dark mode).
+Status colours stay: amber warnings, red errors, DMN's green matched rule.
+
+```css
+/* Your brand, for example */
+:root {
+  --diagram-js-accent: #335DE5;   --diagram-js-accent-dark: #6B8AFF;
+  --diagram-js-surface: #FFFFFF;  --diagram-js-surface-dark: #282828;
+  --diagram-js-text: #1D1D1D;     --diagram-js-text-dark: #FFFFFF;
+  --diagram-js-line: #E6E2E2;     --diagram-js-line-dark: #464646;
+  --diagram-js-accent-fill: #335DE5;
+  --diagram-js-font: "Geist", sans-serif;
+  --diagram-js-radius: 12px;
+}
 ```
---diagram-js-accent → --miragon-blue → --slidev-theme-primary → #335DE5
-```
 
-(on a dark tile `--miragon-blue-bright` and `#6B8AFF`). Set
-`--diagram-js-accent` to choose it. Without it, a deck with the Miragon
-toolkit stays Miragon blue, and any other deck gets its theme's primary.
-The toolkit's blue comes first because Slidev core always defines
-`--slidev-theme-primary` (`#3ab9d5`) and the toolkit does not set it.
-Status colours stay: amber warnings, DMN's green matched rule, the token
-simulation's instance colours. The fullscreen modelers keep their own
-(Miragon) colours.
-
-The Miragon toolkit's `DiagramFrame` (layouts `bpmn`, `dmn`, `mermaid`)
-already is a frame. Until the toolkit turns the tile's card off itself, add
-the rule above with `.mg-frame` as the selector to the deck's `style.css`, as
+Once the Miragon toolkit sets these and turns the card off inside its `DiagramFrame` (layouts `bpmn`, `dmn`,
+`mermaid`; Miragon/brand-toolbox#347), a toolkit deck needs nothing. Until then add both to the deck's `style.css`, as
 this repo's example deck does.

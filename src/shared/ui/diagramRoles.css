@@ -1,0 +1,63 @@
+/* The addon's UI roles, scoped to .dj-scope so nothing leaks into the deck: the tile and the fullscreen modeler set the
+   class, plus `diagram-theme-dark` when their theme is dark.
+
+   No brand lives here. A host restyles the UI through a handful of public variables and every role falls back to a
+   neutral default. Set them on :root: the fullscreen modeler is teleported to <body> and only sees what :root (or
+   <body>) defines. A deck template maps its brand onto them (the Miragon toolkit: its blue, font and neutrals).
+
+     --diagram-js-accent       --diagram-js-accent-dark     controls, focus ring, selection, the marked path
+     --diagram-js-surface      --diagram-js-surface-dark    fullscreen modeler, buttons, forms, notices
+     --diagram-js-text         --diagram-js-text-dark       text and icons; muted text and contours are mixed from it
+     --diagram-js-line         --diagram-js-line-dark       hairlines and borders
+     --diagram-js-accent-fill                               filled buttons (default: the accent darkened, for white text)
+     --diagram-js-font
+     --diagram-js-radius                                     the large radius; small controls take half of it
+
+   The accent falls back to the Slidev theme's primary. Status colours (warning, danger, success) are not roles: they
+   mean the same in every deck. */
+.dj-scope {
+  --dj-accent: var(--diagram-js-accent, var(--slidev-theme-primary, #3AB9D5));
+  --dj-surface: var(--diagram-js-surface, #FFFFFF);
+  --dj-text: var(--diagram-js-text, #1F2328);
+  --dj-line: var(--diagram-js-line, #E2E4E8);
+  --dj-font: var(--diagram-js-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --dj-radius-md: var(--diagram-js-radius, 12px);
+
+  --dj-success: #1E9E5A;
+  --dj-warning: #F5A000;
+  --dj-danger: #D92D20;
+  --dj-on-accent: #FFFFFF;
+  --dj-shadow-2: 0 4px 12px rgba(0, 0, 0, 0.10);
+  color-scheme: light;
+
+  /* Derived from the inputs above, so a host sets four colours and the rest follows. */
+  --dj-ground: color-mix(in srgb, var(--dj-text) 3%, var(--dj-surface));
+  --dj-raised: var(--dj-surface);
+  --dj-hover: color-mix(in srgb, var(--dj-accent) 10%, var(--dj-surface));
+  --dj-contour: color-mix(in srgb, var(--dj-text) 45%, var(--dj-surface));
+  --dj-text-muted: color-mix(in srgb, var(--dj-text) 64%, var(--dj-surface));
+  --dj-focus: var(--dj-accent);
+  --dj-accent-fill: var(--diagram-js-accent-fill, color-mix(in srgb, var(--dj-accent) 78%, #000000));
+  --dj-success-surface: color-mix(in srgb, var(--dj-success) 14%, var(--dj-surface));
+  --dj-warning-surface: color-mix(in srgb, var(--dj-warning) 16%, var(--dj-surface));
+  --dj-danger-surface: color-mix(in srgb, var(--dj-danger) 10%, var(--dj-surface));
+
+  --dj-radius-sm: calc(var(--dj-radius-md) / 2);
+}
+
+/* A dark tile stays dark in print and export, like its canvas. */
+.dj-scope.diagram-theme-dark {
+  --dj-accent: var(--diagram-js-accent-dark, var(--diagram-js-accent, var(--slidev-theme-primary, #3AB9D5)));
+  --dj-surface: var(--diagram-js-surface-dark, #1E1F22);
+  --dj-text: var(--diagram-js-text-dark, #ECEDEE);
+  --dj-line: var(--diagram-js-line-dark, #3A3C40);
+  --dj-danger: #F97066;
+  --dj-ground: color-mix(in srgb, #000000 25%, var(--dj-surface));
+  --dj-raised: color-mix(in srgb, var(--dj-text) 4%, var(--dj-surface));
+  --dj-hover: color-mix(in srgb, var(--dj-text) 10%, var(--dj-surface));
+  --dj-success-surface: var(--dj-raised);
+  --dj-warning-surface: var(--dj-raised);
+  --dj-danger-surface: var(--dj-raised);
+  color-scheme: dark;
+}
+.dj-scope.diagram-theme-dark ::selection { background-color: var(--dj-hover); color: var(--dj-text); }

@@ -1,5 +1,5 @@
 <template>
-  <div class="wardley-map-explore" :class="{ 'diagram-theme-dark': theme === 'dark' }" :style="{ width: props.width }">
+  <div class="wardley-map-explore dj-scope" :class="{ 'diagram-theme-dark': theme === 'dark' }" :style="{ width: props.width }">
     <LiveDiagram
       :notation="notation"
       :filePath="props.wardleyMapFilePath"
@@ -12,6 +12,7 @@
 </template>
 
 <script setup lang="ts">
+import '../../src/shared/ui/diagramRoles.css'
 import { computed, onUnmounted, ref, useId, watch } from 'vue'
 import { useSlideContext } from '@slidev/client'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'

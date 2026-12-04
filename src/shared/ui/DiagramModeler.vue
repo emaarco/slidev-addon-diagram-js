@@ -327,19 +327,14 @@ onUnmounted(() => {
   margin-inline: auto;
   box-sizing: border-box;
   padding: 12px 16px;
-  border: 1px solid #e6e2e2;
-  border-radius: 12px;
-  background: #ffffff;
-  box-shadow: 0 4px 16px rgb(29 29 29 / 12%);
+  border: 1px solid var(--dj-line);
+  border-radius: var(--dj-radius-md);
+  background: var(--dj-raised);
+  box-shadow: var(--dj-shadow-2);
 }
 
 .diagram-modeler-panel-host:empty {
   display: none;
-}
-
-.diagram-theme-dark .diagram-modeler-panel-host {
-  border-color: #464646;
-  background: #282828;
 }
 
 .diagram-modeler-save-notice {
@@ -354,13 +349,8 @@ onUnmounted(() => {
   width: 350px;
   height: 100%;
   overflow-y: auto;
-  border-left: 1px solid #ccc;
-  background: #fafafa;
-}
-
-.diagram-theme-dark .diagram-modeler-properties-panel {
-  border-left-color: #4d4d4d;
-  background: #1e1e1e;
+  border-left: 1px solid var(--dj-line);
+  background: var(--dj-ground);
 }
 </style>
 

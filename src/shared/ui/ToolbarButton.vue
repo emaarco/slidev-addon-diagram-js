@@ -18,26 +18,25 @@ const emit = defineEmits<{ (e: 'click', ev: MouseEvent): void }>()
 
 const baseStyle: CSSProperties = {
   cursor: 'pointer',
-  background: 'var(--diagram-toolbar-button-background, white)',
-  border: '1px solid var(--diagram-toolbar-button-border, #ccc)',
-  borderRadius: '3px',
+  background: 'var(--dj-surface)',
+  border: '1px solid var(--dj-line)',
+  borderRadius: 'var(--dj-radius-sm)',
   padding: '3px 6px',
   display: 'flex',
   alignItems: 'center',
   gap: '3px',
-  // Lock to a system UI font so the button always reads as a control rather than
-  // inheriting the deck theme's display/serif font.
-  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  // The UI font role, so the button reads as a control rather than in the deck theme's display/serif font.
+  fontFamily: 'var(--dj-font)',
   fontSize: '11px',
   lineHeight: '1',
-  color: 'var(--diagram-toolbar-button-color, #333)',
+  color: 'var(--dj-text)',
   boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
 }
 
-// On a slide the icon takes the tile's accent; in a fullscreen modeler, outside any tile, the button's text colour.
+// The icon takes the accent role, on a tile and in a fullscreen modeler.
 const iconStyle: CSSProperties = {
   display: 'flex',
-  color: 'var(--diagram-js-tile-accent, currentColor)',
+  color: 'var(--dj-accent, currentColor)',
 }
 
 const resolvedStyle = computed<CSSProperties>(() => {
@@ -45,11 +44,3 @@ const resolvedStyle = computed<CSSProperties>(() => {
   return { ...baseStyle, position: 'absolute', ...props.position }
 })
 </script>
-
-<style>
-.diagram-theme-dark {
-  --diagram-toolbar-button-background: #262626;
-  --diagram-toolbar-button-border: #4d4d4d;
-  --diagram-toolbar-button-color: #e6e6e6;
-}
-</style>

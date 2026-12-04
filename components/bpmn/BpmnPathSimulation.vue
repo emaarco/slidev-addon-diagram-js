@@ -15,7 +15,6 @@
       :ranges="props.ranges"
       :scenario="props.scenario"
       :steps="props.steps"
-      :theme="theme"
     />
   </DiagramTile>
 </template>

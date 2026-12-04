@@ -9,15 +9,10 @@ describe('bpmn.css', () => {
     expect(bpmnCss).toContain("@import 'camunda-transaction-boundaries/assets/transaction-boundaries.css';")
   })
 
-  it('paints transaction boundaries in Miragon blue, lighter on the dark theme', () => {
-    expect(bpmnCss).toMatch(/\.transaction-boundary\.transaction-boundary \{\s*--transaction-boundary-background-color: #335DE5;/)
-    expect(bpmnCss).toMatch(
-      /\.diagram-theme-dark \.transaction-boundary\.transaction-boundary \{\s*--transaction-boundary-background-color: #6B8AFF;/,
-    )
-  })
-
-  it('draws the simulated path in the lighter Miragon blue on the dark theme', () => {
-    expect(bpmnCss).toMatch(/\.diagram-theme-dark \{\s*--bds-path-taken: #6b8aff;/)
+  it('paints transaction boundaries and the simulated path in the accent role, light and dark', () => {
+    expect(bpmnCss).toMatch(/\.transaction-boundary\.transaction-boundary \{\s*--transaction-boundary-background-color: var\(--dj-accent\);/)
+    expect(bpmnCss).toMatch(/\.dj-scope \{\s*--bds-path-taken: var\(--dj-accent\);/)
+    expect(bpmnCss).not.toMatch(/#335DE5|#6B8AFF/i)
   })
 
   it('hides the groups a BpmnExplore walks through and fades what lies outside the framed one over its transition', () => {

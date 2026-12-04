@@ -102,6 +102,12 @@ describe('WardleyMapExplore.vue', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
+  it('is a roles scope, so the newly revealed components take the accent', async () => {
+    const wrapper = await mountRendered()
+
+    expect(wrapper.classes()).toContain('dj-scope')
+  })
+
   it('shows only the start component before the first click', async () => {
     await mountRendered()
 

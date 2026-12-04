@@ -98,7 +98,8 @@ src/                    all other production code, published with the package
     lib/utils/                fittedViewbox/fitDiagram (pad, clamp, centre a canvas viewbox), shrinkWrapWidth, SVG and URL helpers
     ui/StaticDiagram.vue      renders a StaticNotation from a file or a given source as SVG
     ui/LiveDiagram.vue        renders a LiveNotation in a live viewer (EmbeddedViewer + onSlideEnter)
-    ui/DiagramTile.vue        root of every interactive component: card, `frame`, shrink-wrap, accent (see below)
+    ui/DiagramTile.vue        root of every interactive component: card, `frame`, shrink-wrap, a `.dj-scope` (see below)
+    ui/diagramRoles.css       the UI roles `--dj-*` from the public `--diagram-js-*` variables, neutral defaults (no brand)
     ui/DiagramModeler.vue     preview (static or live) + Edit button + fullscreen modeler + properties panel
     ui/FullscreenOverlay.vue  fullscreen overlay that keeps key strokes from Slidev's navigation
     ui/ToolbarButton.vue      toolbar button used by the interactive components
@@ -297,13 +298,18 @@ implementing `StaticNotation` and `ModelerNotation`.
   `-radius`, `-shadow` and `-inset` (controls' distance to the edges, `TILE_INSET`). `frame="none"` drops the
   card and, once the parent reports a render (`shrinkToDrawnDiagram()`), sets the tile's `max-width` to the drawn
   diagram (`shrinkWrapWidth`: viewport or letterboxed SVG plus the vertical margin on each side, wider where the bpmn.io watermark or a DRD's definitions box needs room); a new source
-  calls `resetToFullWidth()` first. DMN tables never shrink. The tile defines `--diagram-js-tile-accent` as
-  `--diagram-js-accent` → `--miragon-blue` (`-bright` on dark) → `--slidev-theme-primary` → `#335DE5`/`#6B8AFF`:
-  the toolkit blue first because Slidev core always sets `--slidev-theme-primary` (`#3ab9d5`). It feeds
-  `--bds-path-taken`, the `ToolbarButton` icon, `PathSimulationPanel`'s accent/focus and `DmnSimulate`'s Simulate
-  button; each falls back to its Miragon colour outside a tile (fullscreen is teleported to `<body>`). The example
-  deck's root `style.css` turns the card off inside the toolkit's `.mg-frame`; that rule is deck-only and belongs in
-  the toolkit's `DiagramFrame`. Public docs: `components/README.md#frame-and-accent`.
+  calls `resetToFullWidth()` first. DMN tables never shrink.
+- **No brand in the addon** (`src/shared/ui/diagramRoles.css`): the tile, the fullscreen overlay, `DmnSimulate`'s form
+  (teleported in fullscreen) and `WardleyMapExplore` are `.dj-scope`s (`diagram-theme-dark` when dark). Their UI reads
+  only the internal roles `--dj-*`, which come from a few public variables with neutral defaults: `--diagram-js-accent`
+  / `-surface` / `-text` / `-line` (each with `-dark`), `-accent-fill`, `-font`, `-radius`. Muted text, hover, contours
+  and status surfaces are mixed from them; the accent falls back to `--slidev-theme-primary`. The accent feeds
+  `--bds-path-taken`, the transaction boundaries, the `ToolbarButton` icon, `PathSimulationPanel` and `DmnSimulate`'s
+  Simulate button. A deck template maps its brand onto the public variables on `:root` (the fullscreen modeler is
+  teleported to `<body>`); the example deck's root `style.css` does it for Miragon, and turns the card off inside the
+  toolkit's `.mg-frame`, until the toolkit does both (Miragon/brand-toolbox#347).
+  `tests/src/shared/ui/diagramRoles.test.ts` keeps brand tokens, the brand font and brand hex out of the components.
+  Add a role only together with its first user. Public docs: `components/README.md#frame-and-accent`.
 - The `engine` props are typed per modeler as the keys of its registry (`bpmnEngines`:
   `'zeebe' | 'camunda7'`, `dmnEngines`: `'camunda'`).
 

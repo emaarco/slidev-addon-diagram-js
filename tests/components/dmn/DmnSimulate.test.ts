@@ -360,6 +360,9 @@ describe('DmnSimulate.vue', () => {
     await wrapper.find('button.sim-fullscreen').trigger('click')
 
     expect(fullscreenOverlay()!.classList).toContain('dmn-theme-dark')
+    // Teleported out of the tile, the form is a roles scope of its own, dark with the tile.
+    expect(fullscreenOverlay()!.classList).toContain('dj-scope')
+    expect(fullscreenOverlay()!.classList).toContain('diagram-theme-dark')
   })
 
   it('moves the simulation to a fullscreen overlay and back', async () => {

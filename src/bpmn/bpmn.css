@@ -7,11 +7,7 @@
 @import 'camunda-transaction-boundaries/assets/transaction-boundaries.css';
 
 .transaction-boundary.transaction-boundary {
-  --transaction-boundary-background-color: #335DE5;
-}
-
-.diagram-theme-dark .transaction-boundary.transaction-boundary {
-  --transaction-boundary-background-color: #6B8AFF;
+  --transaction-boundary-background-color: var(--dj-accent);
 }
 
 /* Simulation chrome of a BpmnSimulationViewer, which sets --bts-toggle-scale on its container. */
@@ -71,10 +67,9 @@
   --token-simulation-highlighted-scope-fill-color: #2e2e2e;
 }
 
-/* Path simulation in a dark fullscreen modeler: the taken path in the lighter Miragon blue. On a slide the tile's
-   accent colours it (src/shared/ui/DiagramTile.vue). */
-.diagram-theme-dark {
-  --bds-path-taken: #6b8aff;
+/* Path simulation: the taken path in the accent role, on a tile and in the fullscreen modeler (both .dj-scope). */
+.dj-scope {
+  --bds-path-taken: var(--dj-accent);
 }
 
 /* BpmnExplore: the groups only frame the shots and are not drawn; what lies outside the framed group fades over the
