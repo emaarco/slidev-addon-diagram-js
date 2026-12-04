@@ -12,6 +12,7 @@ export class TeamTopologiesNotation implements StaticNotation, ModelerNotation {
   readonly kind = 'Team Topologies'
   readonly rendering = 'static'
   readonly blankSource = serializeDocument(emptyDocument())
+  readonly fileExtension = 'tt'
 
   constructor(private readonly theme = new DiagramTheme()) {}
 

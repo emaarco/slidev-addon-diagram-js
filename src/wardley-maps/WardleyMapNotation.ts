@@ -7,6 +7,7 @@ export class WardleyMapNotation implements StaticNotation, ModelerNotation {
   readonly kind = 'Wardley Map'
   readonly rendering = 'static'
   readonly blankSource = 'title New Map'
+  readonly fileExtension = 'owm'
 
   constructor(private readonly theme = new DiagramTheme()) {}
 

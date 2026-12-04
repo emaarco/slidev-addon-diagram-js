@@ -29,8 +29,8 @@
 
       <ToolbarButton
         v-if="renderedSource !== null"
-        title="Open modeler"
-        label="Edit"
+        :title="hasUnsavedEdits ? 'Open modeler. The tile has unsaved changes.' : 'Open modeler'"
+        :label="hasUnsavedEdits ? 'Edit · unsaved' : 'Edit'"
         :position="{ top: TILE_INSET, right: TILE_INSET, zIndex: 10 }"
         @click="openFullscreen"
       >
@@ -51,6 +51,13 @@
     <FullscreenOverlay :open="isFullscreen" :theme="props.theme">
       <div ref="modelerCanvasRef" class="diagram-modeler-canvas"></div>
       <div v-if="$slots.panel" ref="panelHostRef" class="diagram-modeler-panel-host"></div>
+      <SaveNotice
+        v-if="saveNotice"
+        class="diagram-modeler-save-notice"
+        :notice="saveNotice"
+        @action="actOnSaveNotice"
+        @dismiss="saving?.dismiss()"
+      />
 
       <template #toolbar>
         <ToolbarButton title="Close modeler" label="Close" @click="closeFullscreen">
@@ -61,6 +68,31 @@
             </svg>
           </template>
         </ToolbarButton>
+        <template v-if="saving">
+          <ToolbarButton
+            v-if="saveTarget"
+            :title="`Save to ${saveTarget.label} (⌘S)`"
+            :label="isWriting ? 'Saving…' : 'Save'"
+            @click="saveFromModeler"
+          >
+            <template #icon>
+              <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>
+                <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/>
+                <path d="M7 3v4a1 1 0 0 0 1 1h7"/>
+              </svg>
+            </template>
+          </ToolbarButton>
+          <ToolbarButton title="Save a copy as a new file (⇧⌘S)" label="Save as…" @click="saveAsFromModeler">
+            <template #icon>
+              <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 15V3"/>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <path d="m7 10 5 5 5-5"/>
+              </svg>
+            </template>
+          </ToolbarButton>
+        </template>
         <ToolbarButton
           v-if="props.notation.hasPropertiesPanel"
           :title="isPanelOpen ? 'Hide properties panel' : 'Show properties panel'"
@@ -91,13 +123,16 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { DiagramFile } from '../lib/DiagramFile'
+import { DiagramSaving, type SaveNoticeAction } from '../lib/DiagramSaving'
 import type { DiagramThemeName } from '../lib/DiagramTheme'
 import type { ModelerNotation, ModelerSession, PreviewNotation } from '../lib/notation'
 import { PageStylesheet } from '../lib/PageStylesheet'
 import { TILE_INSET, type TileFrame } from '../lib/TileFrame'
 import DiagramTile from './DiagramTile.vue'
 import FullscreenOverlay from './FullscreenOverlay.vue'
+import SaveNotice from './SaveNotice.vue'
 import LiveDiagram from './LiveDiagram.vue'
 import StaticDiagram from './StaticDiagram.vue'
 import ToolbarButton from './ToolbarButton.vue'
@@ -111,6 +146,8 @@ const props = defineProps<{
   propertiesPanelOpen?: boolean
   theme?: DiagramThemeName
   frame?: TileFrame
+  // Opt-in: Save in the fullscreen modeler writes the tile's file (`slidev dev`) or a copy (Save as).
+  save?: boolean
 }>()
 
 const previewSource = ref<string | undefined>(props.filePath ? undefined : props.notation.blankSource)
@@ -124,8 +161,46 @@ const modelerStylesheet = props.modelerStyles ? new PageStylesheet(props.modeler
 let modelerSession: ModelerSession | null = null
 let latestOpenRequest = 0
 const tileRef = ref<InstanceType<typeof DiagramTile> | null>(null)
+const saving = props.save ? new DiagramSaving(new DiagramFile(props.filePath, props.notation.fileExtension)) : null
+const saveNotice = computed(() => saving?.notice.value ?? null)
+// Where Save writes: the tile's file in `slidev dev`, or a file picked with Save as. Without one only Save as is offered.
+const saveTarget = computed(() => saving?.file.target.value ?? null)
+// The source the open modeler started from: what it holds while nothing is edited.
+let sourceInModeler = ''
+
+onMounted(() => { void saving?.file.detectDeck() })
+
+// With `save`, the tile holds edits that are not in its file; leaving the page then asks first (the browser's prompt).
+const hasUnsavedEdits = computed(() => saving?.file.hasUnsavedEdits.value ?? false)
+const isWriting = computed(() => saving?.file.saving.value ?? false)
+// An open modeler may hold edits it has not handed back yet: only Close tells.
+const mayLoseEdits = computed(() => hasUnsavedEdits.value || (!!saving && isFullscreen.value))
+
+watch(mayLoseEdits, (unsaved) => {
+  if (unsaved) window.addEventListener('beforeunload', askBeforeLeaving)
+  else window.removeEventListener('beforeunload', askBeforeLeaving)
+})
+
+function askBeforeLeaving(event: BeforeUnloadEvent): void {
+  event.preventDefault()
+}
+
+// ⌘S / Ctrl+S saves and ⇧⌘S / Ctrl+Shift+S opens Save as, only while the modeler is open.
+watch(isFullscreen, (open) => {
+  if (!saving) return
+  if (open) document.addEventListener('keydown', saveOnShortcut)
+  else document.removeEventListener('keydown', saveOnShortcut)
+})
+
+function saveOnShortcut(event: KeyboardEvent): void {
+  if (event.key.toLowerCase() !== 's' || !(event.metaKey || event.ctrlKey) || event.altKey) return
+  event.preventDefault()
+  void (event.shiftKey ? saveAsFromModeler() : saveFromModeler())
+}
 
 function rememberRenderedSource(source: string): void {
+  // The first render of a file is the text on disk: the base of Save's conflict check.
+  if (props.filePath && previewSource.value === undefined) saving?.file.loaded(source)
   renderedSource.value = source
   void tileRef.value?.shrinkToDrawnDiagram()
 }
@@ -140,7 +215,8 @@ async function openFullscreen(): Promise<void> {
   isPanelOpen.value = props.propertiesPanelOpen
   modelerStylesheet?.attach()
   await nextTick()
-  const session = await openModeler(renderedSource.value)
+  sourceInModeler = renderedSource.value
+  const session = await openModeler(sourceInModeler)
 
   const isStillWanted = isFullscreen.value && openRequest === latestOpenRequest
   if (!isStillWanted) session?.destroy()
@@ -164,7 +240,28 @@ async function closeFullscreen(): Promise<void> {
   const editedSource = await exportChanges()
   leaveFullscreen()
 
+  saving?.file.closed(editedSource)
   if (editedSource !== null) previewSource.value = editedSource
+}
+
+function saveFromModeler(): Promise<void> {
+  return withModelerSource(sourceOf => saving!.save(sourceOf))
+}
+
+function saveAsFromModeler(): Promise<void> {
+  return withModelerSource(sourceOf => saving!.saveAs(sourceOf))
+}
+
+function actOnSaveNotice(action: SaveNoticeAction): Promise<void> {
+  if (action === 'overwrite') return withModelerSource(sourceOf => saving!.overwrite(sourceOf))
+  return saveAsFromModeler()
+}
+
+// Hands the save the modeler's current source, edits included.
+async function withModelerSource(write: (sourceOf: () => Promise<string>) => Promise<void>): Promise<void> {
+  const session = modelerSession
+  if (!session || !saving) return
+  await write(async () => (await session.exportChanges()) ?? sourceInModeler)
 }
 
 async function togglePanel(): Promise<void> {
@@ -195,7 +292,11 @@ async function exportChanges(): Promise<string | null> {
   }
 }
 
-onUnmounted(discardModelerSession)
+onUnmounted(() => {
+  discardModelerSession()
+  document.removeEventListener('keydown', saveOnShortcut)
+  window.removeEventListener('beforeunload', askBeforeLeaving)
+})
 </script>
 
 <style scoped>
@@ -239,6 +340,14 @@ onUnmounted(discardModelerSession)
 .diagram-theme-dark .diagram-modeler-panel-host {
   border-color: #464646;
   background: #282828;
+}
+
+.diagram-modeler-save-notice {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
 }
 
 .diagram-modeler-properties-panel {

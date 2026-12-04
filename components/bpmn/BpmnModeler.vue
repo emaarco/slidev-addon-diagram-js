@@ -7,6 +7,7 @@
     :propertiesPanelOpen="props.propertiesPanelOpen"
     :theme="theme"
     :frame="props.frame"
+    :save="props.save"
   >
     <template v-if="props.pathSimulation" #panel="{ inFullscreen }">
       <PathSimulationPanel
@@ -55,9 +56,11 @@ const props = withDefaults(defineProps<{
   scenario?: string
   theme?: DiagramThemeName
   frame?: TileFrame
+  save?: boolean
 }>(), {
   width: '100%',
   height: '500px',
+  save: false,
   propertiesPanelOpen: false,
   tokenSimulation: false,
   transactionBoundaries: false,

@@ -307,6 +307,7 @@ A full modeler canvas for workshops. Set an `engine` for its properties panel.
 | `tokenSimulation` | boolean | Token flow inside the modeler |
 | `transactionBoundaries` | boolean | Overlay Camunda 7 boundaries |
 | `frame` | card / none | Its own card, or none and fit to the diagram |
+| `save` | boolean | Save and Save as… in the modeler |
 
 `<BpmnModeler bpmnFilePath="/newsletter.bpmn" engine="zeebe" height="325px" />`
 
@@ -333,6 +334,17 @@ accent: blue
 Every interactive component draws a quiet card of its own. `frame="none"` drops it and fits the tile to the diagram, so Edit sits at its corner.
 
 <BpmnModeler bpmnFilePath="/newsletter.bpmn" height="260px" frame="none" />
+
+---
+layout: content
+title: Save
+eyebrow: Bpmn-Modeler
+accent: blue
+---
+
+With `save`, the fullscreen modeler offers Save and Save as…. In `slidev dev` Save writes the file in `public/`, Save as keeps a copy, also in a built deck. This one starts blank, so Save asks where to put it.
+
+<BpmnModeler save height="260px" />
 
 ---
 layout: section

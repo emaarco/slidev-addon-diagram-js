@@ -92,6 +92,9 @@ src/                    all other production code, published with the package
     lib/TileFrame.ts          the `frame` prop type (`'card' | 'none'`) and the controls' inset (`--diagram-js-tile-inset`)
     lib/Bounds.ts             a rectangle on the canvas: contains, encloses, fitted into a canvas, moved towards another
     lib/ViewboxAnimation.ts   moves a diagram-js canvas to a viewbox frame by frame (requestAnimationFrame)
+    lib/DiagramFile.ts        the file behind a modeler tile with `save`: target (deck file or picked file), unsaved edits, writes
+    lib/DiagramSaving.ts      Save / Save as / Overwrite in the fullscreen modeler, and the notice that says how it went
+    lib/DeckSaveEndpoint.ts   browser side of the dev-server save endpoint (contract in lib/deckSave.ts)
     lib/utils/                fittedViewbox/fitDiagram (pad, clamp, centre a canvas viewbox), shrinkWrapWidth, SVG and URL helpers
     ui/StaticDiagram.vue      renders a StaticNotation from a file or a given source as SVG
     ui/LiveDiagram.vue        renders a LiveNotation in a live viewer (EmbeddedViewer + onSlideEnter)
@@ -99,6 +102,8 @@ src/                    all other production code, published with the package
     ui/DiagramModeler.vue     preview (static or live) + Edit button + fullscreen modeler + properties panel
     ui/FullscreenOverlay.vue  fullscreen overlay that keeps key strokes from Slidev's navigation
     ui/ToolbarButton.vue      toolbar button used by the interactive components
+    ui/SaveNotice.vue         the fullscreen modeler's save notice (saved, conflict → Overwrite, failed → Save as)
+    server/                   Node only: the Vite plugin `vite.config.ts` registers (DiagramSaveEndpoint, PublicDiagramFiles)
 setup/main.ts           demo deck only (Slidev auto-loads <deck root>/setup/): registers the BPMN components
 tools/oxlint/           the architecture lint rule
 tests/                  mirrors components/ and src/
@@ -124,7 +129,7 @@ Every component is a thin wrapper that hands a notation object to a shared UI co
 |---|---|---|
 | `StaticNotation` — `rendering: 'static'`, `exportSvg(source, container)` | `BpmnDiagramNotation`, `DrdDiagramNotation`, `TeamTopologiesNotation`, `WardleyMapNotation`, `EventStormingNotation` | `StaticDiagram.vue` |
 | `LiveNotation` — `rendering: 'live'`, `createViewer(container)` → `LiveViewer { show, fit?, destroy }` | `BpmnModelerNotation`, `BpmnTokenSimulationNotation`, `BpmnPathSimulationNotation`, `BpmnExploreNotation`, `DmnModelerNotation`, `DecisionTableNotation`, `WardleyExploreNotation` | `LiveDiagram.vue`, `EmbeddedViewer` |
-| `ModelerNotation` — `blankSource`, `hasPropertiesPanel?`, `openModeler(source, { canvas, propertiesPanel? })` → `ModelerSession { exportChanges, resized?, destroy }` | `BpmnModelerNotation`, `DmnModelerNotation`, the three Miragon notations | `DiagramModeler.vue` |
+| `ModelerNotation` — `blankSource`, `fileExtension`, `hasPropertiesPanel?`, `openModeler(source, { canvas, propertiesPanel? })` → `ModelerSession { exportChanges, resized?, destroy }` | `BpmnModelerNotation`, `DmnModelerNotation`, the three Miragon notations | `DiagramModeler.vue` |
 
 `DiagramModeler` picks the preview from the `rendering` discriminant: a live viewer for BPMN and
 DMN, a static SVG otherwise. It hands the modeler a properties-panel container exactly when the
@@ -133,8 +138,20 @@ On Close it awaits `exportChanges()`, which resolves `null` when nothing was edi
 re-renders the preview only for a new source. BPMN tracks `commandStack.changed`; DMN and the
 Miragon notations compare against the source they serialised right after import.
 
+**Save** (`save` prop on the five modeler components, off by default) lives once in `DiagramModeler`: Save and
+Save as… in the fullscreen toolbar, ⌘S / ⇧⌘S, the `SaveNotice`, `Edit · unsaved` on the tile and a `beforeunload`
+prompt (also while the modeler is open: only Close hands its edits back). The source it writes is
+`exportChanges() ?? <the source the modeler opened>`. In `slidev dev` `DiagramSaveEndpoint` (a Vite plugin with
+`apply: 'serve'`, registered in `vite.config.ts`) answers `GET/POST <base>__diagram-js/save`: loopback clients
+addressed by a loopback Host (against DNS rebinding) unless `DIAGRAM_JS_SAVE_REMOTE=true`, same-origin JSON, the five
+diagram extensions inside `public/` (symlinks resolved), 5 MB, atomic write, and a 409 when the SHA-256 of the file on
+disk differs from the text the tile fetched (`force` overwrites). A built deck has no endpoint, so only Save as is
+offered: `showSaveFilePicker` (the picked file becomes the target, before the deck file) or a download. A write into
+`public/` matches no module, so it does not reload the deck.
+
 **Adding a modeler** = a `components/<name>/` folder for its components, a `src/<name>/`
-folder with a notation class, its entries in `vite.config.ts` `optimizeDeps.include`, and tests
+folder with a notation class, its entries in `vite.config.ts` `optimizeDeps.include`, its file
+extension in `DIAGRAM_EXTENSIONS` (`src/shared/server/PublicDiagramFiles.ts`) so Save may write it, and tests
 under `tests/`. The isolation rule covers the new folder without changes. Implement
 `StaticNotation` and `ModelerNotation` in one class, then wrap `src/shared/ui/StaticDiagram.vue` and
 `src/shared/ui/DiagramModeler.vue` in two thin components — see `src/wardley-maps/WardleyMapNotation.ts`
@@ -298,7 +315,7 @@ The `vite.config.ts` file is **critical** for this addon to work. It lists the b
 
 The npm package includes only:
 - `components/` directory (`bpmn/*.vue`, `dmn/*.vue`, `team-topologies/*.vue`, `wardley-maps/*.vue`, `event-storming/*.vue`)
-- `src/` directory (`shared/` plus one folder per modeler with its notation classes, `engines/*`, `utils/*` and the `bpmn.css` / `dmn.css` stylesheets)
+- `src/` directory (`shared/` — including the Node-only `server/` that `vite.config.ts` imports — plus one folder per modeler with its notation classes, `engines/*`, `utils/*` and the `bpmn.css` / `dmn.css` stylesheets)
 - `vite.config.ts` (required Vite configuration)
 
 Everything else (`example.md`, `public/`, `docs/`, `setup/`, `tests/`, `tools/`) is excluded via the `files` field in package.json.

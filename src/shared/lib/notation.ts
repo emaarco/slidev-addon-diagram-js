@@ -34,7 +34,12 @@ export interface ModelerSession {
 }
 
 export interface ModelerNotation extends Notation {
+  // The empty diagram a modeler without a file starts from.
   readonly blankSource: string
+  // The file extension Save as gives a file (`bpmn`).
+  readonly fileExtension: string
+  // The modeler gets a properties-panel container (`ModelerContainers.propertiesPanel`).
   readonly hasPropertiesPanel?: boolean
+  // Opens a fullscreen modeler on `source` in the given containers.
   openModeler(source: string, containers: ModelerContainers): Promise<ModelerSession>
 }
