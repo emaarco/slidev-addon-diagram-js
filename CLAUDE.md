@@ -296,7 +296,7 @@ implementing `StaticNotation` and `ModelerNotation`.
   (2.5% background, 13% border, 12px radius), restyled through `--diagram-js-tile-background`, `-border`,
   `-radius`, `-shadow` and `-inset` (controls' distance to the edges, `TILE_INSET`). `frame="none"` drops the
   card and, once the parent reports a render (`shrinkToDrawnDiagram()`), sets the tile's `max-width` to the drawn
-  diagram (`shrinkWrapWidth`: viewport or letterboxed SVG plus the vertical margin on each side); a new source
+  diagram (`shrinkWrapWidth`: viewport or letterboxed SVG plus the vertical margin on each side, wider where the bpmn.io watermark or a DRD's definitions box needs room); a new source
   calls `resetToFullWidth()` first. DMN tables never shrink. The tile defines `--diagram-js-tile-accent` as
   `--diagram-js-accent` → `--miragon-blue` (`-bright` on dark) → `--slidev-theme-primary` → `#335DE5`/`#6B8AFF`:
   the toolkit blue first because Slidev core always sets `--slidev-theme-primary` (`#3ab9d5`). It feeds
