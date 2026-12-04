@@ -12,10 +12,8 @@ updates:
       include: "scope"
     open-pull-requests-limit: 10
     cooldown:
-      default-days: 5
+      default-days: 7
       semver-major-days: 14
-      semver-minor-days: 5
-      semver-patch-days: 3
     groups:
       npm-minor-patch:
         applies-to: version-updates
@@ -35,7 +33,7 @@ updates:
       prefix: "chore"
       include: "scope"
     cooldown:
-      default-days: 5
+      default-days: 7
     groups:
       github-actions:
         applies-to: version-updates
