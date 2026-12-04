@@ -10,6 +10,7 @@ export class BpmnPathSimulationViewer extends BpmnLiveViewer {
     viewerOptions: Record<string, unknown>,
     maxScale: number | undefined,
     private readonly onShown: (viewer: BpmnPathSimulationViewer) => void,
+    private readonly onDestroyed?: (viewer: BpmnPathSimulationViewer) => void,
   ) {
     super(container, viewerOptions, maxScale)
   }
@@ -17,5 +18,10 @@ export class BpmnPathSimulationViewer extends BpmnLiveViewer {
   override async show(source: string): Promise<void> {
     await super.show(source)
     this.onShown(this)
+  }
+
+  override destroy(): void {
+    this.onDestroyed?.(this)
+    super.destroy()
   }
 }

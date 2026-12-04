@@ -111,13 +111,22 @@ src/                    all other production code, published with the package
     ui/DiagramTile.vue        root of every interactive component: card, `frame`, shrink-wrap, a `.dj-scope` (see below)
     ui/diagramRoles.css       the UI roles `--dj-*` from the public `--diagram-js-*` variables, neutral defaults (no brand)
     ui/DiagramModeler.vue     the interactive tile: `top` slot + preview (static or live, or a separate `preview`
-                              notation) + Open + the `panel` slot + the workspace (with the `workspacePanel` slot)
+                              notation) + Open + the `data` slot (inside the tile and in the workspace) + the `panel`
+                              slot + the workspace (with the `workspacePanel` slot)
     ui/ToolbarButton.vue      the tile's Open button: 22px glass, its label slides out while the tile is hovered
+    ui/DataPill.vue           the data pill (KONZEPT §13, variant A, Compact): on a tile bottom-left at Open's inset,
+                              22px, radius-sm, never wider than the tile; in the workspace 32px, radius-md. Scenario ·
+                              inline inputs (≤ 2 on a tile and only all of them, ≤ 3 in the workspace, only what fits)
+                              · `N inputs` / `+N` → a drawer over the lower diagram with label-left rows and Reset; Esc
+                              (capture, after a dialog over it), the chevron or a click outside close it. No summary.
+                              `DataFieldControl.vue` renders one input (quiet in the pill, boxed in the drawer);
+                              `lib/dataPill.ts` holds its types (`DataField`, `DataScenario`)
     ui/workspace/             the workspace window (KONZEPT §11), a `.dj-scope` teleported to <body>
       DiagramWorkspace.vue      window over the slide: tab (file name, dirty dot), location row (outline · back ·
                                 location · modes · source · Properties · More · Save slot · Done), canvas with the
-                                palette top-left, the Boundaries chip bottom-left and the zoom panel bottom-right, the
-                                panel dock, properties docked right; key isolation, Esc, ⌘K, ⌘S / ⇧⌘S
+                                palette top-left, the bottom-left row (Boundaries chip, then the `data` slot) and the
+                                zoom panel bottom-right, the panel dock, properties docked right; key isolation, Esc,
+                                ⌘K, ⌘S / ⇧⌘S
       WorkspaceOutline.vue      floating outline right of the palette: filter, groups, hover hint, click reveals
       WorkspaceSource.vue       read-only highlighted source over the canvas: line numbers, Show layout, Copy, the current
                                 element marked and scrolled to
@@ -185,10 +194,13 @@ top-right (`openable`, default true) and opens the `DiagramWorkspace` on the ren
 `openMode` when the session offers it (`BpmnPathSimulation` → Path, `BpmnTokenSimulation` / `DmnSimulate` → Simulate,
 the rest → Model); it emits `rendered` for every source the tile renders. The workspace hands the
 modeler a properties-panel container exactly when the notation declares `hasPropertiesPanel`; the sessions configure a
-panel only when they get one. A tile's `panel` slot (the path simulation's controls) sits below the preview and is
-teleported into the workspace's panel dock while it is open (`inWorkspace`); the `workspacePanel` slot renders only
-in the dock (a decision's inputs), the `top` slot only above the tile's preview (`DmnSimulate`'s form). With
-`panelMode` the dock shows only while that mode runs. Done awaits `exportChanges()` and
+panel only when they get one. The `data` slot (the data pill) renders twice: inside the tile's preview box
+(`placement: 'tile'`, `mode` = `openMode`) and in the workspace's bottom-left row, its left edge aligned with the
+palette, after the Boundaries chip (`placement: 'workspace'`, the running `mode`); the component decides per placement
+and mode. A tile's `panel` slot (`DmnSimulate`'s result line) sits below the preview and is teleported into the
+workspace's panel dock while it is open (`inWorkspace`); the `workspacePanel` slot renders only in the dock (a
+decision's inputs), the `top` slot only above the tile's preview (`DmnSimulate`'s form). With `panelMode` the dock
+shows only while that mode runs. Done awaits `exportChanges()` and
 re-renders the tile only for a new source; it never saves. **Modes** (KONZEPT §1): a segmented switch in the location
 row when the session offers more than Model; switching to Simulate or Path leaves the source view. The token
 simulation's own toggle is hidden in the window (`T` still switches, the session follows `tokenSimulation.toggleMode`
@@ -229,24 +241,40 @@ and `components/wardley-maps/`.
 - **`Bpmn.vue`** — static SVG via `BpmnDiagramNotation` (best for PDF exports).
 - **`BpmnTokenSimulation.vue`** — `DiagramModeler` with a `BpmnTokenSimulationNotation` preview; its viewer
   (`BpmnSimulationViewer`) scales the simulation chrome via `--bts-toggle-scale`. With `engine` +
-  `scenariosFilePath` it adds `@emaarco/bpmn-js-data-simulation`; the scenarios are loaded once. Open (unless
-  `fullscreen=false`) opens a `BpmnModelerNotation` with `tokenSimulation` (and the same `dataSimulation`) in Simulate,
-  with Model next to it: edits go back to the tile on Done, `save` writes them. The plugin's own start dialog asks for
-  the scenario. Every token simulation (tile and workspace) adds `accentScopeColorsModule` (`AccentScopeColors`): the
-  first process instance in `--dj-accent`, the next ones in two greys; `bpmn.css` sets the plugin's primary to the
-  accent and moves its toolbar and the data toggle in the window.
+  `scenariosFilePath` it adds `@emaarco/bpmn-js-data-simulation` and a `BpmnScenarioData` (the scenarios are loaded
+  once): the data pill sits in the tile and, in Simulate, in the workspace. Open (unless `fullscreen=false`) opens a
+  `BpmnModelerNotation` with `tokenSimulation` (and the same `dataSimulation: { engine, data }`) in Simulate, with Model
+  next to it: edits go back to the tile on Done, `save` writes them. `TokenRunStart` replaces the plugin's start
+  dialog (`dataStartForm.open`): ▶ starts at once with the pill's scenario and values (`runData()`; once a value
+  changed, without the scenario, whose task results would overwrite it), and the data simulation is switched on only
+  while there is data (the plugin asks for start data only while on; "No data" is the plain click-through). The
+  session switches it `quietly`, so the restart the plugin's toggle does is not taken for a mode change. The plugin's
+  own data toggle is hidden. Every token simulation (tile and workspace) adds `accentScopeColorsModule`
+  (`AccentScopeColors`): the first process instance in `--dj-accent`, the next ones in two greys; `bpmn.css` sets the
+  plugin's primary to the accent and, in the window, moves its toolbar top-left, its speed control top-right and its
+  notifications above the bottom-left row.
 - **`BpmnPathSimulation.vue`** — `DiagramModeler` with a `BpmnModelerNotation` with `pathSimulation`, like
   `BpmnModeler pathSimulation`: the tile shows `BpmnPathSimulationNotation`'s plain viewer with the
   `PathSimulationModule` of `@emaarco/bpmn-js-data-simulation`, no token simulation; Open opens the BPMN modeler in
-  Path (Model · Path) and moves the controls along. `engine` is only the conditions' language: no properties panel. Each
-  `BpmnPathSimulationViewer` (and the open modeler) becomes the target through `onTarget`, and the panel calls
-  `simulate()` on every change of the variables (a theme switch builds a new viewer and marks the path again).
-  The controls (`src/bpmn/ui/PathSimulationPanel.vue`, shared with `BpmnModeler`) come from the service's `deriveVariables(values, { ranges })` (one `PathVariable` per variable the
-  conditions read, a slider range for numbers, fixed by the `ranges` prop) and a scenario's values from `variablesOf(scenario, fallbacks)`. The dropdown's first entry, "No data" (`scenario="none"`
-  starts there), empties the controls: they show unset (typed from the conditions upstream) while variables without a control
-  keep their value from `variables` or the scenarios, the diagram is unmarked (`clear()`) until a control is set, and a gateway that only waits for `missingVariables` gets no notice. `steps` registers slide clicks
-  through `useSlideContext().$clicksContext`, like the toolkit's stepped `Figure`. The marked path is
-  the result; only a gateway that cannot decide gets a notice below the diagram, with its reason.
+  Path (Model · Path). `engine` is only the conditions' language: no properties panel. **One data state** for tile and
+  workspace, `BpmnScenarioData` (created by the component, handed to the notation as `pathSimulation: { engine, data }`):
+  the scenarios (loaded once; a failed load says why and is tried again on the next load), the scenario, the values,
+  the marked path. Diagrams join with `attach(target, place, marks)`: the tile's `BpmnPathSimulationViewer` marks
+  (`onShown`, `detach` in `onDestroyed`, so a theme switch's new viewer takes over), the open modeler names the
+  variables while it is open (an edit adds its variable's control) and marks only in Path (`setMarking`); every
+  change of the values simulates on every marking target. A target detached while the scenarios load never joins.
+  `src/bpmn/ui/BpmnDataPill.vue` (over the shared `DataPill`, also used by `BpmnModeler` and `BpmnTokenSimulation`) shows
+  `controlled`: the service's `deriveVariables(values, { ranges })` (one `PathVariable` per variable the
+  conditions read, a slider range for numbers, fixed by the `ranges` prop) filtered by `controls` (`none` none, a list
+  those plus what an edit adds), and a scenario's values from `variablesOf(scenario, fallbacks)`. The scenario select
+  shows for several scenarios, or one with `scenario="none"`; its first entry, "No data", empties the controls: they
+  show unset (typed from the conditions upstream) while variables without a control keep their value from `variables`
+  or the scenarios, and the diagram is unmarked (`clear()`) until a control is set. `steps` registers slide clicks
+  through `useSlideContext().$clicksContext`, like the toolkit's stepped `Figure`, and calls `setSteps`. The marked path
+  is the result, there is no summary: `DiagramPathSimulation` hands every path to `GatewayNotices`, which gives a
+  gateway that waits for a variable (`missingVariables`) or cannot decide (`stuckReason`) the
+  `path-gateway--undecided` marker (amber stroke, soft amber fill instead of the plugin's red) and a Lucide
+  `triangle-alert` overlay on its corner whose tooltip gives the reason (`Credit OK? needs orderTotal`).
 - **`BpmnExplore.vue`** — `LiveDiagram` with `BpmnExploreNotation`, the BPMN counterpart of `WardleyMapExplore`: every
   slide click frames the `bpmn:Group` of the next of `steps` (by id or caption, `'all'` for the whole process).
   `ExploreShots` maps a click to its step. `BpmnExploreViewer` reads the groups on import (`ExploreGroups`), hides them
@@ -270,11 +298,11 @@ and `components/wardley-maps/`.
   `BpmnModelerSession` (a `DiagramJsSession`) builds the modeler config and offers the modes Model · Simulate
   (`tokenSimulation`; with `engine` + `scenariosFilePath` the `DataSimulationModule` decides the gateways from the
   data) · Path (`pathSimulation`). `transactionBoundaries` becomes the session's `overlay`, the Boundaries chip.
-  `pathSimulation` adds the `PathSimulationModule` to preview and modeler: the preview hands its
-  `DiagramPathSimulation` (a `PathSimulationTarget`) to the component at once, the modeler only while it is in Path
-  (leaving Path clears its marks and hands it back); the component renders `src/bpmn/ui/PathSimulationPanel.vue` in
-  `DiagramModeler`'s `panel` slot (`panelMode="path"`), which sits below the preview and is teleported into the
-  workspace while it is open, and every edit re-simulates.
+  `pathSimulation` adds the `PathSimulationModule` to preview and modeler, with one `BpmnScenarioData` as in
+  `BpmnPathSimulation`: the data pill on the tile and in Path, every edit re-simulates (`modelChanged`). With
+  `tokenSimulation` and data (`pathSimulation`, or `engine` + `scenariosFilePath`) Simulate decides the gateways from
+  the same data (`DataSimulationModule`, `TokenRunStart`, the conditions read as FEEL without an engine) and shows the
+  pill; with `engine` + `scenariosFilePath` alone the token simulation preview carries the pill too.
 
 ### DMN (`components/dmn/`, `src/dmn/`)
 
@@ -368,7 +396,7 @@ implementing `StaticNotation` and `ModelerNotation`.
   While the workspace is open it stops `keydown` at `document`, so Delete, undo and the
   arrow keys reach the modeler without changing the slide. ⌘S saves and ⇧⌘S opens Save as (never the browser's
   "Save page"), ⌘K / Ctrl+K opens the outline with its filter focused. Esc closes an open dialog first (its capture
-  listener), then the More menu, the outline (also from its filter) and the source view, then the window (Done), but
+  listener), then the data pill's drawer (also a capture listener), then the More menu, the outline (also from its filter) and the source view, then the window (Done), but
   never while a drag, lasso or connection runs on the canvas (`.djs-drag-active`, diagram-js cancels it on keyup), with
   a popup menu open or when the modeler already handled the key (`defaultPrevented`), and the window not while typing.
 - **Islands on the left:** the workspace measures the visible palette (`.djs-palette`, the token simulation's
@@ -400,7 +428,7 @@ implementing `StaticNotation` and `ModelerNotation`.
   paths), `-radius`. Muted text, hover, contours
   and status surfaces are mixed from them; the accent falls back to `--slidev-theme-primary`. The accent feeds
   `--bds-path-taken`, the token simulation (`AccentScopeColors`, its primary), the transaction boundaries, the
-  `ToolbarButton` icon, the mode switch, `PathSimulationPanel` and `DmnSimulate`'s Simulate button. A deck template maps its brand onto the public variables on `:root` (the workspace is
+  `ToolbarButton` icon, the mode switch, the data pill and `DmnSimulate`'s Simulate button. A deck template maps its brand onto the public variables on `:root` (the workspace is
   teleported to `<body>`); the example deck's root `style.css` does it for Miragon, and turns the card off inside the
   toolkit's `.mg-frame`, until the toolkit does both (Miragon/brand-toolbox#347).
   `tests/src/shared/ui/diagramRoles.test.ts` keeps brand tokens, the brand font and brand hex out of the components.

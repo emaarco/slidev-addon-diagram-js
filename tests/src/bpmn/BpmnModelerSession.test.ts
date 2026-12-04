@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, shallowRef } from 'vue'
 
 vi.mock('bpmn-js/lib/Modeler', async () => ({ default: (await import('./fakeBpmnJs')).FakeBpmnModeler }))
 vi.mock('bpmn-js-token-simulation', () => ({ default: 'token-simulation-modeler' }))
@@ -18,6 +19,7 @@ import { type BpmnModelerOptions, BpmnModelerSession } from '../../../src/bpmn/B
 import { DiagramTheme } from '../../../src/shared/lib/DiagramTheme'
 import { accentScopeColorsModule } from '../../../src/bpmn/tokenSimulationViewerModules'
 import { bpmnJs, SMALL_DIAGRAM } from './fakeBpmnJs'
+import { fakeDataSimulationServices, fakeScenarioData } from './fakeScenarioData'
 
 const SOURCE = '<definitions>imported</definitions>'
 const DEFAULT_OPTIONS: BpmnModelerOptions = { tokenSimulation: false, transactionBoundaries: false }
@@ -94,11 +96,14 @@ describe('BpmnModelerSession', () => {
         .toEqual(['zeebe-module-a', 'zeebe-module-b', 'token-simulation-modeler', accentScopeColorsModule])
     })
 
-    it('adds the data simulation with the engine\'s moddle and the loaded scenarios to the token simulation', async () => {
+    it('adds the data simulation with the engine\'s moddle and the tile\'s scenarios to the token simulation', async () => {
       const scenarios = { scenarios: [{ id: 'small-order' }] }
+      bpmnJs.services = fakeDataSimulationServices()
+      const data = fakeScenarioData(scenarios)
 
-      await open({ tokenSimulation: true, dataSimulation: { engine: 'camunda7', loadScenarios: async () => scenarios } })
+      await open({ tokenSimulation: true, dataSimulation: { engine: 'camunda7', data } })
 
+      expect(data.load).toHaveBeenCalled()
       expect(bpmnJs.lastModeler().options).toEqual({
         container: canvas,
         bpmnRenderer: {},
@@ -109,12 +114,13 @@ describe('BpmnModelerSession', () => {
     })
 
     it('leaves the data simulation out without the token simulation', async () => {
-      const loadScenarios = vi.fn(async () => ({}))
+      const data = fakeScenarioData()
 
-      await open({ dataSimulation: { engine: 'zeebe', loadScenarios } })
+      await open({ dataSimulation: { engine: 'zeebe', data } })
 
       expect(bpmnJs.lastModeler().options.additionalModules).toBeUndefined()
-      expect(loadScenarios).not.toHaveBeenCalled()
+      expect(data.load).not.toHaveBeenCalled()
+      expect(data.attach).not.toHaveBeenCalled()
     })
   })
 
@@ -296,15 +302,14 @@ describe('BpmnModelerSession', () => {
   })
 
   describe('with the path simulation', () => {
-    const pathSimulation = { simulate: vi.fn(() => 'path'), clear: vi.fn() }
-    let onTarget: ReturnType<typeof vi.fn>
-    let onModelChanged: ReturnType<typeof vi.fn>
+    const PATH = { taken: ['Flow_1'], skipped: [], decisions: {}, measures: {} }
+    const pathSimulation = { simulate: vi.fn(() => PATH), clear: vi.fn() }
+    let data: ReturnType<typeof fakeScenarioData>
 
-    function openWithPath() {
-      onTarget = vi.fn()
-      onModelChanged = vi.fn()
-      bpmnJs.services = { pathSimulation }
-      return open({ pathSimulation: { engine: 'camunda7', onTarget, onModelChanged } })
+    function openWithPath(options: Partial<BpmnModelerOptions> = {}) {
+      data = fakeScenarioData()
+      bpmnJs.services = { pathSimulation, ...fakeDataSimulationServices() }
+      return open({ pathSimulation: { engine: 'camunda7', data }, ...options })
     }
 
     it('adds the path simulation module for the engine', async () => {
@@ -313,66 +318,96 @@ describe('BpmnModelerSession', () => {
       expect(bpmnJs.lastModeler().options).toMatchObject({ additionalModules: ['path-simulation'], dataSimulation: { engine: 'camunda7' } })
     })
 
-    it('hands its path simulation over in Path only', async () => {
+    it('joins the tile\'s data on open, naming its variables, and marks the path in Path only', async () => {
       const session = await openWithPath()
-      expect(onTarget).not.toHaveBeenCalled()
+      const [target, place, marks] = data.attach.mock.calls[0]
+      expect([place, marks]).toEqual(['workspace', false])
+      expect(target.simulate({ orderTotal: 1 })).toBe(PATH)
+      expect(data.setMarking).not.toHaveBeenCalled()
 
       session.setMode('path')
 
-      const [target, of] = onTarget.mock.calls[0]
-      expect(of).toBe('modeler')
-      expect(target.simulate({ orderTotal: 1 })).toBe('path')
+      expect(data.setMarking).toHaveBeenLastCalledWith(target, true)
     })
 
-    it('clears the marked path and takes the target back when it leaves Path', async () => {
+    it('stops marking when it leaves Path, and leaves the data on destroy', async () => {
       const session = await openWithPath()
+      const [target] = data.attach.mock.calls[0]
       session.setMode('path')
-      pathSimulation.clear.mockClear()
 
       session.setMode('model')
-
-      expect(pathSimulation.clear).toHaveBeenCalledOnce()
-      expect(onTarget).toHaveBeenLastCalledWith(null, 'modeler')
-    })
-
-    it('takes the target back on destroy while in Path', async () => {
-      const session = await openWithPath()
-      session.setMode('path')
+      expect(data.setMarking).toHaveBeenLastCalledWith(target, false)
 
       session.destroy()
-
-      expect(onTarget).toHaveBeenLastCalledWith(null, 'modeler')
+      expect(data.detach).toHaveBeenCalledWith(target)
     })
 
     it('leaves Path when the token simulation is switched on with T', async () => {
-      onTarget = vi.fn()
-      bpmnJs.services = { pathSimulation }
-      const session = await open({ tokenSimulation: true, pathSimulation: { engine: 'zeebe', onTarget, onModelChanged: vi.fn() } })
+      const session = await openWithPath({ tokenSimulation: true })
+      const [target] = data.attach.mock.calls[0]
       session.setMode('path')
-      pathSimulation.clear.mockClear()
 
       bpmnJs.lastModeler().fire('tokenSimulation.toggleMode', { active: true })
 
       expect(session.mode()).toBe('simulate')
-      expect(pathSimulation.clear).toHaveBeenCalledOnce()
-      expect(onTarget).toHaveBeenLastCalledWith(null, 'modeler')
+      expect(data.setMarking).toHaveBeenLastCalledWith(target, false)
     })
 
-    it('hands nothing over or back outside Path', async () => {
-      const session = await openWithPath()
-
-      session.destroy()
-
-      expect(onTarget).not.toHaveBeenCalled()
-    })
-
-    it('reports every edit so the path can follow it', async () => {
+    it('reports every edit so the controls and the path can follow it', async () => {
       await openWithPath()
 
       bpmnJs.lastModeler().fire('commandStack.changed')
       bpmnJs.lastModeler().fire('commandStack.changed')
 
-      expect(onModelChanged).toHaveBeenCalledTimes(2)
+      expect(data.modelChanged).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('with the data simulation', () => {
+    const run = shallowRef<{ scenarioId: string | null; variables: Record<string, unknown> } | null>(null)
+
+    function openWithData() {
+      bpmnJs.services = { pathSimulation: { simulate: vi.fn(), clear: vi.fn() }, ...fakeDataSimulationServices() }
+      run.value = null
+      const data = fakeScenarioData()
+      data.runData.mockImplementation(() => run.value)
+      return { data, opening: open({ tokenSimulation: true, dataSimulation: { engine: 'zeebe', data } }) }
+    }
+
+    function dataSimulation() {
+      return bpmnJs.services.dataSimulation as Record<'setEnabled' | 'selectScenario' | 'setStartVariables', ReturnType<typeof vi.fn>>
+    }
+
+    it('starts ▶ with the data pill\'s data instead of the start dialog, and names the pill\'s variables', async () => {
+      const { data, opening } = openWithData()
+      await opening
+      run.value = { scenarioId: 'small-order', variables: { orderTotal: 1290 } }
+      const start = vi.fn()
+
+      ;(bpmnJs.services.dataStartForm as { open: (event: unknown, start: () => void) => void }).open({}, start)
+
+      expect(dataSimulation().selectScenario).toHaveBeenCalledWith('small-order')
+      expect(dataSimulation().setStartVariables).toHaveBeenCalledWith({ orderTotal: 1290 })
+      expect(start).toHaveBeenCalled()
+      expect(data.attach).toHaveBeenCalledWith(expect.anything(), 'workspace', false)
+    })
+
+    it('stays in Simulate when the data simulation switches on and restarts the run', async () => {
+      const { opening } = openWithData()
+      const session = await opening
+      session.setMode('simulate')
+      const changes: string[] = []
+      session.onChange(change => changes.push(change))
+      // Like the plugin: switching the data simulation restarts a running token simulation.
+      const toggleMode = bpmnJs.lastModeler().toggleMode
+      dataSimulation().setEnabled.mockImplementation(() => { toggleMode.toggleMode(false); toggleMode.toggleMode(true) })
+
+      run.value = { scenarioId: null, variables: { orderTotal: 5 } }
+      await nextTick()
+
+      expect(dataSimulation().setEnabled).toHaveBeenLastCalledWith(true)
+      expect(session.mode()).toBe('simulate')
+      expect(changes).not.toContain('mode')
     })
   })
 })

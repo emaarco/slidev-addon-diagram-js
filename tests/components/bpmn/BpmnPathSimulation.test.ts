@@ -77,6 +77,7 @@ function variablesOf(scenario: Scenario | undefined, fallbacks: readonly Scenari
 }
 
 const pathSimulation = { simulate: vi.fn(simulatePath), deriveVariables: vi.fn(deriveVariables), variablesOf: vi.fn(variablesOf), clear: vi.fn() }
+const overlays = { add: vi.fn(), remove: vi.fn() }
 
 function mockFetchFiles(files: Record<string, string>) {
   vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
@@ -107,14 +108,33 @@ function lastSimulatedVariables(): Variables {
   return pathSimulation.simulate.mock.lastCall![0]
 }
 
-function fieldNames(wrapper: VueWrapper): string[] {
-  return wrapper.findAll('.bpmn-path-inputs .bpmn-path-label').map(name => name.text())
+// Opens the data pill's drawer, which holds every control.
+async function openDrawer(wrapper: VueWrapper): Promise<void> {
+  const more = wrapper.find('.data-pill-more')
+  if (more.exists()) await more.trigger('click')
+}
+
+// The variables with a control: inline in the pill when they all fit, else in the drawer.
+async function fieldNames(wrapper: VueWrapper): Promise<string[]> {
+  await openDrawer(wrapper)
+  const rows = wrapper.findAll('.data-pill-drawer .data-pill-row, .data-pill .data-pill-var')
+  return rows.map(row => row.attributes('data-name')!)
+}
+
+// The reasons on the gateways the path stops at, as their markers' tooltips give them.
+function gatewayNotices(): string[] {
+  const lastRemoval = Math.max(0, ...overlays.remove.mock.invocationCallOrder)
+  return overlays.add.mock.calls
+    .filter((_, index) => overlays.add.mock.invocationCallOrder[index] > lastRemoval)
+    .map(([, , overlay]) => (overlay.html as HTMLElement).getAttribute('aria-label')!)
 }
 
 describe('BpmnPathSimulation.vue', () => {
   beforeEach(() => {
     bpmnJs.reset()
-    bpmnJs.services = { pathSimulation, elementRegistry: fakeElementRegistry(BIKE_ORDER_NAMES) }
+    bpmnJs.services = { pathSimulation, overlays, elementRegistry: fakeElementRegistry(BIKE_ORDER_NAMES) }
+    overlays.add.mockClear()
+    overlays.remove.mockClear()
     slide.clicks = ref(0)
     slide.register = vi.fn()
     slide.unregister = vi.fn()
@@ -141,14 +161,25 @@ describe('BpmnPathSimulation.vue', () => {
   it('offers a control for every variable the conditions read, by its value', async () => {
     const wrapper = await mountRendered({ variables: { orderTotal: 6800, creditworthy: true } })
 
-    expect(fieldNames(wrapper)).toEqual(['creditworthy', 'orderTotal', 'accessories', 'customer'])
+    expect(wrapper.find('.data-pill-more').text()).toBe('4 inputs')
+    expect(await fieldNames(wrapper)).toEqual(['creditworthy', 'orderTotal', 'accessories', 'customer'])
     expect(wrapper.find('input[name="creditworthy"]').attributes('type')).toBe('checkbox')
     expect(wrapper.find('input[name="orderTotal-slider"]').attributes()).toMatchObject({ type: 'range', min: '0', max: '20000' })
     expect(wrapper.find('input[name="customer"]').attributes('type')).toBe('text')
   })
 
+  it('sits inside the tile with its controls inline when they fit, and keeps the tile at its height', async () => {
+    const wrapper = await mountRendered({ variables: { orderTotal: 1290 }, controls: ['orderTotal'] })
+
+    expect(wrapper.find('.diagram-modeler-preview .data-pill-anchor.data-pill--tile').exists()).toBe(true)
+    expect(wrapper.find('.data-pill-var[data-name="orderTotal"] input[name="orderTotal-slider"]').exists()).toBe(true)
+    expect(wrapper.find('.diagram-modeler-preview').attributes('style')).toContain('height: 100%')
+    expect(wrapper.attributes('style')).toContain('height: 400px')
+  })
+
   it('marks the path again when the audience moves a slider', async () => {
     const wrapper = await mountRendered({ variables: { orderTotal: 1290, creditworthy: true } })
+    await openDrawer(wrapper)
 
     await wrapper.find('input[name="orderTotal-slider"]').setValue('7000')
 
@@ -158,13 +189,15 @@ describe('BpmnPathSimulation.vue', () => {
 
   it('fills the slider track up to the value', async () => {
     const wrapper = await mountRendered({ variables: { orderTotal: 6800 } })
+    await openDrawer(wrapper)
 
     const slider = wrapper.find('input[name="orderTotal-slider"]').element as HTMLInputElement
-    expect(slider.style.getPropertyValue('--bpmn-path-fill')).toBe('34%')
+    expect(slider.style.getPropertyValue('--data-control-fill')).toBe('34%')
   })
 
   it('takes fixed slider bounds from ranges', async () => {
     const wrapper = await mountRendered({ variables: { orderTotal: 1290 }, ranges: { orderTotal: { max: 8000, step: 100 } } })
+    await openDrawer(wrapper)
 
     expect(pathSimulation.deriveVariables).toHaveBeenLastCalledWith({ orderTotal: 1290 }, { ranges: { orderTotal: { max: 8000, step: 100 } } })
     expect(wrapper.find('input[name="orderTotal-slider"]').attributes()).toMatchObject({ min: '0', max: '8000', step: '100' })
@@ -172,6 +205,7 @@ describe('BpmnPathSimulation.vue', () => {
 
   it('marks the path again when a switch is toggled', async () => {
     const wrapper = await mountRendered({ variables: { orderTotal: 1290, creditworthy: true } })
+    await openDrawer(wrapper)
 
     await wrapper.find('input[name="creditworthy"]').setValue(false)
 
@@ -180,6 +214,7 @@ describe('BpmnPathSimulation.vue', () => {
 
   it('takes a text value only once it parses', async () => {
     const wrapper = await mountRendered({ variables: { accessories: [] } })
+    await openDrawer(wrapper)
     const accessories = wrapper.find('input[name="accessories"]')
 
     await accessories.setValue('["lock"')
@@ -194,13 +229,13 @@ describe('BpmnPathSimulation.vue', () => {
   it('shows only the listed controls', async () => {
     const wrapper = await mountRendered({ variables: { orderTotal: 1290 }, controls: ['orderTotal'] })
 
-    expect(fieldNames(wrapper)).toEqual(['orderTotal'])
+    expect(await fieldNames(wrapper)).toEqual(['orderTotal'])
   })
 
-  it('shows no panel with controls="none" and nothing else to show', async () => {
+  it('shows no data pill with controls="none" and nothing else to show', async () => {
     const wrapper = await mountRendered({ variables: { orderTotal: 1290 }, controls: 'none' })
 
-    expect(wrapper.find('.bpmn-path-panel').exists()).toBe(false)
+    expect(wrapper.find('.data-pill-anchor').exists()).toBe(false)
     expect(pathSimulation.simulate).toHaveBeenCalled()
   })
 
@@ -217,7 +252,7 @@ describe('BpmnPathSimulation.vue', () => {
     it('switches the variables to the scenario picked in the dropdown', async () => {
       const wrapper = await mountRendered({ scenariosFilePath: 'test.scenarios.json' })
 
-      await wrapper.find('select').setValue('large-order')
+      await wrapper.find('select[aria-label="Scenario"]').setValue('large-order')
 
       expect(lastSimulatedVariables()).toMatchObject({ orderTotal: 6890, score: 680 })
     })
@@ -225,7 +260,7 @@ describe('BpmnPathSimulation.vue', () => {
     it('starts from the scenario named by scenario', async () => {
       const wrapper = await mountRendered({ scenariosFilePath: 'test.scenarios.json', scenario: 'large-order' })
 
-      expect((wrapper.find('select').element as HTMLSelectElement).value).toBe('large-order')
+      expect((wrapper.find('select[aria-label="Scenario"]').element as HTMLSelectElement).value).toBe('large-order')
       expect(lastSimulatedVariables()).toMatchObject({ orderTotal: 6890, score: 680 })
     })
 
@@ -239,7 +274,15 @@ describe('BpmnPathSimulation.vue', () => {
     it('offers "No data" before the scenarios', async () => {
       const wrapper = await mountRendered({ scenariosFilePath: 'test.scenarios.json' })
 
-      expect(wrapper.findAll('option').map(option => option.text())).toEqual(['No data', 'Small order', 'Large order'])
+      expect(wrapper.findAll('select[aria-label="Scenario"] option').map(option => option.text())).toEqual(['No data', 'Small order', 'Large order'])
+    })
+
+    it('offers no scenario choice for a single scenario', async () => {
+      mockFetchFiles({ 'test.bpmn': '<definitions/>', 'single.scenarios.json': JSON.stringify({ scenarios: [SCENARIOS.scenarios[0]] }) })
+      const wrapper = await mountRendered({ scenariosFilePath: 'single.scenarios.json' })
+
+      expect(wrapper.find('select[aria-label="Scenario"]').exists()).toBe(false)
+      expect(lastSimulatedVariables()).toMatchObject({ orderTotal: 1290 })
     })
 
     it('starts without data with scenario="none": the diagram unmarked, every control unset', async () => {
@@ -247,23 +290,24 @@ describe('BpmnPathSimulation.vue', () => {
 
       expect(pathSimulation.simulate).not.toHaveBeenCalled()
       expect(pathSimulation.clear).toHaveBeenCalled()
-      expect(wrapper.find('select').element.selectedOptions[0].text).toBe('No data')
-      expect(fieldNames(wrapper)).toEqual(['Scenario', 'creditworthy', 'orderTotal', 'accessories', 'customer'])
+      expect((wrapper.find('select[aria-label="Scenario"]').element as HTMLSelectElement).selectedOptions[0].text).toBe('No data')
+      expect(await fieldNames(wrapper)).toEqual(['creditworthy', 'orderTotal', 'accessories', 'customer'])
       const creditworthy = wrapper.find('input[name="creditworthy"]').element as HTMLInputElement
       expect(creditworthy.indeterminate).toBe(true)
-      expect(wrapper.find('.bpmn-path-check-value').text()).toBe('–')
+      expect(wrapper.find('.data-control-switch-value').text()).toBe('–')
       expect((wrapper.find('input[name="orderTotal"]').element as HTMLInputElement).value).toBe('')
       expect(wrapper.find('input[name="orderTotal-slider"]').classes()).toContain('is-unset')
-      expect(wrapper.find('.bpmn-path-stuck').exists()).toBe(false)
+      expect(gatewayNotices()).toEqual([])
     })
 
     it('marks the path from the first value set without data, the other controls staying unset', async () => {
       const wrapper = await mountRendered({ scenariosFilePath: 'test.scenarios.json', scenario: 'none' })
+      await openDrawer(wrapper)
 
       await wrapper.find('input[name="creditworthy"]').setValue(true)
 
       expect(lastSimulatedVariables()).toEqual({ score: 680, creditworthy: true })
-      expect(wrapper.find('.bpmn-path-stuck').exists()).toBe(false)
+      expect(gatewayNotices()).toEqual(['Credit OK? needs orderTotal'])
       expect(wrapper.find('input[name="orderTotal-slider"]').classes()).toContain('is-unset')
     })
 
@@ -276,6 +320,7 @@ describe('BpmnPathSimulation.vue', () => {
       })
 
       expect(pathSimulation.simulate).not.toHaveBeenCalled()
+      await openDrawer(wrapper)
       await wrapper.find('input[name="creditworthy"]').setValue(true)
 
       expect(lastSimulatedVariables()).toEqual({ orderTotal: 900, accessories: [], score: 680, creditworthy: true })
@@ -284,12 +329,13 @@ describe('BpmnPathSimulation.vue', () => {
     it('fills the controls from a picked scenario, and empties them again on "No data"', async () => {
       const wrapper = await mountRendered({ scenariosFilePath: 'test.scenarios.json', scenario: 'none' })
 
-      await wrapper.find('select').setValue('large-order')
+      await openDrawer(wrapper)
+      await wrapper.find('select[aria-label="Scenario"]').setValue('large-order')
       expect(lastSimulatedVariables()).toMatchObject({ orderTotal: 6890 })
       expect(wrapper.find('input[name="orderTotal-slider"]').classes()).not.toContain('is-unset')
 
       pathSimulation.clear.mockClear()
-      await wrapper.find('select').setValue('')
+      await wrapper.find('select[aria-label="Scenario"]').setValue('')
       expect(pathSimulation.clear).toHaveBeenCalled()
       expect((wrapper.find('input[name="orderTotal"]').element as HTMLInputElement).value).toBe('')
     })
@@ -336,39 +382,41 @@ describe('BpmnPathSimulation.vue', () => {
     })
   })
 
-  it('says why a gateway on the path cannot decide', async () => {
-    const wrapper = await mountRendered({ controls: 'none', variables: { orderTotal: 'unknown' } })
+  it('marks a gateway on the path that cannot decide, with the reason as its tooltip', async () => {
+    await mountRendered({ controls: 'none', variables: { orderTotal: 'unknown' } })
 
-    const notice = wrapper.find('.bpmn-path-stuck')
-    expect(notice.attributes('role')).toBe('status')
-    expect(notice.text()).toBe('Credit OK? orderTotal is not a number')
+    expect(bpmnJs.lastViewer().canvas.marked('path-gateway--undecided')).toEqual(['Gateway_Credit'])
+    expect(gatewayNotices()).toEqual(['Credit OK? cannot decide: orderTotal is not a number'])
   })
 
-  it('shows no notice for a gateway that only waits for a variable to be set', async () => {
-    const wrapper = await mountRendered({ variables: { creditworthy: true } })
+  it('marks a gateway that waits for a variable with what it needs', async () => {
+    await mountRendered({ variables: { creditworthy: true } })
 
     expect(lastSimulatedVariables()).toEqual({ creditworthy: true })
-    expect(wrapper.find('.bpmn-path-stuck').exists()).toBe(false)
+    expect(gatewayNotices()).toEqual(['Credit OK? needs orderTotal'])
   })
 
-  it('shows no notice while every gateway decides', async () => {
-    const wrapper = await mountRendered({ variables: { orderTotal: 6800 } })
+  it('marks no gateway while every gateway decides', async () => {
+    await mountRendered({ variables: { orderTotal: 6800 } })
 
-    expect(wrapper.find('.bpmn-path-stuck').exists()).toBe(false)
+    expect(bpmnJs.lastViewer().canvas.marked('path-gateway--undecided')).toEqual([])
+    expect(gatewayNotices()).toEqual([])
   })
 
-  it('drops the notice once the variable holds a number', async () => {
+  it('drops the marker once the variable holds a number', async () => {
     const wrapper = await mountRendered({ variables: { orderTotal: 'unknown' } })
-    expect(wrapper.find('.bpmn-path-stuck').exists()).toBe(true)
+    expect(bpmnJs.lastViewer().canvas.marked('path-gateway--undecided')).toEqual(['Gateway_Credit'])
+    await openDrawer(wrapper)
 
     await wrapper.find('input[name="orderTotal"]').setValue('1290')
 
     expect(lastSimulatedVariables()).toEqual({ orderTotal: 1290 })
-    expect(wrapper.find('.bpmn-path-stuck').exists()).toBe(false)
+    expect(bpmnJs.lastViewer().canvas.marked('path-gateway--undecided')).toEqual([])
   })
 
   it('marks the path on the new viewer when the deck turns dark', async () => {
     const wrapper = await mountRendered({ variables: { orderTotal: 6800 } })
+    await openDrawer(wrapper)
     await wrapper.find('input[name="orderTotal-slider"]').setValue('2000')
     pathSimulation.simulate.mockClear()
 
@@ -395,14 +443,30 @@ describe('BpmnPathSimulation.vue', () => {
       return wrapper
     }
 
-    it('opens a modeler in Path, with Model next to it, and moves the controls into it', async () => {
+    it('opens a modeler in Path, with Model next to it, and the data pill bottom-left with the same values', async () => {
       await openWorkspace()
 
       const modes = [...document.body.querySelectorAll('.workspace-modes button')]
       expect(modes.map(mode => [mode.textContent, mode.getAttribute('aria-pressed')])).toEqual([['Model', 'false'], ['Path', 'true']])
       expect(bpmnJs.lastModeler().options.additionalModules).toEqual(['path-simulation'])
       expect(bpmnJs.lastModeler().options.dataSimulation).toEqual({ engine: 'zeebe' })
-      expect(document.body.querySelector('.diagram-workspace .workspace-panel-host input[name="orderTotal"]')).not.toBeNull()
+      const input = document.body.querySelector<HTMLInputElement>('.diagram-workspace .workspace-bottom-left .data-pill--workspace input[name="orderTotal"]')
+      expect(input?.value).toBe('6800')
+    })
+
+    it('shares one state: a value set in the workspace is on the tile after Done', async () => {
+      const wrapper = await openWorkspace()
+      const input = document.body.querySelector<HTMLInputElement>('.diagram-workspace input[name="orderTotal"]')!
+      input.value = '2400'
+      input.dispatchEvent(new Event('input'))
+      await settle()
+      expect(lastSimulatedVariables()).toEqual({ orderTotal: 2400 })
+
+      document.body.querySelector<HTMLButtonElement>('.workspace-done')!.click()
+      await settle()
+
+      expect(document.body.querySelector('.diagram-workspace')).toBeNull()
+      expect((wrapper.find('input[name="orderTotal"]').element as HTMLInputElement).value).toBe('2400')
     })
 
     it('marks the path on the modeler and follows every edit', async () => {
@@ -412,7 +476,8 @@ describe('BpmnPathSimulation.vue', () => {
       bpmnJs.lastModeler().fire('commandStack.changed')
       await settle()
 
-      expect(pathSimulation.simulate).toHaveBeenCalledTimes(simulations + 1)
+      // On the modeler, and on the tile underneath.
+      expect(pathSimulation.simulate).toHaveBeenCalledTimes(simulations + 2)
     })
 
     it('reads engine as the language of the conditions: no properties panel', async () => {

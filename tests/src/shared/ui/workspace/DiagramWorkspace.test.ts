@@ -362,6 +362,27 @@ describe('DiagramWorkspace.vue', () => {
     expect(chip().getAttribute('aria-pressed')).toBe('false')
   })
 
+  it('puts the data of the running mode bottom-left, after the overlay\'s chip', async () => {
+    session.overlay = { label: 'Boundaries', isShown: () => true, setShown: vi.fn() }
+    session.modes = ['model', 'path']
+    session.mode = vi.fn(() => 'path')
+    session.setMode = vi.fn()
+    wrapper = mount(DiagramWorkspace, {
+      attachTo: document.body,
+      props: { open: true, notation, source: SOURCE, file: new DiagramFile('/board.storm', 'storm'), openMode: 'path' },
+      slots: { data: `<template #data="{ mode }"><p class="the-data">{{ mode }}</p></template>` },
+    })
+    await flushPromises()
+
+    const row = document.body.querySelector('.workspace-bottom-left')!
+    expect([...row.children].map(child => child.className)).toEqual(['workspace-chip', 'workspace-data-host'])
+    expect(row.querySelector('.the-data')?.textContent).toBe('path')
+
+    button('Storm source')!.click()
+    await flushPromises()
+    expect(document.body.querySelector('.workspace-bottom-left')).toBeNull()
+  })
+
   it('keeps the left edge free for the palette', async () => {
     await openWorkspace()
 

@@ -45,7 +45,8 @@ export class BpmnModelerNotation implements LiveNotation, ModelerNotation {
         engine: path.engine,
         maxScale: this.options.maxScale,
         theme: this.theme,
-        onShown: viewer => path.onTarget(viewer.pathSimulation, 'preview'),
+        onShown: viewer => void path.data.attach(viewer.pathSimulation, 'tile', true),
+        onDestroyed: viewer => path.data.detach(viewer.pathSimulation),
       }).createViewer(container)
     }
     if (!this.options.tokenSimulation) return new BpmnLiveViewer(container, { bpmnRenderer }, this.options.maxScale)
