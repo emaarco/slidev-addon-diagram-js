@@ -13,6 +13,8 @@ const { mockViewerImport, mockSaveSVG, mockViewerDestroy, MockViewer, mockModele
 }))
 
 vi.mock('@miragon/team-topologies-renderer', () => ({ Viewer: MockViewer, Modeler: MockModeler }))
+import { fakeDiagramServices } from '../../src/shared/fakeDiagramJs'
+
 vi.mock('@slidev/client', () => ({ onSlideEnter: vi.fn() }))
 
 import { emptyDocument, parseDocument, serializeDocument } from '@miragon/team-topologies-schema-model'
@@ -49,7 +51,7 @@ describe('TeamTopologiesModeler.vue', () => {
     })
     mockModelerExport.mockReturnValue(FILE_DOCUMENT)
     MockModeler.mockImplementation(function () {
-      return { importDocument: mockModelerImport, exportDocument: mockModelerExport, destroy: mockModelerDestroy }
+      return { get: fakeDiagramServices().get, importDocument: mockModelerImport, exportDocument: mockModelerExport, destroy: mockModelerDestroy }
     })
 
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -59,7 +61,7 @@ describe('TeamTopologiesModeler.vue', () => {
     wrapper.unmount()
   })
 
-  it('shows a preview of the file with an Edit button', async () => {
+  it('shows a preview of the file with an Open button', async () => {
     mockFetchSuccess()
 
     mountModeler()
@@ -67,7 +69,7 @@ describe('TeamTopologiesModeler.vue', () => {
 
     expect(mockViewerImport).toHaveBeenCalledWith(expect.objectContaining({ title: 'Online shop' }))
     expect(wrapper.html()).toContain('<svg')
-    expect(findButton('Edit')).toBeDefined()
+    expect(findButton('Open')).toBeDefined()
   })
 
   it('uses the default size of the other modelers', async () => {
@@ -91,7 +93,7 @@ describe('TeamTopologiesModeler.vue', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(parseDocument(mockViewerImport.mock.calls[0][0]).ok).toBe(true)
     expect(mockViewerImport.mock.calls[0][0].nodes).toEqual([])
-    expect(findButton('Edit')).toBeDefined()
+    expect(findButton('Open')).toBeDefined()
   })
 
   it('opens the modeler with the file content', async () => {
@@ -99,23 +101,23 @@ describe('TeamTopologiesModeler.vue', () => {
     mountModeler()
     await flushPromises()
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
 
     expect(MockModeler).toHaveBeenCalledOnce()
     expect(mockModelerImport).toHaveBeenCalledWith(expect.objectContaining({ title: 'Online shop' }))
   })
 
-  it('mounts the modeler into the fullscreen overlay', async () => {
+  it('mounts the modeler into the workspace window', async () => {
     mockFetchSuccess()
     mountModeler()
     await flushPromises()
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
 
     const [{ container }] = MockModeler.mock.calls[0]
-    expect(container.closest('.fullscreen-overlay')).not.toBeNull()
+    expect(container.closest('.diagram-workspace')).not.toBeNull()
     expect(document.body.contains(container)).toBe(true)
   })
 
@@ -124,10 +126,10 @@ describe('TeamTopologiesModeler.vue', () => {
     mountModeler()
     await flushPromises()
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
     mockModelerExport.mockReturnValue(EDITED_DOCUMENT)
-    findButton('Close')!.click()
+    findButton('Done')!.click()
     await flushPromises()
 
     expect(mockViewerImport).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Online shop, reorganised' }))
@@ -140,9 +142,9 @@ describe('TeamTopologiesModeler.vue', () => {
     await flushPromises()
     const rendersBeforeEditing = mockViewerImport.mock.calls.length
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
-    findButton('Close')!.click()
+    findButton('Done')!.click()
     await flushPromises()
 
     expect(mockViewerImport).toHaveBeenCalledTimes(rendersBeforeEditing)
@@ -152,7 +154,7 @@ describe('TeamTopologiesModeler.vue', () => {
     mountModeler({ teamTopologiesFilePath: 'teams.tt', theme: 'dark' })
     await flushPromises()
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
 
     const [{ container }] = MockModeler.mock.calls[0]
@@ -164,7 +166,7 @@ describe('TeamTopologiesModeler.vue', () => {
     mountModeler()
     await flushPromises()
 
-    findButton('Edit')!.click()
+    findButton('Open')!.click()
     await flushPromises()
 
     const [{ container }] = MockModeler.mock.calls[0]

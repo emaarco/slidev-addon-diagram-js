@@ -20,7 +20,7 @@
 
 /* The Miragon CI on the addon's public variables, and no card inside the toolkit's DiagramFrame (layouts bpmn, dmn,
    mermaid). Drop both once the deck runs a toolkit release that sets them itself (Miragon/brand-toolbox#347). On :root,
-   so the fullscreen modeler, which the addon teleports to <body>, gets them too. */
+   so the workspace window, which the addon teleports to <body>, gets them too. */
 :root {
   --diagram-js-accent: var(--miragon-blue, #335DE5);
   --diagram-js-accent-dark: var(--miragon-blue-bright, #6B8AFF);

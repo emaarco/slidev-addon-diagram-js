@@ -1,7 +1,13 @@
 import { Modeler, Viewer } from '@miragon/wardley-renderer'
 import commandStackMissingInReadOnlyViewer from 'diagram-js/lib/command/index.js'
 import { DiagramTheme } from '../shared/lib/DiagramTheme'
+import { type DiagramElement, DiagramJsSession } from '../shared/lib/DiagramJsSession'
 import type { ModelerContainers, ModelerNotation, ModelerSession, StaticNotation } from '../shared/lib/notation'
+
+// The renderer keeps a component's name on its shape.
+interface WardleyElement extends DiagramElement {
+  wardleyLabel?: unknown
+}
 
 export class WardleyMapNotation implements StaticNotation, ModelerNotation {
   readonly kind = 'Wardley Map'
@@ -27,17 +33,14 @@ export class WardleyMapNotation implements StaticNotation, ModelerNotation {
     const modeler = new Modeler({ container: canvas })
     await modeler.importDSL(source)
     const stopPainting = this.theme.darkCanvas()?.follow(canvas)
-    const importedSource = modeler.exportDSL()
+    const exportSource = async () => modeler.exportDSL()
 
-    return {
-      exportChanges: async () => {
-        const source = modeler.exportDSL()
-        return source === importedSource ? null : source
-      },
-      destroy: () => {
-        stopPainting?.()
-        modeler.destroy()
-      },
-    }
+    const session = new DiagramJsSession(modeler, {
+      exportSource,
+      labelOf: element => String((element as WardleyElement).wardleyLabel ?? ''),
+      onDestroy: () => stopPainting?.(),
+    })
+    session.fit()
+    return session
   }
 }

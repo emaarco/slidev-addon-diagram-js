@@ -53,26 +53,42 @@ end users should mount it directly.
 | `dmn/DmnSimulate.vue` | Renders a decision table with an input form; evaluates it with FEEL and highlights the matched rule (DMN's answer to BPMN token simulation) |
 | `dmn/DmnModeler.vue` | Live DMN modeler; optional `engine` prop mounts a properties panel |
 | `team-topologies/TeamTopologies.vue` | Static SVG rendering of a Team Topologies document |
-| `team-topologies/TeamTopologiesModeler.vue` | Preview plus fullscreen Team Topologies modeler |
+| `team-topologies/TeamTopologiesModeler.vue` | Preview plus the Team Topologies modeler behind Open |
 | `wardley-maps/WardleyMap.vue` | Static SVG rendering of a Wardley Map |
 | `wardley-maps/WardleyMapExplore.vue` | Wardley Map built up click by click along its value chain |
-| `wardley-maps/WardleyMapModeler.vue` | Preview plus fullscreen Wardley Map modeler |
+| `wardley-maps/WardleyMapModeler.vue` | Preview plus the Wardley Map modeler behind Open |
 | `event-storming/EventStorming.vue` | Static SVG rendering of an Event Storming board |
-| `event-storming/EventStormingModeler.vue` | Preview plus fullscreen Event Storming modeler |
+| `event-storming/EventStormingModeler.vue` | Preview plus the Event Storming modeler behind Open |
+
+## Open: the workspace
+
+Every interactive tile (`BpmnModeler`, `BpmnTokenSimulation`, `BpmnPathSimulation`, `DmnModeler`, `DmnTable`,
+`TeamTopologiesModeler`, `WardleyMapModeler`, `EventStormingModeler`) has one **Open** button in its top-right corner.
+It opens a window over the slide: a tab with the file name (a dot after an edit), a location field (the file, the
+diagram's name, the selected element), the canvas with the palette top-left and a zoom panel bottom-right (− · % · + ·
+fit), the properties panel on the right where the component has an `engine`, and **Done**. Esc or Done return to the
+slide; edits re-render the tile. While the window is open the keys go to the modeler, not to the slide navigation.
+
+What Open shows: the modelers and `DmnTable` the modeler (`DmnTable` on its table); `BpmnPathSimulation` the BPMN
+modeler with the path and its controls; `BpmnTokenSimulation` the same simulation in the large window
+(`:fullscreen="false"` hides Open). `DmnSimulate` keeps its own Fullscreen button for now; the Explore components have
+no Open.
 
 ## Save
 
-Edits in a modeler live in the running presentation until the deck reloads.
-Add `save` to a modeler (`BpmnModeler`, `DmnModeler`, `TeamTopologiesModeler`,
-`WardleyMapModeler`, `EventStormingModeler`) to keep them:
+Edits in the workspace live in the running presentation until the deck reloads.
+Add `save` to an interactive component (`BpmnModeler`, `BpmnPathSimulation`, `DmnModeler`, `DmnTable`,
+`TeamTopologiesModeler`, `WardleyMapModeler`, `EventStormingModeler`) to keep them:
 
 ```vue
 <BpmnModeler bpmnFilePath="/newsletter.bpmn" save />
 ```
 
-The fullscreen modeler then shows **Save** and **Save as…** (⌘S / Ctrl+S and
-⇧⌘S / Ctrl+Shift+S). Where a file can go depends on where the deck runs, not
-on the slide:
+The workspace then shows **Save** left of Done and **Save as…** in its top row (⌘S / Ctrl+S and
+⇧⌘S / Ctrl+Shift+S). The Save slot says where you stand: `Save` after an edit, `✓ Saved` when the file
+matches, `Saving…` while it writes, `Save…` for a new diagram, `Save as…` for a built deck with edits.
+Outcomes show as toasts at the bottom of the window. Done never saves. Where a file can go depends on where
+the deck runs, not on the slide:
 
 - **`slidev dev`:** Save writes the tile's own file in `public/`. The addon's
   `vite.config.ts` adds a dev-server endpoint for it. It only writes `.bpmn`,
@@ -81,7 +97,8 @@ on the slide:
   `127.0.0.1` or a `*.localhost` name: `slidev --remote` does not let the audience
   write into your repository (set `DIAGRAM_JS_SAVE_REMOTE=true` on the dev
   server to allow it). If the file changed on disk since the slide read it,
-  for example in your editor or through git, Save asks before it overwrites.
+  for example in your editor or through git, Save asks before it overwrites
+  (Cancel · Save as… · Overwrite).
 - **Built deck** (`slidev build`, GitHub Pages): there is no server, so only
   Save as is offered.
 - **Save as** opens the browser's save picker (Chromium). The picked file
@@ -95,9 +112,10 @@ and the values of the simulation controls are not written. A copy saved with
 Save as into `public/` does not change the slide: point its file prop at the
 new file to keep it after a reload.
 
-After **Close** a tile with unsaved edits reads **Edit · unsaved**. Reloading
-or closing the page then asks first, as it does while a modeler is open.
-Without `save` nothing changes.
+After **Done** a tile with unsaved edits shows a dot on Open (**Open · unsaved**
+while hovered). Reloading or closing the page then asks first, as it does while
+the workspace is open. Without `save` the workspace says **Not saved** after an
+edit, and ⌘S shows a hint instead of the browser saving the page.
 
 ## Frame and accent
 
@@ -109,7 +127,7 @@ card from the deck's text colour, so it fits any Slidev theme, light or dark:
 
 - background `color-mix(in srgb, currentColor 2.5%, transparent)`
 - border `1px solid color-mix(in srgb, currentColor 13%, transparent)`
-- radius `12px`, no shadow, controls (Edit, Expand) `8px` from the edges
+- radius `12px`, no shadow, controls (Open) `8px` from the edges
 
 Restyle it from your deck's `style.css`, no `:deep` or `!important` needed:
 
@@ -137,22 +155,22 @@ controls sit at the diagram's corners. Where the diagram already fills the
 width (a wide diagram, the decision tables of `DmnTable` and `DmnSimulate`),
 `none` only drops the card. The bpmn.io watermark stays visible either way.
 
-**Accent, colours and font.** The addon ships neutral defaults and no brand. Its controls (Edit, Expand, the
-path simulation's controls, `DmnSimulate`'s form, the fullscreen modeler with its notices) and the marked path read a
-few variables. Set them on `:root`: the fullscreen modeler is teleported to `<body>`, so a variable set on a slide
+**Accent, colours and font.** The addon ships neutral defaults and no brand. Its controls (Open, the
+path simulation's controls, `DmnSimulate`'s form, the workspace window with its toasts and dialogs) and the marked path
+read a few variables. Set them on `:root`: the workspace is teleported to `<body>`, so a variable set on a slide
 element does not reach it.
 
 | Variable | Default | Used for |
 |---|---|---|
 | `--diagram-js-accent` / `-accent-dark` | the theme's `--slidev-theme-primary` | icons, marked path, sliders, focus ring, primary buttons |
-| `--diagram-js-surface` / `-surface-dark` | white / `#1E1F22` | buttons, forms, the fullscreen modeler, notices |
+| `--diagram-js-surface` / `-surface-dark` | white / `#1E1F22` | buttons, forms, the workspace window, toasts, dialogs |
 | `--diagram-js-text` / `-text-dark` | `#1F2328` / `#ECEDEE` | text; muted text and contours are mixed from it |
 | `--diagram-js-line` / `-line-dark` | `#E2E4E8` / `#3A3C40` | hairlines and borders |
 | `--diagram-js-accent-fill` | the accent, darkened | filled buttons, so their white label stays readable |
 | `--diagram-js-font` | `system-ui` | the controls' font |
 | `--diagram-js-radius` | `12px` | panels; small controls take half |
 
-The `-dark` variables apply where a tile or the fullscreen modeler is dark (`theme="dark"`, or the deck's dark mode).
+The `-dark` variables apply where a tile or the workspace is dark (`theme="dark"`, or the deck's dark mode).
 Status colours stay: amber warnings, red errors, DMN's green matched rule.
 
 ```css

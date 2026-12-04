@@ -1,7 +1,7 @@
 import DataSimulationModule from '@emaarco/bpmn-js-data-simulation'
 import tokenSimulationViewer from 'bpmn-js-token-simulation/lib/viewer'
 import type { DiagramTheme } from '../shared/lib/DiagramTheme'
-import type { LiveNotation, LiveViewer } from '../shared/lib/notation'
+import type { LiveNotation } from '../shared/lib/notation'
 import { BpmnSimulationViewer } from './BpmnSimulationViewer'
 import { type Engine, bpmnEngines } from './engines/bpmnEngines'
 import { silencedNotificationsModule, tokenSimulationViewerModules } from './tokenSimulationViewerModules'
@@ -21,7 +21,7 @@ export class BpmnTokenSimulationNotation implements LiveNotation {
 
   constructor(private readonly options: BpmnTokenSimulationOptions) {}
 
-  async createViewer(container: HTMLElement): Promise<LiveViewer> {
+  async createViewer(container: HTMLElement): Promise<BpmnSimulationViewer> {
     return new BpmnSimulationViewer(container, await this.viewerOptions(), this.options.maxScale)
   }
 

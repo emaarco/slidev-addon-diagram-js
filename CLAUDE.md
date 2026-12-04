@@ -85,25 +85,33 @@ src/                    all other production code, published with the package
     lib/EmbeddedViewer.ts     lifecycle of a live viewer in a slide: wait for size, render once, refit, destroy
     lib/PageStylesheet.ts     adds a stylesheet to the page and removes it again
     lib/DiagramTheme.ts       light/dark renderer colours for the bpmn-js and dmn-js previews and modelers (`theme` prop)
-                              (the fullscreen modeler's dark chrome is one `--bio-*` token set in `ui/DiagramModeler.vue`)
+                              (the workspace's dark properties panel is one `--bio-*` token set in `ui/workspace/DiagramWorkspace.vue`)
                               (decision tables are HTML: their dark theme is the `dmn-theme-dark` class in `src/dmn/decisionTable.css`)
     lib/DarkCanvas.ts         dark theme of the Miragon renderers: repaints their light brand neutrals, follows a live modeler
     lib/DocumentTheme.ts      effective theme of a component: its `theme` prop, else the deck's mode (`html.dark`)
     lib/TileFrame.ts          the `frame` prop type (`'card' | 'none'`) and the controls' inset (`--diagram-js-tile-inset`)
     lib/Bounds.ts             a rectangle on the canvas: contains, encloses, fitted into a canvas, moved towards another
     lib/ViewboxAnimation.ts   moves a diagram-js canvas to a viewbox frame by frame (requestAnimationFrame)
-    lib/DiagramFile.ts        the file behind a modeler tile with `save`: target (deck file or picked file), unsaved edits, writes
-    lib/DiagramSaving.ts      Save / Save as / Overwrite in the fullscreen modeler, and the notice that says how it went
+    lib/DiagramFile.ts        the file behind a modeler tile: name, target (deck file or picked file), unsaved edits, writes
+    lib/DiagramSaving.ts      Save / Save as / Overwrite in the workspace: toasts for the outcome, the conflict to ask about
     lib/DeckSaveEndpoint.ts   browser side of the dev-server save endpoint (contract in lib/deckSave.ts)
-    lib/utils/                fittedViewbox/fitDiagram (pad, clamp, centre a canvas viewbox), shrinkWrapWidth, SVG and URL helpers
+    lib/DiagramJsSession.ts   ModelerSession over one diagram-js instance: edits, location, zoom, fit with a left inset
+    lib/ToastStack.ts         the workspace's toasts: up to three, one with an action stays
+    lib/lucideIcons.ts        the Lucide icons of the tile and the workspace (drawn by `ui/workspace/WorkspaceIcon.vue`)
+    lib/utils/                fittedViewbox/fitDiagram (pad, clamp, centre a canvas viewbox, left inset), shrinkWrapWidth, SVG and URL helpers
     ui/StaticDiagram.vue      renders a StaticNotation from a file or a given source as SVG
     ui/LiveDiagram.vue        renders a LiveNotation in a live viewer (EmbeddedViewer + onSlideEnter)
     ui/DiagramTile.vue        root of every interactive component: card, `frame`, shrink-wrap, a `.dj-scope` (see below)
     ui/diagramRoles.css       the UI roles `--dj-*` from the public `--diagram-js-*` variables, neutral defaults (no brand)
-    ui/DiagramModeler.vue     preview (static or live) + Edit button + fullscreen modeler + properties panel
-    ui/FullscreenOverlay.vue  fullscreen overlay that keeps key strokes from Slidev's navigation
-    ui/ToolbarButton.vue      toolbar button used by the interactive components
-    ui/SaveNotice.vue         the fullscreen modeler's save notice (saved, conflict → Overwrite, failed → Save as)
+    ui/DiagramModeler.vue     the interactive tile: preview (static or live, or a separate `preview` notation) + Open +
+                              the `panel` slot + the workspace
+    ui/ToolbarButton.vue      the tile's Open button: 22px glass, its label slides out while the tile is hovered
+    ui/workspace/             the workspace window (KONZEPT §11), a `.dj-scope` teleported to <body>
+      DiagramWorkspace.vue      window over the slide: tab (file name, dirty dot), location row (location · Properties ·
+                                Save as… · Save slot · Done), canvas with the palette top-left and the zoom panel
+                                bottom-right, the panel host, properties docked right; key isolation, Esc, ⌘S / ⇧⌘S
+      WorkspaceToasts.vue       the toasts bottom centre; WorkspaceDialog.vue the dialog (Esc, focus trap) for the conflict
+      WorkspaceIcon.vue         a Lucide icon at stroke 2.5
     server/                   Node only: the Vite plugin `vite.config.ts` registers (DiagramSaveEndpoint, PublicDiagramFiles)
 setup/main.ts           demo deck only (Slidev auto-loads <deck root>/setup/): registers the BPMN components
 tools/oxlint/           the architecture lint rule
@@ -130,19 +138,33 @@ Every component is a thin wrapper that hands a notation object to a shared UI co
 |---|---|---|
 | `StaticNotation` — `rendering: 'static'`, `exportSvg(source, container)` | `BpmnDiagramNotation`, `DrdDiagramNotation`, `TeamTopologiesNotation`, `WardleyMapNotation`, `EventStormingNotation` | `StaticDiagram.vue` |
 | `LiveNotation` — `rendering: 'live'`, `createViewer(container)` → `LiveViewer { show, fit?, destroy }` | `BpmnModelerNotation`, `BpmnTokenSimulationNotation`, `BpmnPathSimulationNotation`, `BpmnExploreNotation`, `DmnModelerNotation`, `DecisionTableNotation`, `WardleyExploreNotation` | `LiveDiagram.vue`, `EmbeddedViewer` |
-| `ModelerNotation` — `blankSource`, `fileExtension`, `hasPropertiesPanel?`, `openModeler(source, { canvas, propertiesPanel? })` → `ModelerSession { exportChanges, resized?, destroy }` | `BpmnModelerNotation`, `DmnModelerNotation`, the three Miragon notations | `DiagramModeler.vue` |
+| `ModelerNotation` — `blankSource`, `fileExtension`, `hasPropertiesPanel?`, `openModeler(source, { canvas, propertiesPanel? })` → `ModelerSession` | `BpmnModelerNotation`, `DmnModelerNotation`, the three Miragon notations, `BpmnTokenSimulationWorkspaceNotation` | `DiagramWorkspace.vue` |
 
-`DiagramModeler` picks the preview from the `rendering` discriminant: a live viewer for BPMN and
-DMN, a static SVG otherwise. It hands the modeler a properties-panel container exactly when the
-notation declares `hasPropertiesPanel`; the sessions configure a panel only when they get one.
-On Close it awaits `exportChanges()`, which resolves `null` when nothing was edited, and
-re-renders the preview only for a new source. BPMN tracks `commandStack.changed`; DMN and the
-Miragon notations compare against the source they serialised right after import.
+`ModelerSession` is what the workspace needs from a notation: `exportChanges` (the edited source, `null` when nothing
+changed), `exportSource` (the current state, for Save), `location()` (the diagram's own name, then the selected element;
+the open decision on a DMN table), `onChange(listener)` (`model` / `selection` / `view` / `zoom`), `setLeftInset(width)`
+(fit and zoom keep the palette free), `zoom()` (null for a decision table) / `zoomTo(scale)` / `fit()` for the zoom panel,
+`resized?()` and `destroy()`. BPMN, the Miragon notations and the read-only token simulation build on `DiagramJsSession`,
+which compares against the source serialised right after the import; DMN implements it in `DmnModelerSession`, because
+dmn-js switches between one viewer per view (each with its own event bus).
 
-**Save** (`save` prop on the five modeler components, off by default) lives once in `DiagramModeler`: Save and
-Save as… in the fullscreen toolbar, ⌘S / ⇧⌘S, the `SaveNotice`, `Edit · unsaved` on the tile and a `beforeunload`
-prompt (also while the modeler is open: only Close hands its edits back). The source it writes is
-`exportChanges() ?? <the source the modeler opened>`. In `slidev dev` `DiagramSaveEndpoint` (a Vite plugin with
+`DiagramModeler` is the interactive tile. It picks the preview from the `rendering` discriminant (or a separate
+`preview` notation: `BpmnTokenSimulation`'s simulation viewer, `DmnTable`'s decision table), shows one **Open** button
+top-right (`openable`, default true) and opens the `DiagramWorkspace` on the rendered source. The workspace hands the
+modeler a properties-panel container exactly when the notation declares `hasPropertiesPanel`; the sessions configure a
+panel only when they get one. A tile's `panel` slot (the path simulation's controls) sits below the preview and is
+teleported into the workspace's panel host while it is open (`inWorkspace`). Done awaits `exportChanges()` and
+re-renders the tile only for a new source; it never saves. Inside the window the notations keep their own controls: the
+token simulation's toggle (`T`), dmn-js' drill-down and View DRD. An open that fails shows its error in the window.
+
+**Save** (`save` prop, off by default) lives in the workspace: a Save slot left of Done with one element per state
+(KONZEPT §15.3: `Save` with edits, a quiet `Saved`, `Saving…`, `Save…` for a new diagram, `Save as…` for a built deck
+with edits, `Not saved` without `save`), a `Save as…` tool in the location row, ⌘S / ⇧⌘S (with `save` off ⌘S says so in
+a toast instead of the browser saving the page), toasts for the outcome (`DiagramSaving` → `ToastStack`), a dialog for a
+conflict (Cancel · Save as… · Overwrite), `Open · unsaved` with a dot on the tile and a `beforeunload` prompt (also
+while the workspace is open: only Done hands its edits back). `DiagramFile` decides what is unsaved: Done hands it the
+tile's resulting source, unsaved unless it is the text the tile started from or last wrote. The source Save writes is
+the session's `exportSource()`. In `slidev dev` `DiagramSaveEndpoint` (a Vite plugin with
 `apply: 'serve'`, registered in `vite.config.ts`) answers `GET/POST <base>__diagram-js/save`: loopback clients
 addressed by a loopback Host (against DNS rebinding) unless `DIAGRAM_JS_SAVE_REMOTE=true`, same-origin JSON, the five
 diagram extensions inside `public/` (symlinks resolved), 5 MB, atomic write, and a 409 when the SHA-256 of the file on
@@ -161,16 +183,17 @@ and `components/wardley-maps/`.
 ### BPMN (`components/bpmn/`, `src/bpmn/`)
 
 - **`Bpmn.vue`** — static SVG via `BpmnDiagramNotation` (best for PDF exports).
-- **`BpmnTokenSimulation.vue`** — `LiveDiagram` with `BpmnTokenSimulationNotation`; its viewer
+- **`BpmnTokenSimulation.vue`** — `DiagramModeler` with a `BpmnTokenSimulationNotation` preview; its viewer
   (`BpmnSimulationViewer`) scales the simulation chrome via `--bts-toggle-scale`. With `engine` +
-  `scenariosFilePath` it adds `@emaarco/bpmn-js-data-simulation`; the scenarios are loaded once
-  when the first viewer is created. The Expand button opens a second `EmbeddedViewer` in a
-  `FullscreenOverlay`.
-- **`BpmnPathSimulation.vue`** — `LiveDiagram` with `BpmnPathSimulationNotation`: a plain viewer with
-  the `PathSimulationModule` of `@emaarco/bpmn-js-data-simulation`, no token simulation. Its
-  `BpmnPathSimulationViewer` hands itself to the component through the notation's `onShown` once it
-  has imported; the component takes the viewer on LiveDiagram's `rendered` and calls `simulate()` on
-  every change of the variables (a theme switch builds a new viewer and marks the path again).
+  `scenariosFilePath` it adds `@emaarco/bpmn-js-data-simulation`; the scenarios are loaded once. Open (unless
+  `fullscreen=false`) runs the same simulation read-only in the workspace (`BpmnTokenSimulationWorkspaceNotation`:
+  a second viewer, `BpmnLiveViewer.asSession()`), in the tile's theme.
+- **`BpmnPathSimulation.vue`** — `DiagramModeler` with a `BpmnModelerNotation` with `pathSimulation`, like
+  `BpmnModeler pathSimulation`: the tile shows `BpmnPathSimulationNotation`'s plain viewer with the
+  `PathSimulationModule` of `@emaarco/bpmn-js-data-simulation`, no token simulation; Open opens the BPMN modeler with
+  the path and moves the controls along. `engine` is only the conditions' language: no properties panel. Each
+  `BpmnPathSimulationViewer` (and the open modeler) becomes the target through `onTarget`, and the panel calls
+  `simulate()` on every change of the variables (a theme switch builds a new viewer and marks the path again).
   The controls (`src/bpmn/ui/PathSimulationPanel.vue`, shared with `BpmnModeler`) come from the service's `deriveVariables(values, { ranges })` (one `PathVariable` per variable the
   conditions read, a slider range for numbers, fixed by the `ranges` prop) and a scenario's values from `variablesOf(scenario, fallbacks)`. The dropdown's first entry, "No data" (`scenario="none"`
   starts there), empties the controls: they show unset (typed from the conditions upstream) while variables without a control
@@ -197,30 +220,32 @@ and `components/wardley-maps/`.
   the token simulation to preview and modeler. `transactionBoundaries` shows the
   `camunda-transaction-boundaries` overlay; it only takes effect with an engine whose
   `supportsTransactionBoundaries` is set (`camunda7`, which reads `camunda:asyncBefore`/`asyncAfter`).
-  `BpmnModelerSession` builds the modeler config and tracks `commandStack.changed`. `pathSimulation` adds the
+  `BpmnModelerSession` (a `DiagramJsSession`) builds the modeler config. `pathSimulation` adds the
   `PathSimulationModule` to preview and modeler: both hand their `DiagramPathSimulation` (a `PathSimulationTarget`) to
   the component, which renders `src/bpmn/ui/PathSimulationPanel.vue` in `DiagramModeler`'s `panel` slot; the slot sits
-  below the preview and is teleported into the fullscreen modeler while it is open, and every edit re-simulates.
+  below the preview and is teleported into the workspace while it is open, and every edit re-simulates.
 
 ### DMN (`components/dmn/`, `src/dmn/`)
 
 - **`DmnDrd.vue`** — static SVG of the DRD via `DrdDiagramNotation` (opens the `drd` view, `fontSize` prop).
-- **`DmnTable.vue`** — `LiveDiagram` with `DecisionTableNotation`: decision tables are HTML, not SVG,
-  so they render in the DOM. Opens the table selected by `decisionId` (or the first one). Shared
-  table styling is `src/dmn/decisionTable.css`.
+- **`DmnTable.vue`** — `DiagramModeler` with a `DecisionTableNotation` preview: decision tables are HTML, not SVG,
+  so they render in the DOM. Shows the table selected by `decisionId` (or the first one); Open starts the DMN modeler
+  on that table (`DmnModelerOptions.opensTable`). The table's classes and font size sit on the tile, so they never
+  reach the teleported workspace. Shared table styling is `src/dmn/decisionTable.css`.
 - **`DmnSimulate.vue`** — decision table plus an input form, using `EmbeddedViewer` directly
-  because the table is teleported to `<body>` in fullscreen. `DecisionSimulation` wraps
+  because the table is teleported to `<body>` in its own fullscreen (no workspace yet). `DecisionSimulation` wraps
   `DmnXmlReader` / `DecisionTableEvaluator` from
   [`@emaarco/dmn-js-simulation`](https://github.com/emaarco/dmn-simulation) (FEEL via `feelin`, full
   DMN hit-policy set). `RuleHighlighter` gives reported rules the `sim-match` class and rules that
   matched but were dropped by the hit policy `sim-candidate`. One demo slide per hit policy lives
   in the appendix of `example.md` (`public/hit-policies/*.dmn`).
 - **`DmnModeler.vue`** — `DiagramModeler` with `DmnModelerNotation`: live DRD preview
-  (`DrdLiveViewer`, never enlarged past native size) and a fullscreen `dmn-js/lib/Modeler`. With
+  (`DrdLiveViewer`, never enlarged past native size) and a `dmn-js/lib/Modeler` in the workspace. With
   `engine="camunda"` `DmnModelerSession` mounts `dmn-js-properties-panel`: a `DmnEngine`'s
   `drdModules` are nested under the modeler's **`drd:` key** (dmn-js modelers are composed of
   per-view editors), with `moddleExtensions` at the top level. Without a `dmnFilePath`
-  it starts from a blank DMN.
+  it starts from a blank DMN. Both DMN modelers pass `workspaceClass` `dmn-theme-dark`, so a dark window draws its
+  tables dark too.
 
 ### Team Topologies, Wardley Maps and Event Storming
 
@@ -251,7 +276,7 @@ implementing `StaticNotation` and `ModelerNotation`.
 - **Renderer stylesheets are only applied while a modeler is open.** They style `.djs-palette` and
   other diagram-js classes globally, so loading several of them at once breaks each other's palette
   and the BPMN/DMN modelers. The modeler components import the CSS with `?inline` and
-  `DiagramModeler` attaches it (`PageStylesheet`) on open and removes it on close. The static
+  the workspace attaches it (`PageStylesheet`) on open and removes it on Done. The static
   viewers need no CSS: `saveSVG()` returns a self-contained SVG.
 - **Dark theme:** the Miragon renderers draw fixed light colours as inline styles and have no dark mode
   (their `appearance.themes` is `["light"]`, and exports stay light). With `theme="dark"`,
@@ -280,8 +305,11 @@ implementing `StaticNotation` and `ModelerNotation`.
   source once, serialises concurrent calls and resolves `false` when the slide stays hidden, so
   the next `onSlideEnter` retries. A `ResizeObserver` refits the viewer.
 - **Key strokes:** the renderers handle shortcuts on `document`, Slidev navigates on `window`.
-  While a `FullscreenOverlay` is open it stops `keydown` at `document`, so Delete, undo and the
-  arrow keys reach the modeler without changing the slide.
+  While the workspace is open it stops `keydown` at `document`, so Delete, undo and the
+  arrow keys reach the modeler without changing the slide. ⌘S saves and ⇧⌘S opens Save as (never the browser's
+  "Save page"). Esc closes the conflict dialog first (its capture listener), else the window (Done), but not while
+  typing in an input, while a drag, lasso or connection runs on the canvas (`.djs-drag-active`, diagram-js cancels it
+  on keyup), with a popup menu open, or when the modeler already handled the key (`defaultPrevented`).
 - Diagram file paths are resolved relative to `window.location.origin + import.meta.env.BASE_URL`
   (`src/shared/lib/utils/resolveWithinBase.ts`).
 - `fitDiagram` pads a diagram by 5% of its shorter side (of the longer one, a wide and flat process lost a quarter of a
@@ -290,22 +318,22 @@ implementing `StaticNotation` and `ModelerNotation`.
 - **Theme follows the deck:** without a `theme` prop, `DocumentTheme` resolves the theme from the
   `dark` class on `<html>` (Slidev's dark mode) and watches it with a `MutationObserver`. Each
   component builds its notation as a `computed` of that theme; `StaticDiagram`, `LiveDiagram` and
-  `DmnSimulate` render the current source again with the new notation. An open fullscreen modeler
+  `DmnSimulate` render the current source again with the new notation. An open workspace
   keeps the theme it was opened with.
-- **Tile frame and accent** (`DiagramTile`): the root of `DiagramModeler` and of `BpmnTokenSimulation`,
-  `BpmnPathSimulation`, `BpmnExplore`, `DmnTable` and `DmnSimulate`. By default it draws a card from `currentColor`
+- **Tile frame and accent** (`DiagramTile`): the root of `DiagramModeler` (and so of every component built on it) and
+  of `BpmnExplore`, `DmnSimulate` and `WardleyMapExplore`. By default it draws a card from `currentColor`
   (2.5% background, 13% border, 12px radius), restyled through `--diagram-js-tile-background`, `-border`,
   `-radius`, `-shadow` and `-inset` (controls' distance to the edges, `TILE_INSET`). `frame="none"` drops the
   card and, once the parent reports a render (`shrinkToDrawnDiagram()`), sets the tile's `max-width` to the drawn
   diagram (`shrinkWrapWidth`: viewport or letterboxed SVG plus the vertical margin on each side, wider where the bpmn.io watermark or a DRD's definitions box needs room); a new source
   calls `resetToFullWidth()` first. DMN tables never shrink.
-- **No brand in the addon** (`src/shared/ui/diagramRoles.css`): the tile, the fullscreen overlay, `DmnSimulate`'s form
+- **No brand in the addon** (`src/shared/ui/diagramRoles.css`): the tile, the workspace window, `DmnSimulate`'s form
   (teleported in fullscreen) and `WardleyMapExplore` are `.dj-scope`s (`diagram-theme-dark` when dark). Their UI reads
   only the internal roles `--dj-*`, which come from a few public variables with neutral defaults: `--diagram-js-accent`
   / `-surface` / `-text` / `-line` (each with `-dark`), `-accent-fill`, `-font`, `-radius`. Muted text, hover, contours
   and status surfaces are mixed from them; the accent falls back to `--slidev-theme-primary`. The accent feeds
   `--bds-path-taken`, the transaction boundaries, the `ToolbarButton` icon, `PathSimulationPanel` and `DmnSimulate`'s
-  Simulate button. A deck template maps its brand onto the public variables on `:root` (the fullscreen modeler is
+  Simulate button. A deck template maps its brand onto the public variables on `:root` (the workspace is
   teleported to `<body>`); the example deck's root `style.css` does it for Miragon, and turns the card off inside the
   toolkit's `.mg-frame`, until the toolkit does both (Miragon/brand-toolbox#347).
   `tests/src/shared/ui/diagramRoles.test.ts` keeps brand tokens, the brand font and brand hex out of the components.

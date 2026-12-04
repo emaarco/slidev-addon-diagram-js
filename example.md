@@ -140,12 +140,12 @@ eyebrow: Bpmn-Token-Simulation
 accent: blue
 ---
 
-Plays an animated token through the process, with a built-in fullscreen view.
+Plays an animated token through the process; Open runs it in a large window.
 
 | Prop | Type | Description |
 |---|---|---|
 | `bpmnFilePath` | string | Path to the file (required) |
-| `fullscreen` | boolean | Show the expand button (default true) |
+| `fullscreen` | boolean | Show Open (default true) |
 | `maxScale` | number | Cap the auto-zoom factor |
 | `height` | string | Canvas height (default auto) |
 
@@ -239,7 +239,7 @@ eyebrow: Bpmn-Modeler
 accent: blue
 ---
 
-`pathSimulation` on the modeler: open **Edit**, change a condition, and the path follows.
+`pathSimulation` on the modeler: **Open** it, change a condition, and the path follows.
 
 <DiagramFrame padding="compact">
 <BpmnModeler bpmnFilePath="/bike-order.bpmn" engine="zeebe" pathSimulation scenariosFilePath="/bike-order.scenarios.json" :controls="['orderTotal', 'creditworthy', 'insurance']" :ranges="{ orderTotal: { max: 8000, step: 100 } }" height="220px" />
@@ -307,7 +307,7 @@ A full modeler canvas for workshops. Set an `engine` for its properties panel.
 | `tokenSimulation` | boolean | Token flow inside the modeler |
 | `transactionBoundaries` | boolean | Overlay Camunda 7 boundaries |
 | `frame` | card / none | Its own card, or none and fit to the diagram |
-| `save` | boolean | Save and Save as… in the modeler |
+| `save` | boolean | Save and Save as… in the workspace |
 
 `<BpmnModeler bpmnFilePath="/newsletter.bpmn" engine="zeebe" height="325px" />`
 
@@ -318,7 +318,7 @@ eyebrow: Bpmn-Modeler
 accent: blue
 ---
 
-With `theme="dark"`, the fullscreen modeler behind Edit turns dark too: canvas, palette, menus and properties panel.
+With `theme="dark"`, the workspace behind Open turns dark too: window, canvas, palette, menus and properties panel.
 
 <div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <BpmnModeler bpmnFilePath="/newsletter.bpmn" engine="zeebe" tokenSimulation height="270px" theme="dark" />
@@ -331,7 +331,7 @@ eyebrow: Bpmn-Modeler
 accent: blue
 ---
 
-Every interactive component draws a quiet card of its own. `frame="none"` drops it and fits the tile to the diagram, so Edit sits at its corner.
+Every interactive component draws a quiet card of its own. `frame="none"` drops it and fits the tile to the diagram, so Open sits at its corner.
 
 <BpmnModeler bpmnFilePath="/newsletter.bpmn" height="260px" frame="none" />
 
@@ -342,7 +342,7 @@ eyebrow: Bpmn-Modeler
 accent: blue
 ---
 
-With `save`, the fullscreen modeler offers Save and Save as…. In `slidev dev` Save writes the file in `public/`, Save as keeps a copy, also in a built deck. This one starts blank, so Save asks where to put it.
+With `save`, the workspace behind Open offers Save and Save as…. In `slidev dev` Save writes the file in `public/`, Save as keeps a copy, also in a built deck. This one starts blank, so Save asks where to put it.
 
 <BpmnModeler save height="260px" />
 
@@ -528,7 +528,7 @@ eyebrow: Dmn-Modeler
 accent: blue
 ---
 
-With `theme="dark"`, the DRD preview turns light on dark, and the fullscreen modeler follows: requirement diagram, decision tables and properties panel.
+With `theme="dark"`, the DRD preview turns light on dark, and the workspace behind Open follows: requirement diagram, decision tables and properties panel.
 
 <div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <DmnModeler dmnFilePath="/example.dmn" engine="camunda" height="270px" theme="dark" />
@@ -599,7 +599,7 @@ accent: blue
 
 ::caption::
 
-Edit the diagram live in a workshop. The preview picks up your changes when you close the modeler.
+Edit the diagram live in a workshop: Open it, and the preview picks up your changes on Done.
 
 ---
 layout: content
@@ -608,14 +608,14 @@ eyebrow: Team-Topologies-Modeler
 accent: blue
 ---
 
-A preview with a full modeler behind Edit; edits show once you close it.
+A preview with a full modeler behind Open; edits show on Done.
 
 | Prop | Type | Description |
 |---|---|---|
 | `teamTopologiesFilePath` | string | Path to the file (omit for a blank canvas) |
 | `width` | string | Canvas width (default 100%) |
 | `height` | string | Canvas height (default 500px) |
-| `theme` | light / dark | Dark preview and fullscreen modeler |
+| `theme` | light / dark | Dark preview and workspace |
 
 `<TeamTopologiesModeler teamTopologiesFilePath="/online-shop.tt" />`
 
@@ -626,7 +626,7 @@ eyebrow: Team-Topologies-Modeler
 accent: blue
 ---
 
-With `theme="dark"`, the fullscreen modeler behind Edit turns dark too: canvas, palette and context pad.
+With `theme="dark"`, the workspace behind Open turns dark too: window, canvas, palette and context pad.
 
 <div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <TeamTopologiesModeler teamTopologiesFilePath="/online-shop.tt" height="270px" theme="dark" />
@@ -732,7 +732,7 @@ accent: blue
 
 ::caption::
 
-Edit the diagram live in a workshop. The preview picks up your changes when you close the modeler.
+Edit the diagram live in a workshop: Open it, and the preview picks up your changes on Done.
 
 ---
 layout: content
@@ -741,14 +741,14 @@ eyebrow: Wardley-Map-Modeler
 accent: blue
 ---
 
-A preview with a full modeler behind Edit; edits show once you close it.
+A preview with a full modeler behind Open; edits show on Done.
 
 | Prop | Type | Description |
 |---|---|---|
 | `wardleyMapFilePath` | string | Path to the file (omit for a blank canvas) |
 | `width` | string | Canvas width (default 100%) |
 | `height` | string | Canvas height (default 500px) |
-| `theme` | light / dark | Dark preview and fullscreen modeler |
+| `theme` | light / dark | Dark preview and workspace |
 
 `<WardleyMapModeler wardleyMapFilePath="/tea-shop.owm" height="300px" />`
 
@@ -759,7 +759,7 @@ eyebrow: Wardley-Map-Modeler
 accent: blue
 ---
 
-With `theme="dark"`, the fullscreen modeler behind Edit turns dark too: canvas, palette and context pad.
+With `theme="dark"`, the workspace behind Open turns dark too: window, canvas, palette and context pad.
 
 <div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <WardleyMapModeler wardleyMapFilePath="/tea-shop.owm" height="270px" theme="dark" />
@@ -844,7 +844,7 @@ accent: blue
 
 ::caption::
 
-Edit the diagram live in a workshop. The preview picks up your changes when you close the modeler.
+Edit the diagram live in a workshop: Open it, and the preview picks up your changes on Done.
 
 ---
 layout: content
@@ -853,14 +853,14 @@ eyebrow: Event-Storming-Modeler
 accent: blue
 ---
 
-A preview with a full modeler behind Edit; edits show once you close it.
+A preview with a full modeler behind Open; edits show on Done.
 
 | Prop | Type | Description |
 |---|---|---|
 | `eventStormingFilePath` | string | Path to the file (omit for a blank canvas) |
 | `width` | string | Canvas width (default 100%) |
 | `height` | string | Canvas height (default 500px) |
-| `theme` | light / dark | Dark preview and fullscreen modeler |
+| `theme` | light / dark | Dark preview and workspace |
 
 `<EventStormingModeler eventStormingFilePath="/order-checkout.storm" />`
 
@@ -871,7 +871,7 @@ eyebrow: Event-Storming-Modeler
 accent: blue
 ---
 
-With `theme="dark"`, the fullscreen modeler behind Edit turns dark too: canvas, palette and context pad.
+With `theme="dark"`, the workspace behind Open turns dark too: window, canvas, palette and context pad.
 
 <div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <EventStormingModeler eventStormingFilePath="/order-checkout.storm" height="270px" theme="dark" />

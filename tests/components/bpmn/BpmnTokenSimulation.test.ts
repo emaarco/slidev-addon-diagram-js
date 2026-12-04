@@ -69,15 +69,17 @@ function button(title: string): HTMLButtonElement | null {
   return document.body.querySelector(`button[title="${title}"]`)
 }
 
-async function openFullscreen() {
-  button('Open in fullscreen')!.click()
+const OPEN = 'Open'
+const DONE = 'Back to the slide (Esc)'
+
+async function openWorkspace() {
+  button(OPEN)!.click()
   await nextTick()
-  giveSize(document.body.querySelector('.bpmn-token-simulation-fullscreen')!, 1600, 900)
   await settle()
 }
 
-function overlay(): Element | null {
-  return document.body.querySelector('.fullscreen-overlay')
+function workspace(): Element | null {
+  return document.body.querySelector('.diagram-workspace')
 }
 
 describe('BpmnTokenSimulation.vue', () => {
@@ -88,13 +90,13 @@ describe('BpmnTokenSimulation.vue', () => {
   })
 
   describe('inline viewer', () => {
-    it('shows the loading state and no Expand button until the diagram is rendered', () => {
+    it('shows the loading state and no Open until the diagram is rendered', () => {
       mockFetchSuccess()
 
       const wrapper = mountSimulation()
 
       expect(wrapper.text()).toContain('Loading BPMN diagram...')
-      expect(button('Open in fullscreen')).toBeNull()
+      expect(button(OPEN)).toBeNull()
     })
 
     it('defaults to full width and a 500px height for height="auto"', () => {
@@ -153,13 +155,13 @@ describe('BpmnTokenSimulation.vue', () => {
       expect(bpmnJs.lastViewer().fittedViewbox()).toMatchObject({ width: 800, height: 500 })
     })
 
-    it('shows an error and no Expand button when the file cannot be fetched', async () => {
+    it('shows an error and no Open when the file cannot be fetched', async () => {
       mockFetchFiles({})
 
       const wrapper = await mountAndRender({ bpmnFilePath: 'missing.bpmn' })
 
       expect(wrapper.text()).toContain('Failed to load BPMN: Failed to fetch BPMN file: 404')
-      expect(button('Open in fullscreen')).toBeNull()
+      expect(button(OPEN)).toBeNull()
       expect(bpmnJs.viewers).toHaveLength(0)
     })
 
@@ -178,7 +180,7 @@ describe('BpmnTokenSimulation.vue', () => {
       await slideEntered
 
       expect(bpmnJs.viewers).toHaveLength(1)
-      expect(button('Open in fullscreen')).not.toBeNull()
+      expect(button(OPEN)).not.toBeNull()
     })
 
     it('does not render again when the slide is entered after the first render', async () => {
@@ -208,39 +210,52 @@ describe('BpmnTokenSimulation.vue', () => {
     })
   })
 
-  describe('fullscreen viewer', () => {
-    it('offers no Expand button with fullscreen=false', async () => {
+  describe('workspace', () => {
+    it('offers no Open with fullscreen=false', async () => {
       mockFetchSuccess()
 
       await mountAndRender({ fullscreen: false })
 
       expect(bpmnJs.viewers).toHaveLength(1)
-      expect(button('Open in fullscreen')).toBeNull()
+      expect(button(OPEN)).toBeNull()
     })
 
-    it('opens a second viewer on the rendered diagram when Expand is clicked', async () => {
+    it('runs the same simulation in a second viewer in the workspace when Open is clicked', async () => {
       mockFetchSuccess()
       await mountAndRender()
 
-      await openFullscreen()
+      await openWorkspace()
 
-      const fullscreenContainer = document.body.querySelector('.fullscreen-overlay .bpmn-token-simulation-fullscreen')
-      expect(overlay()).not.toBeNull()
+      expect(workspace()).not.toBeNull()
       expect(bpmnJs.viewers).toHaveLength(2)
-      expect(bpmnJs.lastViewer().options.container).toBe(fullscreenContainer)
+      expect(bpmnJs.lastViewer().options.container).toBe(document.body.querySelector('.diagram-workspace .workspace-canvas'))
+      expect(bpmnJs.lastViewer().options.additionalModules).toContain('token-simulation-viewer')
       expect(bpmnJs.lastViewer().importXML).toHaveBeenCalledWith(BPMN_XML)
       expect(bpmnJs.lastViewer().fittedViewbox()).toBeDefined()
     })
 
-    it('draws the inline viewer dark and the fullscreen viewer light with theme="dark"', async () => {
+    it('draws the tile and the workspace dark with theme="dark"', async () => {
       mockFetchSuccess()
       await mountAndRender({ theme: 'dark' })
 
-      await openFullscreen()
+      await openWorkspace()
 
-      const [inlineViewer, fullscreenViewer] = bpmnJs.viewers
-      expect(inlineViewer.options.bpmnRenderer).toMatchObject({ defaultStrokeColor: '#e6e6e6' })
-      expect(fullscreenViewer.options.bpmnRenderer).toEqual({})
+      const [tileViewer, workspaceViewer] = bpmnJs.viewers
+      expect(tileViewer.options.bpmnRenderer).toMatchObject({ defaultStrokeColor: '#e6e6e6' })
+      expect(workspaceViewer.options.bpmnRenderer).toMatchObject({ defaultStrokeColor: '#e6e6e6' })
+      expect(workspace()!.classList).toContain('diagram-theme-dark')
+    })
+
+    it('hands nothing back on Done: the simulation edits nothing', async () => {
+      mockFetchSuccess()
+      await mountAndRender()
+      await openWorkspace()
+
+      button(DONE)!.click()
+      await settle()
+
+      expect(bpmnJs.viewers).toHaveLength(2)
+      expect(bpmnJs.viewers[0].destroy).not.toHaveBeenCalled()
     })
 
     it('redraws the inline viewer dark when the deck turns dark', async () => {
@@ -257,39 +272,36 @@ describe('BpmnTokenSimulation.vue', () => {
       expect(wrapper.find('.bpmn-token-simulation').classes()).toContain('diagram-theme-dark')
     })
 
-    it('puts the simulation chrome and the Expand button on the dark theme with theme="dark"', async () => {
+    it('puts the simulation chrome and Open on the dark theme with theme="dark"', async () => {
       mockFetchSuccess()
       const wrapper = await mountAndRender({ theme: 'dark' })
 
-      await openFullscreen()
-
       expect(wrapper.find('.bpmn-token-simulation').classes()).toContain('diagram-theme-dark')
-      expect(document.body.querySelector('.diagram-theme-dark .fullscreen-overlay')).toBeNull()
     })
 
-    it('destroys only the fullscreen viewer when Close is clicked', async () => {
+    it('destroys only the workspace viewer on Done', async () => {
       mockFetchSuccess()
       await mountAndRender()
-      await openFullscreen()
-      const [inlineViewer, fullscreenViewer] = bpmnJs.viewers
+      await openWorkspace()
+      const [tileViewer, workspaceViewer] = bpmnJs.viewers
 
-      button('Close fullscreen')!.click()
+      button(DONE)!.click()
       await settle()
 
-      expect(overlay()).toBeNull()
-      expect(fullscreenViewer.destroy).toHaveBeenCalledOnce()
-      expect(inlineViewer.destroy).not.toHaveBeenCalled()
+      expect(workspace()).toBeNull()
+      expect(workspaceViewer.destroy).toHaveBeenCalledOnce()
+      expect(tileViewer.destroy).not.toHaveBeenCalled()
     })
 
-    it('destroys both viewers on unmount while fullscreen is open', async () => {
+    it('destroys both viewers on unmount while the workspace is open', async () => {
       mockFetchSuccess()
       const wrapper = await mountAndRender()
-      await openFullscreen()
+      await openWorkspace()
 
       wrapper.unmount()
 
       expect(bpmnJs.viewers.map(viewer => viewer.destroy.mock.calls.length)).toEqual([1, 1])
-      expect(overlay()).toBeNull()
+      expect(workspace()).toBeNull()
     })
   })
 
@@ -327,11 +339,11 @@ describe('BpmnTokenSimulation.vue', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
-    it('fetches the scenarios once for the inline and the fullscreen viewer', async () => {
+    it('fetches the scenarios once for the tile and the workspace', async () => {
       const fetchMock = mockFetchFiles({ 'test.bpmn': BPMN_XML, 'test.scenarios.json': JSON.stringify(SCENARIOS) })
       await mountAndRender({ engine: 'zeebe', scenariosFilePath: 'test.scenarios.json' })
 
-      await openFullscreen()
+      await openWorkspace()
 
       const scenarioFetches = fetchMock.mock.calls.filter(([url]) => url.endsWith('/test.scenarios.json'))
       expect(scenarioFetches).toHaveLength(1)

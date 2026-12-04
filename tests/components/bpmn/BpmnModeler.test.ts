@@ -55,6 +55,9 @@ async function settle() {
   }
 }
 
+const OPEN = 'Open'
+const DONE = 'Back to the slide (Esc)'
+
 function button(title: string): HTMLButtonElement | null {
   return document.body.querySelector(`button[title="${title}"]`)
 }
@@ -70,26 +73,33 @@ async function mountAndRender(props?: Record<string, unknown>) {
   return wrapper
 }
 
-function overlay(): Element | null {
-  return document.body.querySelector('.fullscreen-overlay')
+function workspace(): Element | null {
+  return document.body.querySelector('.diagram-workspace')
+}
+
+// An edit in the open modeler: it serialises to the edited XML from now on.
+function edit(modeler = bpmnJs.lastModeler()): void {
+  bpmnJs.savedXml = EDITED_XML
+  modeler.fire('commandStack.changed')
 }
 
 describe('BpmnModeler.vue', () => {
   beforeEach(() => {
     bpmnJs.reset()
-    bpmnJs.savedXml = EDITED_XML
+    // What a modeler serialises right after the import; edit() changes it.
+    bpmnJs.savedXml = BPMN_XML
     slideEnterCallbacks.length = 0
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
   describe('preview', () => {
-    it('shows the loading state and no Edit button until the diagram is rendered', () => {
+    it('shows the loading state and no Open button until the diagram is rendered', () => {
       mockFetchSuccess()
 
       const wrapper = mountModeler()
 
       expect(wrapper.text()).toContain('Loading BPMN diagram...')
-      expect(button('Open modeler')).toBeNull()
+      expect(button(OPEN)).toBeNull()
     })
 
     it('defaults to full width and 500px height', () => {
@@ -110,7 +120,7 @@ describe('BpmnModeler.vue', () => {
       expect(root.style.height).toBe('700px')
     })
 
-    it('renders the fetched file in a fitted viewer and offers editing', async () => {
+    it('renders the fetched file in a fitted viewer and offers Open', async () => {
       const fetchMock = mockFetchSuccess()
 
       const wrapper = await mountAndRender()
@@ -121,7 +131,7 @@ describe('BpmnModeler.vue', () => {
       expect(bpmnJs.lastViewer().importXML).toHaveBeenCalledWith(BPMN_XML)
       expect(bpmnJs.lastViewer().fittedViewbox()).toBeDefined()
       expect(wrapper.text()).not.toContain('Loading BPMN diagram...')
-      expect(button('Open modeler')?.textContent).toContain('Edit')
+      expect(button(OPEN)?.textContent).toContain('Open')
     })
 
     it('renders a blank diagram without fetching when no file path is given', async () => {
@@ -131,16 +141,16 @@ describe('BpmnModeler.vue', () => {
 
       expect(fetchMock).not.toHaveBeenCalled()
       expect(bpmnJs.lastViewer().importXML).toHaveBeenCalledWith(expect.stringContaining('<bpmn:startEvent id="StartEvent_1" />'))
-      expect(button('Open modeler')).not.toBeNull()
+      expect(button(OPEN)).not.toBeNull()
     })
 
-    it('shows an error and no Edit button when the file cannot be fetched', async () => {
+    it('shows an error and no Open button when the file cannot be fetched', async () => {
       mockFetch({ ok: false, status: 404 })
 
       const wrapper = await mountAndRender({ bpmnFilePath: 'missing.bpmn' })
 
       expect(wrapper.text()).toContain('Failed to load BPMN: Failed to fetch BPMN file: 404')
-      expect(button('Open modeler')).toBeNull()
+      expect(button(OPEN)).toBeNull()
     })
 
     it('does not render again when the slide is entered after the first render', async () => {
@@ -224,11 +234,11 @@ describe('BpmnModeler.vue', () => {
       expect(wrapper.find('.diagram-modeler-preview + .bpmn-path-controls input[name="orderTotal"]').exists()).toBe(true)
     })
 
-    it('takes the controls and the values into the fullscreen modeler and follows every edit', async () => {
+    it('takes the controls and the values into the workspace and follows every edit', async () => {
       await mountWithPath()
 
-      await click('Open modeler')
-      expect(document.body.querySelector('.diagram-modeler-panel-host input[name="orderTotal"]')).not.toBeNull()
+      await click(OPEN)
+      expect(document.body.querySelector('.workspace-panel-host input[name="orderTotal"]')).not.toBeNull()
       expect(bpmnJs.lastModeler().options.additionalModules).toContain('path-simulation')
       const simulations = pathSimulation.simulate.mock.calls.length
 
@@ -243,8 +253,8 @@ describe('BpmnModeler.vue', () => {
       bpmnJs.services = { pathSimulation, elementRegistry: { get: () => undefined } }
       mockFetchSuccess()
       await mountAndRender({ bpmnFilePath: 'test.bpmn', pathSimulation: true, controls: ['creditworthy'], variables: { orderTotal: 1290 } })
-      await click('Open modeler')
-      const labels = () => [...document.body.querySelectorAll('.diagram-modeler-panel-host .bpmn-path-label')].map(label => label.textContent)
+      await click(OPEN)
+      const labels = () => [...document.body.querySelectorAll('.workspace-panel-host .bpmn-path-label')].map(label => label.textContent)
       expect(labels()).toEqual([])
 
       pathSimulation.deriveVariables.mockReturnValue([
@@ -265,59 +275,58 @@ describe('BpmnModeler.vue', () => {
     })
   })
 
-  describe('fullscreen modeler', () => {
-    it('opens a modeler on the rendered diagram when Edit is clicked', async () => {
+  describe('workspace', () => {
+    it('opens a modeler on the rendered diagram when Open is clicked', async () => {
       mockFetchSuccess()
       await mountAndRender()
 
-      await click('Open modeler')
+      await click(OPEN)
 
-      expect(overlay()).not.toBeNull()
+      expect(workspace()).not.toBeNull()
       expect(bpmnJs.modelers).toHaveLength(1)
-      expect(bpmnJs.lastModeler().options.container).toBe(document.body.querySelector('.fullscreen-overlay .diagram-modeler-canvas'))
+      expect(bpmnJs.lastModeler().options.container).toBe(document.body.querySelector('.diagram-workspace .workspace-canvas'))
       expect(bpmnJs.lastModeler().importXML).toHaveBeenCalledWith(BPMN_XML)
     })
 
-    it('re-renders the preview with the edited diagram on Close', async () => {
+    it('re-renders the preview with the edited diagram on Done', async () => {
       mockFetchSuccess()
       await mountAndRender()
-      await click('Open modeler')
+      await click(OPEN)
       const modeler = bpmnJs.lastModeler()
 
-      modeler.fire('commandStack.changed')
-      await click('Close modeler')
+      edit(modeler)
+      await click(DONE)
 
       expect(modeler.saveXML).toHaveBeenCalled()
       expect(modeler.destroy).toHaveBeenCalledOnce()
-      expect(overlay()).toBeNull()
+      expect(workspace()).toBeNull()
       expect(bpmnJs.viewers).toHaveLength(2)
       expect(bpmnJs.viewers[0].destroy).toHaveBeenCalledOnce()
       expect(bpmnJs.lastViewer().importXML).toHaveBeenCalledWith(EDITED_XML)
     })
 
-    it('opens the edited diagram the next time Edit is clicked', async () => {
+    it('opens the edited diagram the next time Open is clicked', async () => {
       mockFetchSuccess()
       await mountAndRender()
-      await click('Open modeler')
-      bpmnJs.lastModeler().fire('commandStack.changed')
-      await click('Close modeler')
+      await click(OPEN)
+      edit()
+      await click(DONE)
 
-      await click('Open modeler')
+      await click(OPEN)
 
       expect(bpmnJs.lastModeler().importXML).toHaveBeenCalledWith(EDITED_XML)
     })
 
-    it('keeps the preview when the modeler is closed without edits', async () => {
+    it('keeps the preview when the workspace closes without edits', async () => {
       mockFetchSuccess()
       await mountAndRender()
-      await click('Open modeler')
+      await click(OPEN)
       const modeler = bpmnJs.lastModeler()
 
-      await click('Close modeler')
+      await click(DONE)
 
-      expect(modeler.saveXML).not.toHaveBeenCalled()
       expect(modeler.destroy).toHaveBeenCalledOnce()
-      expect(overlay()).toBeNull()
+      expect(workspace()).toBeNull()
       expect(bpmnJs.viewers).toHaveLength(1)
       expect(bpmnJs.lastViewer().destroy).not.toHaveBeenCalled()
     })
@@ -325,23 +334,23 @@ describe('BpmnModeler.vue', () => {
     it('destroys the open modeler and the preview on unmount', async () => {
       mockFetchSuccess()
       const wrapper = await mountAndRender()
-      await click('Open modeler')
+      await click(OPEN)
 
       wrapper.unmount()
 
       expect(bpmnJs.lastModeler().destroy).toHaveBeenCalledOnce()
       expect(bpmnJs.lastViewer().destroy).toHaveBeenCalledOnce()
-      expect(overlay()).toBeNull()
+      expect(workspace()).toBeNull()
     })
 
     it('has no properties panel without an engine', async () => {
       mockFetchSuccess()
       await mountAndRender()
 
-      await click('Open modeler')
+      await click(OPEN)
 
       expect(document.body.querySelector('.diagram-modeler-properties-panel')).toBeNull()
-      expect(button('Hide properties panel')).toBeNull()
+      expect(button('Properties')).toBeNull()
       expect(bpmnJs.lastModeler().options).not.toHaveProperty('propertiesPanel')
     })
 
@@ -349,9 +358,9 @@ describe('BpmnModeler.vue', () => {
       mockFetchSuccess()
       await mountAndRender({ bpmnFilePath: 'test.bpmn', engine })
 
-      await click('Open modeler')
+      await click(OPEN)
 
-      const panel = document.body.querySelector('.fullscreen-overlay .diagram-modeler-properties-panel')
+      const panel = document.body.querySelector('.diagram-workspace .diagram-modeler-properties-panel')
       expect(panel).not.toBeNull()
       expect(bpmnJs.lastModeler().options.propertiesPanel).toEqual({ parent: panel })
       expect(bpmnJs.lastModeler().options.additionalModules).toEqual([`${engine}-module`])
@@ -360,16 +369,16 @@ describe('BpmnModeler.vue', () => {
     it('opens with the properties panel collapsed and resizes the canvas when it is shown', async () => {
       mockFetchSuccess()
       await mountAndRender({ bpmnFilePath: 'test.bpmn', engine: 'zeebe' })
-      await click('Open modeler')
+      await click(OPEN)
       const { canvas } = bpmnJs.lastModeler()
-      const panel = document.body.querySelector<HTMLElement>('.diagram-modeler-properties-panel')!
-      expect(panel.style.display).toBe('none')
+      const aside = document.body.querySelector<HTMLElement>('.diagram-modeler-properties-panel')!.parentElement!
+      expect(aside.style.display).toBe('none')
       canvas.resized.mockClear()
 
-      await click('Show properties panel')
+      await click('Properties')
 
-      expect(panel.style.display).toBe('')
-      expect(button('Hide properties panel')).not.toBeNull()
+      expect(aside.style.display).toBe('')
+      expect(button('Properties')!.getAttribute('aria-pressed')).toBe('true')
       expect(canvas.resized).toHaveBeenCalledOnce()
     })
 
@@ -377,7 +386,7 @@ describe('BpmnModeler.vue', () => {
       mockFetchSuccess()
       await mountAndRender({ bpmnFilePath: 'test.bpmn', tokenSimulation: true })
 
-      await click('Open modeler')
+      await click(OPEN)
 
       expect(bpmnJs.lastModeler().options.additionalModules).toEqual(['token-simulation-modeler'])
     })
@@ -386,7 +395,7 @@ describe('BpmnModeler.vue', () => {
       mockFetchSuccess()
       await mountAndRender({ bpmnFilePath: 'test.bpmn', engine: 'camunda7', transactionBoundaries: true })
 
-      await click('Open modeler')
+      await click(OPEN)
 
       expect(bpmnJs.lastModeler().transactionBoundaries.show).toHaveBeenCalledOnce()
     })
@@ -395,7 +404,7 @@ describe('BpmnModeler.vue', () => {
       mockFetchSuccess()
       await mountAndRender({ bpmnFilePath: 'test.bpmn', engine: 'camunda7' })
 
-      await click('Open modeler')
+      await click(OPEN)
 
       expect(bpmnJs.lastModeler().transactionBoundaries.show).not.toHaveBeenCalled()
     })
@@ -405,7 +414,7 @@ describe('BpmnModeler.vue', () => {
       mockFetchSuccess()
       await mountAndRender({ bpmnFilePath: 'test.bpmn', engine: 'zeebe', transactionBoundaries: true })
 
-      await click('Open modeler')
+      await click(OPEN)
 
       expect(bpmnJs.lastModeler().transactionBoundaries.show).not.toHaveBeenCalled()
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('transactionBoundaries requires engine="camunda7"'))
@@ -416,7 +425,7 @@ describe('BpmnModeler.vue', () => {
       mockFetchSuccess()
       await mountAndRender({ bpmnFilePath: 'test.bpmn', maxScale: 1 })
 
-      await click('Open modeler')
+      await click(OPEN)
 
       expect(bpmnJs.lastModeler().fittedViewbox()).toMatchObject({ width: 800, height: 500 })
     })

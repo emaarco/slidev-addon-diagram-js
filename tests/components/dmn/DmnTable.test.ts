@@ -4,7 +4,7 @@ import { nextTick } from 'vue'
 
 enableAutoUnmount(afterEach)
 
-const { MockDmnViewer, viewer, slideEnterCallbacks } = vi.hoisted(() => ({
+const { MockDmnViewer, viewer, MockDmnModeler, modeler, slideEnterCallbacks } = vi.hoisted(() => ({
   MockDmnViewer: vi.fn(),
   viewer: {
     importXML: vi.fn(),
@@ -12,10 +12,22 @@ const { MockDmnViewer, viewer, slideEnterCallbacks } = vi.hoisted(() => ({
     open: vi.fn(),
     destroy: vi.fn(),
   },
+  MockDmnModeler: vi.fn(),
+  modeler: {
+    importXML: vi.fn(),
+    saveXML: vi.fn(),
+    getViews: vi.fn(),
+    getActiveView: vi.fn(),
+    getActiveViewer: vi.fn(),
+    open: vi.fn(),
+    on: vi.fn(),
+    destroy: vi.fn(),
+  },
   slideEnterCallbacks: [] as Array<() => Promise<void> | void>,
 }))
 
 vi.mock('dmn-js/lib/Viewer', () => ({ default: MockDmnViewer }))
+vi.mock('dmn-js/lib/Modeler', () => ({ default: MockDmnModeler }))
 vi.mock('@slidev/client', () => ({
   onSlideEnter: (callback: () => void) => { slideEnterCallbacks.push(callback) },
 }))
@@ -35,12 +47,17 @@ function mockFetchFailure() {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
 }
 
+// The tile carries the table's classes and font size; the viewer renders into its canvas.
 function tableWrapper(wrapper: VueWrapper) {
   return wrapper.find('div.dmn-table-wrapper')
 }
 
+function tableCanvas(wrapper: VueWrapper) {
+  return wrapper.find('.dmn-table-wrapper .live-diagram-canvas')
+}
+
 function giveTableSize(wrapper: VueWrapper) {
-  const element = tableWrapper(wrapper).element
+  const element = tableCanvas(wrapper).element
   Object.defineProperty(element, 'clientWidth', { value: 800, configurable: true })
   Object.defineProperty(element, 'clientHeight', { value: 500, configurable: true })
 }
@@ -71,6 +88,14 @@ describe('DmnTable.vue', () => {
     viewer.open.mockResolvedValue(undefined)
     viewer.getViews.mockReturnValue([TABLE_VIEW])
     MockDmnViewer.mockImplementation(function () { return viewer })
+    modeler.importXML.mockResolvedValue(undefined)
+    modeler.saveXML.mockResolvedValue({ xml: '<definitions></definitions>' })
+    modeler.getViews.mockReturnValue([{ type: 'drd', element: { id: 'Definitions_1' } }, TABLE_VIEW, TABLE_VIEW_2])
+    modeler.getActiveView.mockReturnValue({ type: 'drd', element: { id: 'Definitions_1' } })
+    const services: Record<string, unknown> = { eventBus: { on: vi.fn() }, selection: { get: () => [] } }
+    modeler.getActiveViewer.mockReturnValue({ get: (name: string) => services[name] })
+    modeler.open.mockResolvedValue(undefined)
+    MockDmnModeler.mockImplementation(function () { return modeler })
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
@@ -97,12 +122,12 @@ describe('DmnTable.vue', () => {
     expect((wrapper.element as HTMLElement).style.width).toBe('600px')
   })
 
-  it('renders the decision table into the table wrapper', async () => {
+  it('renders the decision table into the tile', async () => {
     mockFetchSuccess('<definitions id="table"></definitions>')
     const wrapper = mountTable()
     await settle()
 
-    expect(MockDmnViewer).toHaveBeenCalledWith({ container: tableWrapper(wrapper).element, drd: { drdRenderer: {} } })
+    expect(MockDmnViewer).toHaveBeenCalledWith({ container: tableCanvas(wrapper).element, drd: { drdRenderer: {} } })
     expect(viewer.importXML).toHaveBeenCalledWith('<definitions id="table"></definitions>')
     expect(viewer.open).toHaveBeenCalledWith(TABLE_VIEW)
     expect(wrapper.text()).not.toContain('Loading')
@@ -251,5 +276,36 @@ describe('DmnTable.vue', () => {
 
     expect(wrapper.classes()).toContain('diagram-tile--frameless')
     expect(wrapper.classes()).not.toContain('diagram-tile--card')
+  })
+
+  describe('Open', () => {
+    async function open(props: Record<string, unknown> = {}) {
+      mockFetchSuccess()
+      const wrapper = mountTable(props)
+      await settle()
+      await wrapper.find('button[title="Open"]').trigger('click')
+      await settle()
+      return wrapper
+    }
+
+    it('opens the DMN modeler in the workspace on the table the tile shows', async () => {
+      viewer.getViews.mockReturnValue([TABLE_VIEW, TABLE_VIEW_2])
+      await open({ decisionId: 'decision2' })
+
+      expect(MockDmnModeler).toHaveBeenCalledWith(expect.objectContaining({ container: document.body.querySelector('.diagram-workspace .workspace-canvas') }))
+      expect(modeler.open).toHaveBeenCalledWith(TABLE_VIEW_2)
+    })
+
+    it('opens the first table without a decisionId', async () => {
+      await open()
+
+      expect(modeler.open).toHaveBeenCalledWith(TABLE_VIEW)
+    })
+
+    it('puts the workspace on the dark table theme with theme="dark"', async () => {
+      await open({ theme: 'dark' })
+
+      expect(document.body.querySelector('.diagram-workspace')!.classList).toContain('dmn-theme-dark')
+    })
   })
 })

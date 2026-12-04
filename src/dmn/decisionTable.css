@@ -113,6 +113,6 @@
 }
 
 .dmn-theme-dark .bjs-powered-by,
-.fullscreen-overlay.diagram-theme-dark .dmn-js-parent .bjs-powered-by {
+.diagram-workspace.diagram-theme-dark .dmn-js-parent .bjs-powered-by {
   filter: invert(1);
 }

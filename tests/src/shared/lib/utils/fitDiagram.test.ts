@@ -170,4 +170,23 @@ describe('fitDiagram', () => {
 
     expect(canvas._setter).toHaveBeenCalledTimes(1)
   })
+
+  it('fits right of a left inset and widens the viewbox over the inset', () => {
+    const canvas = createCanvas({ x: 0, y: 0, width: 1000, height: 1000 }, { width: 1000, height: 500 })
+
+    fitDiagram(canvas, undefined, undefined, 200)
+
+    // Fitted into 800x500: x=-380 w=1760 h=1100; the 200px inset adds 200 * 1760 / 800 = 440 on the left.
+    expect(canvas._setter).toHaveBeenLastCalledWith({ x: -820, y: -50, width: 2200, height: 1100 })
+  })
+
+  it('never lets the inset take more than half the canvas', () => {
+    const wide = createCanvas({ x: 0, y: 0, width: 1000, height: 1000 }, { width: 1000, height: 500 })
+    const capped = createCanvas({ x: 0, y: 0, width: 1000, height: 1000 }, { width: 1000, height: 500 })
+
+    fitDiagram(wide, undefined, undefined, 900)
+    fitDiagram(capped, undefined, undefined, 500)
+
+    expect(wide._setter.mock.lastCall).toEqual(capped._setter.mock.lastCall)
+  })
 })
