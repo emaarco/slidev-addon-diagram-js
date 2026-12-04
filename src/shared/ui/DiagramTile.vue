@@ -30,12 +30,12 @@ const tileRef = ref<HTMLDivElement | null>(null)
 const shrunkWidth = ref<number | null>(null)
 
 // `frame="none"`: called after each render, so the tile is as wide as the drawn diagram. Once shrunk the diagram fills
-// the width, so the measurement keeps the width it has.
-async function shrinkToDrawnDiagram(): Promise<void> {
+// the width, so the measurement keeps the width it has. `bottomInset` is the px a data pill takes below the diagram.
+async function shrinkToDrawnDiagram(bottomInset = 0): Promise<void> {
   if (props.frame !== 'none') return
   await nextTick()
   const preview = tileRef.value?.querySelector<HTMLElement>(PREVIEW_SELECTOR)
-  if (preview) shrunkWidth.value = shrinkWrapWidth(preview) ?? shrunkWidth.value
+  if (preview) shrunkWidth.value = shrinkWrapWidth(preview, bottomInset) ?? shrunkWidth.value
 }
 
 // A new source may draw a wider diagram: it renders at full width and is measured again.

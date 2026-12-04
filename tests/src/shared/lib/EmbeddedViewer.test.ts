@@ -254,6 +254,43 @@ describe('EmbeddedViewer', () => {
     expect(viewers[0].fit).toHaveBeenCalledOnce()
   })
 
+  describe('keeping the bottom free for a data pill', () => {
+    it('fits above the inset from the first fit on, also after a resize', async () => {
+      const { container } = createContainer(800, 600)
+      const embeddedViewer = new EmbeddedViewer(notation)
+      embeddedViewer.keepBottomFree(30)
+
+      await embeddedViewer.show(container, 'source')
+      lastResizeObserver().resizeTo(1024, 768)
+
+      expect(viewers[0].fit.mock.calls).toEqual([[30], [30]])
+    })
+
+    it('refits the shown diagram at once when the inset changes, and only then', async () => {
+      const { container } = createContainer(800, 600)
+      const embeddedViewer = new EmbeddedViewer(notation)
+      await embeddedViewer.show(container, 'source')
+
+      embeddedViewer.keepBottomFree(30)
+      embeddedViewer.keepBottomFree(30)
+
+      expect(viewers[0].fit.mock.calls).toEqual([[0], [30]])
+    })
+
+    it('waits with the fit until a diagram is shown', async () => {
+      const { container, size } = createContainer(0, 0)
+      const embeddedViewer = new EmbeddedViewer(notation)
+      const shown = embeddedViewer.show(container, 'source')
+
+      embeddedViewer.keepBottomFree(30)
+      size.width = 800
+      size.height = 600
+      await shown
+
+      expect(viewers[0].fit.mock.calls).toEqual([[30]])
+    })
+  })
+
   it('refits only once per size', async () => {
     const { container } = createContainer(800, 600)
     await new EmbeddedViewer(notation).show(container, 'source')

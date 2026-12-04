@@ -83,6 +83,7 @@ src/                    all other production code, published with the package
     lib/DiagramFileLoader.ts  fetches a diagram file + loading/error refs
     lib/StaticSvgRenderer.ts  off-screen render: container, SVG clean-up, unique ids, padding, sizing
     lib/EmbeddedViewer.ts     lifecycle of a live viewer in a slide: wait for size, render once, refit, destroy
+    lib/PillRoom.ts           the room a tile's data pill takes at the bottom (DiagramModeler provides it, DataPill measures)
     lib/PageStylesheet.ts     adds a stylesheet to the page and removes it again
     lib/DiagramTheme.ts       light/dark renderer colours for the bpmn-js and dmn-js previews and modelers (`theme` prop)
                               (the workspace's dark properties panel is one `--bio-*` token set in `ui/workspace/DiagramWorkspace.vue`)
@@ -118,6 +119,8 @@ src/                    all other production code, published with the package
                               inline inputs (≤ 2 on a tile and only all of them, ≤ 3 in the workspace, only what fits)
                               · `N inputs` / `+N` → a drawer over the lower diagram with label-left rows and Reset; Esc
                               (capture, after a dialog over it), the chevron or a click outside close it. No summary.
+                              On a tile the collapsed pill measures its room into the tile's `PillRoom`: the live
+                              preview fits the diagram above it (the drawer opens over the diagram, no refit)
                               `DataFieldControl.vue` renders one input (quiet in the pill, boxed in the drawer);
                               `lib/dataPill.ts` holds its types (`DataField`, `DataScenario`)
     ui/workspace/             the workspace window (KONZEPT §11), a `.dj-scope` teleported to <body>
@@ -383,7 +386,8 @@ implementing `StaticNotation` and `ModelerNotation`.
   token and data simulation, transaction boundaries, plus the `.bpmn-simulation-chrome` rules a `BpmnSimulationViewer`
   applies to its container) and `src/dmn/dmn.css` (dmn-js, properties panel, `decisionTable.css`).
   They pull the library CSS in via `@import`, which Vite resolves. A new library stylesheet goes
-  there, not into a component. `DiagramModeler` shrinks the bpmn.io watermark of a live preview.
+  there, not into a component. `DiagramModeler` shrinks the bpmn.io watermark of a live preview; a decision table on a
+  tile gives it a strip of its own below the rules (`decisionTable.css`), so it never covers the last rule shown.
 
 ### Key Implementation Details
 
@@ -395,7 +399,9 @@ implementing `StaticNotation` and `ModelerNotation`.
 - **Live rendering** (`EmbeddedViewer`): Slidev preloads hidden slides with zero-size containers
   and calls both `onMounted` and `onSlideEnter`. `show()` waits up to 5s for a size, renders each
   source once, serialises concurrent calls and resolves `false` when the slide stays hidden, so
-  the next `onSlideEnter` retries. A `ResizeObserver` refits the viewer.
+  the next `onSlideEnter` retries. A `ResizeObserver` refits the viewer. Every fit keeps the bottom inset free
+  (`keepBottomFree`, `LiveViewer.fit(bottomInset)`, `fitDiagram`'s `{ bottom }`): the room the tile's data pill takes,
+  so the diagram never lies under it; with `frame="none"` the tile shrinks to the diagram above the pill.
 - **Key strokes:** the renderers handle shortcuts on `document`, Slidev navigates on `window`.
   While the workspace is open it stops `keydown` at `document`, so Delete, undo and the
   arrow keys reach the modeler without changing the slide. ⌘S saves and ⇧⌘S opens Save as (never the browser's

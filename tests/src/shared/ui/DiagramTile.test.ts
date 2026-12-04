@@ -9,7 +9,7 @@ vi.mock('../../../../src/shared/lib/utils/shrinkWrapWidth', () => ({ shrinkWrapW
 
 import DiagramTile from '../../../../src/shared/ui/DiagramTile.vue'
 
-type Tile = { shrinkToDrawnDiagram(): Promise<void>, resetToFullWidth(): void }
+type Tile = { shrinkToDrawnDiagram(bottomInset?: number): Promise<void>, resetToFullWidth(): void }
 
 function mountTile(props: Record<string, unknown> = {}) {
   return mount(DiagramTile, { props, slots: { default: '<div class="live-diagram"></div>' } })
@@ -35,8 +35,15 @@ describe('DiagramTile.vue', () => {
 
     expect(wrapper.classes()).not.toContain('diagram-tile--card')
     expect(wrapper.classes()).toContain('diagram-tile--frameless')
-    expect(shrinkWrapWidth).toHaveBeenCalledWith(wrapper.find('.live-diagram').element)
+    expect(shrinkWrapWidth).toHaveBeenCalledWith(wrapper.find('.live-diagram').element, 0)
     expect((wrapper.element as HTMLElement).style.maxWidth).toBe('420px')
+  })
+
+  it('hands the room a data pill takes below the diagram to the measurement', async () => {
+    const wrapper = mountTile({ frame: 'none' })
+    await (wrapper.vm as unknown as Tile).shrinkToDrawnDiagram(30)
+
+    expect(shrinkWrapWidth).toHaveBeenCalledWith(wrapper.find('.live-diagram').element, 30)
   })
 
   it('keeps its width when the shrunk diagram fills it', async () => {

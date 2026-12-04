@@ -45,7 +45,7 @@ describe('LiveDiagram.vue', () => {
   let createViewer: ReturnType<typeof vi.fn>
   let notation: LiveNotation
 
-  function mountLiveDiagram(props: { filePath?: string; source?: string } = { filePath: 'process.bpmn' }, attrs = {}) {
+  function mountLiveDiagram(props: { filePath?: string; source?: string; bottomInset?: number } = { filePath: 'process.bpmn' }, attrs = {}) {
     wrapper = mount(LiveDiagram, {
       attachTo: document.body,
       props: { ...props, notation, width: '80%', height: '300px' },
@@ -198,6 +198,20 @@ describe('LiveDiagram.vue', () => {
     expect(viewers[0].destroy).toHaveBeenCalledOnce()
     expect(darkCreateViewer).toHaveBeenCalledWith(canvas())
     expect((await darkCreateViewer.mock.results[0].value).show).toHaveBeenCalledWith('<definitions id="shown"/>')
+  })
+
+  it('fits the diagram above the bottom inset and refits when it changes, also with a new notation', async () => {
+    mountLiveDiagram({ source: '<definitions id="shown"/>', bottomInset: 30 })
+    giveSize(canvas(), 800, 600)
+    await vi.waitFor(() => expect(wrapper.emitted('rendered')).toHaveLength(1))
+    expect(viewers[0].fit).toHaveBeenLastCalledWith(30)
+
+    await wrapper.setProps({ bottomInset: 0 })
+    expect(viewers[0].fit).toHaveBeenLastCalledWith(0)
+
+    await wrapper.setProps({ bottomInset: 40, notation: { ...notation } })
+    await vi.waitFor(() => expect(wrapper.emitted('rendered')).toHaveLength(2))
+    expect(viewers[1].fit).toHaveBeenLastCalledWith(40)
   })
 
   it('destroys the viewer when unmounted', async () => {

@@ -105,12 +105,13 @@ back to the tile: `DmnSimulate` then simulates the edited table.
 ## The data pill
 
 `BpmnPathSimulation`, `BpmnModeler` with `pathSimulation`, and `BpmnTokenSimulation` / `BpmnModeler tokenSimulation`
-with `engine` + `scenariosFilePath` carry their data in a pill inside the tile, bottom-left, as high as Open and at the
-same inset; the tile keeps the height it was given. The pill holds the scenario (when there is a choice), the inputs
-inline when all of them fit (at most two on a tile), else `N inputs` / `+N`, which opens a drawer over the lower
-diagram with every input and **Reset**. Esc, the chevron or a click outside close the drawer. A changed value gets a
-dot. In the workspace the same pill sits bottom-left (up to three inputs inline) while Path, or Simulate with data,
-runs. Tile and workspace share one state: a value set on the slide is there in the workspace, and back after Done.
+with `engine` + `scenariosFilePath` carry their data in a pill inside the tile, bottom-left, as high as Open and at
+the same inset; the tile keeps the height it was given, and the diagram fits above the pill. The pill holds the
+scenario (when there is a choice), the inputs inline when all of them fit (at most two on a tile), else `N inputs` /
+`+N`, which opens a drawer over the lower diagram with every input and **Reset**. Esc, the chevron or a click outside
+close the drawer. A changed value gets a dot. In the workspace the same pill sits bottom-left (up to three inputs
+inline) while Path, or Simulate with data, runs. Tile and workspace share one state: a value set on the slide is there
+in the workspace, and back after Done.
 
 The result is the diagram: the marked path, and on a gateway that waits for a variable or cannot decide an amber
 marker whose tooltip says why (`Credit OK? needs orderTotal`). The token simulation's ▶ starts at once with the pill's
@@ -205,7 +206,8 @@ Restyle it from your deck's `style.css`, no `:deep` or `!important` needed:
 it and shrinks the tile to the width of the drawn diagram, centred, so the
 controls sit at the diagram's corners. Where the diagram already fills the
 width (a wide diagram, the decision tables of `DmnTable` and `DmnSimulate`),
-`none` only drops the card. The bpmn.io watermark stays visible either way.
+`none` only drops the card. The bpmn.io watermark stays visible either way; on
+a decision table it sits in a strip of its own below the rules.
 
 **Accent, colours and font.** The addon ships neutral defaults and no brand. Its controls (Open, the
 data pill, `DmnSimulate`'s value row, the workspace window with its toasts and dialogs) and the marked path

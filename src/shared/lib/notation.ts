@@ -9,7 +9,9 @@ export interface StaticNotation extends Notation {
 
 export interface LiveViewer {
   show(source: string): Promise<void>
-  fit?(): void
+  // Fits the diagram into the container, above the `bottomInset` px a tile's data pill takes at its bottom. A viewer whose
+  // tiles carry no pill (a DRD, the explore viewers) may ignore it.
+  fit?(bottomInset: number): void
   destroy(): void
 }
 

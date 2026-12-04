@@ -76,8 +76,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
 import type { DataField, DataScenario } from '../lib/dataPill'
+import { PillRoom } from '../lib/PillRoom'
 import DataFieldControl from './DataFieldControl.vue'
 import WorkspaceIcon from './workspace/WorkspaceIcon.vue'
 
@@ -116,6 +117,8 @@ const emit = defineEmits<{
 }>()
 
 const slots = useSlots()
+// On a tile the pill tells the tile how much of its bottom it takes, so the diagram fits above it.
+const pillRoom = props.placement === 'tile' ? inject(PillRoom.key, null) : null
 const anchorRef = ref<HTMLDivElement | null>(null)
 const pillRef = ref<HTMLDivElement | null>(null)
 const isOpen = ref(false)
@@ -175,6 +178,8 @@ async function fitInlineControls(): Promise<void> {
   roomHeight.value = props.placement === 'tile' ? container.clientHeight - inset - TILE_OPEN_RESERVE : null
   const pill = pillRef.value
   if (!pill) return
+  // Only the collapsed pill counts: the drawer opens over the diagram.
+  pillRoom?.measure(anchor)
   anchor.classList.add('is-measuring')
   const full = pill.offsetWidth
   const widths = [...pill.querySelectorAll<HTMLElement>('.data-pill-var')].map(row => row.offsetWidth)
@@ -228,12 +233,16 @@ onMounted(() => {
   document.addEventListener('pointerdown', closeOnOutsideClick, true)
 })
 onUnmounted(() => {
+  pillRoom?.release()
   resizeObserver?.disconnect()
   document.removeEventListener('keydown', closeOnEscape, true)
   document.removeEventListener('pointerdown', closeOnOutsideClick, true)
 })
 watch(isShown, async (shown) => {
-  if (!shown) return
+  if (!shown) {
+    pillRoom?.release()
+    return
+  }
   await nextTick()
   observeContainer()
 })

@@ -6,7 +6,7 @@
     :theme="props.theme"
     :style="{ width: props.width, height: props.height }"
   >
-    <div class="diagram-modeler-preview">
+    <div class="diagram-modeler-preview" :style="{ '--dj-pill-room': `${pillHeight}px` }">
       <LiveDiagram
         v-if="previewNotation.rendering === 'live'"
         :notation="previewNotation"
@@ -14,6 +14,7 @@
         :source="previewSource"
         width="100%"
         height="100%"
+        :bottomInset="pillHeight"
         @rendered="rememberRenderedSource"
       />
       <StaticDiagram
@@ -67,10 +68,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { DiagramFile } from '../lib/DiagramFile'
 import type { DiagramThemeName } from '../lib/DiagramTheme'
 import type { ModelerNotation, PreviewNotation, WorkspaceMode } from '../lib/notation'
+import { PillRoom } from '../lib/PillRoom'
 import { TILE_INSET, type TileFrame } from '../lib/TileFrame'
 import DiagramTile from './DiagramTile.vue'
 import LiveDiagram from './LiveDiagram.vue'
@@ -112,6 +114,11 @@ const workspaceSource = ref('')
 const isWorkspaceOpen = ref(false)
 const tileRef = ref<InstanceType<typeof DiagramTile> | null>(null)
 const file = new DiagramFile(props.filePath, props.notation.fileExtension)
+// The data pill in the tile measures the room it takes at the bottom; the live preview fits the diagram above it, a
+// decision table scrolls above it (--dj-pill-room).
+const pillRoom = new PillRoom()
+provide(PillRoom.key, pillRoom)
+const pillHeight = pillRoom.height
 
 // With `save`, the tile holds edits that are not in its file; leaving the page then asks first (the browser's prompt).
 const isUnsaved = computed(() => !!props.save && file.hasUnsavedEdits.value)
@@ -136,10 +143,12 @@ function rememberRenderedSource(source: string): void {
   file.loaded(source)
   renderedSource.value = source
   emit('rendered', source)
-  void tileRef.value?.shrinkToDrawnDiagram()
+  void tileRef.value?.shrinkToDrawnDiagram(pillHeight.value)
 }
 
 watch(previewSource, () => tileRef.value?.resetToFullWidth())
+// A pill that appears or changes its height refits the diagram; with `frame="none"` the tile then shrinks to it again.
+watch(pillHeight, height => tileRef.value?.shrinkToDrawnDiagram(height))
 
 function openWorkspace(): void {
   if (renderedSource.value === null) return

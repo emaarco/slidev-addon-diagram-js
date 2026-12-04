@@ -29,8 +29,8 @@ export class BpmnSimulationViewer extends BpmnLiveViewer {
     void this.data?.attach(this.pathSimulation, 'tile', false)
   }
 
-  override fit(): void {
-    super.fit()
+  override fit(bottomInset = 0): void {
+    super.fit(bottomInset)
     const scale = Math.max(TOGGLE_SCALE_FLOOR, Math.min(1, this.container.clientWidth / TOGGLE_SCALE_REFERENCE_WIDTH))
     this.container.style.setProperty('--bts-toggle-scale', String(scale))
   }
