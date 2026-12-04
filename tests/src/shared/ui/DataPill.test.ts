@@ -74,7 +74,7 @@ describe('DataPill.vue', () => {
     await wrapper.find('input[name="orderTotal"]').setValue('2000')
     await wrapper.find('select[aria-label="Scenario"]').setValue('')
     await wrapper.find('.data-pill-more').trigger('click')
-    await wrapper.find('.data-pill-drawer select[name="season"]').setValue('Winter')
+    await wrapper.find('.data-pill-drawer input[name="season"]').setValue('Winter')
     await wrapper.find('.data-pill-drawer input[name="customer"]').setValue('Grace')
     await wrapper.find('.data-pill-reset').trigger('click')
 

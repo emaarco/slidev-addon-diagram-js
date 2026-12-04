@@ -75,7 +75,7 @@ export class DmnModelerSession implements ModelerSession {
     this.ruleHighlighter = new RuleHighlighter(container)
     this.stopHighlighting = data
       // dmn-js redraws the rows after an edit: mark them once it has.
-      ? watch(() => [data.workspace.run.value, data.workspace.hasValues.value], () => requestAnimationFrame(() => this.highlightRules()))
+      ? watch(data.workspace.result, () => requestAnimationFrame(() => this.highlightRules()))
       : null
     modeler.on('views.changed', () => this.onViewChanged())
     this.watchActiveViewer()
@@ -285,11 +285,10 @@ export class DmnModelerSession implements ModelerSession {
     )
   }
 
-  // The rules the run reports, and the ones it matched but dropped, once an input has a value.
+  // The rules the run reports, and the ones it matched but dropped, once every input has a value.
   private highlightRules(): void {
-    const view = this.data?.workspace
-    const run = view?.run.value
-    if (view?.hasValues.value && run && 'result' in run) this.ruleHighlighter.highlight(run.result.reportedRuleIndices, run.result.matchedRuleIndices)
+    const result = this.data?.workspace.result.value
+    if (result) this.ruleHighlighter.highlight(result.reportedRuleIndices, result.matchedRuleIndices)
     else this.ruleHighlighter.clear()
   }
 

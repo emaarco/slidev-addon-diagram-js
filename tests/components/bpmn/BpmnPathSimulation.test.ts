@@ -173,7 +173,6 @@ describe('BpmnPathSimulation.vue', () => {
 
     expect(wrapper.find('.diagram-modeler-preview .data-pill-anchor.data-pill--tile').exists()).toBe(true)
     expect(wrapper.find('.data-pill-var[data-name="orderTotal"] input[name="orderTotal-slider"]').exists()).toBe(true)
-    expect(wrapper.find('.diagram-modeler-preview').attributes('style')).toContain('height: 100%')
     expect(wrapper.attributes('style')).toContain('height: 400px')
   })
 

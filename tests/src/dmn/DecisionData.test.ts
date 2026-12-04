@@ -14,8 +14,26 @@ describe('DecisionData', () => {
     data.update('Season', 'Fall')
     data.update('Number of Guests', 4)
 
-    expect(data.tile.run.value).toMatchObject({ result: { outputs: [{ Dish: 'Spareribs' }] } })
-    expect(data.workspace.run.value).toMatchObject({ result: { outputs: [{ Dish: 'Goulash' }] } })
+    expect(data.tile.result.value).toMatchObject({ outputs: [{ Dish: 'Spareribs' }] })
+    expect(data.workspace.result.value).toMatchObject({ outputs: [{ Dish: 'Goulash' }] })
+  })
+
+  it('gives each input its control: a choice among the tested values, true and false, or a field', () => {
+    const data = new DecisionData()
+    data.tile.open(exampleXml)
+    const [season, guests] = data.tile.simulation.value!.inputs
+    data.update('Season', 'Fall')
+
+    expect(data.fieldOf(season)).toMatchObject({ name: 'Season', kind: 'choice', text: 'Fall', options: ['Fall', 'Winter', 'Spring'], changed: true })
+    expect(data.fieldOf(guests)).toMatchObject({ name: 'Number of Guests', kind: 'number', text: '', changed: false })
+    expect(data.fieldOf({ ...guests, typeRef: 'boolean', options: [] })).toMatchObject({ kind: 'choice', options: ['true', 'false'] })
+    expect(data.fieldOf({ ...guests, typeRef: 'string', options: [] })).toMatchObject({ kind: 'text' })
+    expect(data.fieldOf({ ...season, options: ['Fall', 'Fall","Winter', 'Summer'] }).options).toEqual(['Fall', 'Winter', 'Summer'])
+
+    data.update('Number of Guests', 'many')
+    expect(data.fieldOf(guests).invalid).toBe(true)
+    data.update('Number of Guests', '12')
+    expect(data.fieldOf(guests).invalid).toBe(false)
   })
 
   it('resets every value', () => {

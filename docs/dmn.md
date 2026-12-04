@@ -55,15 +55,15 @@ Renders DMN Decision Tables directly in the slide. Perfect for presenting busine
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it. A decision table is as wide as its tile, so the tile does not shrink. See [Frame and accent](../components/README.md#frame-and-accent). |
 | `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. See [Save](../components/README.md#save). |
 
-**Open** opens the DMN modeler on the same table in a window over the slide, to edit rules live; **Simulate** evaluates the table on every edit, with the inputs at the bottom of the window. Done shows the edited table on the slide.
+**Open** opens the DMN modeler on the same table in a window over the slide, to edit rules live; **Simulate** evaluates the table on every edit, with the inputs in the data pill bottom-left. Done shows the edited table on the slide.
 
 ## `<DmnSimulate>` — Live decision simulation
 
-Renders a Decision Table together with an input form and evaluates it live. Fill in the inputs, hit **Simulate**, and the matching rule row is highlighted while the resulting output is shown below the table. Because DMN is declarative (no wandering token like BPMN), this is the DMN equivalent of a token simulation: feed inputs in, watch which rule fires. Evaluation (FEEL matching + hit policies) is powered by the [`@emaarco/dmn-js-simulation`](https://github.com/emaarco/dmn-simulation) package, which evaluates FEEL expressions with the [feelin](https://github.com/nikku/feelin) engine.
+Renders a Decision Table with a row of inputs right under its header and evaluates it live. Fill in the inputs and, as soon as every input has a value, the matching rule row is highlighted and the output shows in the row's output column. Because DMN is declarative (no wandering token like BPMN), this is the DMN equivalent of a token simulation: feed inputs in, watch which rule fires. Evaluation (FEEL matching + hit policies) is powered by the [`@emaarco/dmn-js-simulation`](https://github.com/emaarco/dmn-simulation) package, which evaluates FEEL expressions with the [feelin](https://github.com/nikku/feelin) engine.
 
-An input you leave empty counts as no value (`null`): a cell with `-` or `null` matches it, a concrete test such as `>= 1000` does not. An input whose rules test for text values (`"Fall"`, `"Winter"`) offers them as suggestions, and you can still type any other value, to show what happens when a table gets a value none of its rules expects.
+The table is evaluated once every input has a value. An input whose rules test for text values (`"Fall"`, `"Winter"`) suggests them (a boolean suggests `true` and `false`), and you can still type any other value, to show what happens when a table gets a value none of its rules expects; a number field marks text that is no number. The first cell of the row resets every input. A decision that needs another one (a column answered by a required decision, as Beverages needs Dish in the demo deck's `public/dinner.dmn`) shows that decision's answer in its column and takes its inputs in the data pill bottom-left; a hit policy the matches break (UNIQUE with two matches) says so in the same pill.
 
-**Open** (top-right of the table) shows the same table in a window over the slide, in **Simulate** and with the inputs you typed: the table is the dmn-js editor there, so you can change a cell, add a rule or switch the hit policy, and the result follows every edit. A table that cannot be evaluated says why instead of breaking the slide. **Model** edits without simulating. Done (or Esc) brings the edited table back to the slide, which simulates it with the same inputs.
+**Open** (top-right of the table) shows the same table in a window over the slide, in **Simulate** and with the inputs you set, now in the data pill bottom-left: the table is the dmn-js editor there, so you can change a cell, add a rule or switch the hit policy, and the highlighted rule follows every edit. A table that cannot be evaluated says why instead of breaking the slide. **Model** edits without simulating. Done (or Esc) brings the edited table back to the slide, which simulates it with the same inputs.
 
 ```vue
 <DmnSimulate
@@ -85,7 +85,7 @@ An input you leave empty counts as no value (`null`): a cell with `-` or `null` 
 | `fullscreenFontSize` | `string` | `'12px'` | Kept for decks that set it; the workspace window sizes its table itself |
 | `showAnnotations` | `boolean` | `false` | Show or hide the annotations column |
 | `showDrdButton` | `boolean` | `false` | Show or hide the built-in "View DRD" button |
-| `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws the table, input form and result light on dark, for dark slides. The workspace behind Open follows. |
+| `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws the table and its value row light on dark, for dark slides. The workspace behind Open follows. |
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it. A decision table is as wide as its tile, so the tile does not shrink. See [Frame and accent](../components/README.md#frame-and-accent). |
 | `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. See [Save](../components/README.md#save). |
 
@@ -95,7 +95,7 @@ An input you leave empty counts as no value (`null`): a cell with `-` or `null` 
 
 ## `<DmnModeler>` — Live modeler
 
-Embeds an interactive DMN modeler for live editing. A thumbnail of the DRD is shown in the slide; clicking **Open** opens the model in a window over the slide where you can rearrange the DRD and drill into a decision to edit its table (dmn-js' table icon on the decision, or the outline); the back arrow returns to the DRD. **Simulate** evaluates the open table with inputs at the bottom of the window; on a DRD with several decisions it asks which one. On **Done** (or Esc), any changes are reflected back in the slide thumbnail. Ideal for workshops, trainings, and collaborative sessions.
+Embeds an interactive DMN modeler for live editing. A thumbnail of the DRD is shown in the slide; clicking **Open** opens the model in a window over the slide where you can rearrange the DRD and drill into a decision to edit its table (dmn-js' table icon on the decision, or the outline); the back arrow returns to the DRD. **Simulate** evaluates the open table with its inputs in the data pill bottom-left; on a DRD with several decisions the pill asks which one. On **Done** (or Esc), any changes are reflected back in the slide thumbnail. Ideal for workshops, trainings, and collaborative sessions.
 
 ```vue
 <DmnModeler

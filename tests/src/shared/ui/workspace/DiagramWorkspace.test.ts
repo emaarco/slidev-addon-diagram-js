@@ -311,22 +311,6 @@ describe('DiagramWorkspace.vue', () => {
       expect(pressedMode()).toBe('Simulate')
     })
 
-    it('shows the panel only in the mode it belongs to', async () => {
-      withModes('model', 'path')
-      wrapper = mount(DiagramWorkspace, {
-        attachTo: document.body,
-        props: { open: true, notation, source: SOURCE, file: new DiagramFile('/board.storm', 'storm'), hasPanel: true, panelMode: 'path' },
-        slots: { panel: '<p class="the-panel">controls</p>' },
-      })
-      await flushPromises()
-      const dock = () => document.body.querySelector<HTMLElement>('.workspace-panel-dock')!
-
-      expect(dock().style.display).toBe('none')
-      modeButtons()[1].click()
-      await flushPromises()
-      expect(dock().style.display).toBe('')
-      expect(dock().querySelector('.the-panel')).not.toBeNull()
-    })
   })
 
   it('goes back where the session can, and only then offers it', async () => {

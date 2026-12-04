@@ -4,12 +4,9 @@
     class="diagram-modeler"
     :frame="props.frame"
     :theme="props.theme"
-    :style="{ width: props.width, height: $slots.panel ? undefined : props.height }"
+    :style="{ width: props.width, height: props.height }"
   >
-    <!-- Above the preview, on the tile only: e.g. a form the tile's own controls sit in. -->
-    <slot name="top" />
-    <!-- With a panel the height is the preview's, and the panel adds its own below. -->
-    <div class="diagram-modeler-preview" :style="{ height: $slots.panel ? props.height : '100%' }">
+    <div class="diagram-modeler-preview">
       <LiveDiagram
         v-if="previewNotation.rendering === 'live'"
         :notation="previewNotation"
@@ -49,13 +46,7 @@
       <slot name="data" placement="tile" :mode="props.openMode ?? 'model'" />
     </div>
 
-    <!-- A strip below the preview, e.g. simulation controls. It moves into the workspace while that is open. -->
-    <Teleport v-if="$slots.panel" defer :to="panelHost" :disabled="!isWorkspaceOpen || !panelHost">
-      <slot name="panel" :inWorkspace="isWorkspaceOpen" />
-    </Teleport>
-
     <DiagramWorkspace
-      ref="workspaceRef"
       :open="isWorkspaceOpen"
       :notation="props.notation"
       :source="workspaceSource"
@@ -65,15 +56,9 @@
       :windowClass="props.workspaceClass"
       :modelerStyles="props.modelerStyles"
       :propertiesPanelOpen="props.propertiesPanelOpen"
-      :hasPanel="!!$slots.panel || !!$slots.workspacePanel"
       :openMode="props.openMode"
-      :panelMode="props.panelMode"
       @done="closeWorkspace"
     >
-      <!-- The window's own panel: controls that exist only there (a decision's inputs in Simulate). -->
-      <template v-if="$slots.workspacePanel" #panel>
-        <slot name="workspacePanel" />
-      </template>
       <template v-if="$slots.data" #data="{ mode }">
         <slot name="data" placement="workspace" :mode="mode" />
       </template>
@@ -113,8 +98,6 @@ const props = withDefaults(defineProps<{
   workspaceClass?: string | Record<string, boolean>
   // The mode Open starts the workspace in (the slide's: Path, Simulate), when the session offers it.
   openMode?: WorkspaceMode
-  // The mode the panel and workspacePanel slots belong to: the workspace shows them only while that mode runs.
-  panelMode?: WorkspaceMode
 }>(), {
   openable: true,
 })
@@ -128,8 +111,6 @@ const renderedSource = ref<string | null>(null)
 const workspaceSource = ref('')
 const isWorkspaceOpen = ref(false)
 const tileRef = ref<InstanceType<typeof DiagramTile> | null>(null)
-const workspaceRef = ref<InstanceType<typeof DiagramWorkspace> | null>(null)
-const panelHost = computed(() => workspaceRef.value?.panelHost ?? null)
 const file = new DiagramFile(props.filePath, props.notation.fileExtension)
 
 // With `save`, the tile holds edits that are not in its file; leaving the page then asks first (the browser's prompt).
@@ -180,6 +161,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', askBeforeLeaving))
 <style scoped>
 .diagram-modeler-preview {
   position: relative;
+  height: 100%;
 }
 
 .diagram-modeler-open-icon {

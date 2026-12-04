@@ -168,12 +168,6 @@
               @reveal="reveal"
               @hint="(id) => session?.hint(id)"
             />
-            <!-- The panel: the window's own (the slot), or a tile's panel that moves in while the window is open (the
-                 path simulation's controls). With a panelMode only while that mode runs. -->
-            <div v-if="props.hasPanel" v-show="showsPanel" class="workspace-panel-dock">
-              <div v-if="$slots.panel" class="workspace-panel-host"><slot name="panel" /></div>
-              <div ref="panelHostRef" class="workspace-panel-host"></div>
-            </div>
             <!-- Bottom-left, its left edge aligned with the palette above it: the Boundaries chip, then the data pill of
                  the running mode (the tile's `data` slot, which decides per mode). -->
             <div v-if="view === 'visual' && (overlay || $slots.data)" class="workspace-bottom-left">
@@ -286,12 +280,8 @@ const props = defineProps<{
   windowClass?: string | Record<string, boolean>
   modelerStyles?: string
   propertiesPanelOpen?: boolean
-  // The window shows a panel: its own `panel` slot, or a host the tile's panel slot moves into.
-  hasPanel?: boolean
   // The mode the window opens in, when the session offers it; else Model.
   openMode?: WorkspaceMode
-  // The mode the panel belongs to: the window shows it only while that mode runs. Without it, always.
-  panelMode?: WorkspaceMode
 }>()
 
 // Done hands back the edited source, or null when nothing changed.
@@ -300,7 +290,6 @@ const emit = defineEmits<{ done: [editedSource: string | null] }>()
 const canvasRef = ref<HTMLDivElement | null>(null)
 const propertiesRef = ref<HTMLDivElement | null>(null)
 const viewsRef = ref<HTMLDivElement | null>(null)
-const panelHostRef = ref<HTMLDivElement | null>(null)
 const moreRef = ref<HTMLDivElement | null>(null)
 const session = shallowRef<ModelerSession | null>(null)
 const revision = ref(0)
@@ -346,7 +335,6 @@ const showsZoom = computed(() => view.value === 'visual')
 const modes = computed<readonly WorkspaceMode[]>(() => session.value?.modes ?? [])
 const overlay = computed(() => session.value?.overlay ?? null)
 const canGoBack = computed(() => { void revision.value; return !!session.value?.canGoBack?.() })
-const showsPanel = computed(() => view.value === 'visual' && (!props.panelMode || mode.value === props.panelMode))
 // The outline opens right of the palette; over the source, which has none, at the left edge. The source then starts
 // right of it.
 const outlineLeft = computed(() => (view.value === 'source' ? ISLAND_GAP : paletteRight.value) + ISLAND_GAP)
@@ -719,8 +707,6 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 onUnmounted(close)
-
-defineExpose({ panelHost: panelHostRef })
 </script>
 
 <style>
@@ -1177,30 +1163,6 @@ defineExpose({ panelHost: panelHostRef })
 .diagram-workspace .workspace-canvas.is-covered,
 .diagram-workspace .workspace-canvas.is-covered * {
   visibility: hidden !important;
-}
-
-/* The panel: a floating card at the bottom centre, clear of the Boundaries chip on the left and the zoom on the right. */
-.diagram-workspace .workspace-panel-dock {
-  position: absolute;
-  left: 140px;
-  right: 180px;
-  bottom: 12px;
-  z-index: 20;
-  width: fit-content;
-  max-width: calc(100% - 320px);
-  margin-inline: auto;
-}
-
-.diagram-workspace .workspace-panel-host {
-  padding: 12px 16px;
-  background: var(--dj-raised);
-  border: 1px solid var(--dj-line);
-  border-radius: var(--dj-radius-md);
-  box-shadow: var(--dj-shadow-2);
-}
-
-.diagram-workspace .workspace-panel-host:empty {
-  display: none;
 }
 
 /* The bottom-left row of islands, from the palette's left edge to the zoom panel: the Boundaries chip at its natural

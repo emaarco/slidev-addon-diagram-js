@@ -205,40 +205,6 @@ describe('DiagramModeler.vue', () => {
     })
   })
 
-  describe('with a panel', () => {
-    const PANEL = { panel: `<template #panel="{ inWorkspace }"><p class="test-panel">{{ inWorkspace ? 'workspace' : 'preview' }}</p></template>` }
-
-    async function mountWithPanel() {
-      mockFetchSuccess()
-      mountModeler({ filePath: 'board.storm' }, staticNotation(), PANEL)
-      await flushPromises()
-    }
-
-    function panelHost(): HTMLElement | null {
-      return document.body.querySelector('.workspace-panel-host')
-    }
-
-    it('shows the panel below the preview, which keeps the height', async () => {
-      await mountWithPanel()
-
-      const panel = wrapper.find('.test-panel')
-      expect(panel.text()).toBe('preview')
-      expect(wrapper.find('.diagram-modeler-preview').attributes('style')).toContain('height: 500px')
-      expect((wrapper.element as HTMLElement).style.height).toBe('')
-    })
-
-    it('moves the panel into the workspace and back on close', async () => {
-      await mountWithPanel()
-
-      await openWorkspace()
-      expect(panelHost()?.querySelector('.test-panel')?.textContent).toBe('workspace')
-      expect(wrapper.find('.test-panel').exists()).toBe(false)
-
-      await done()
-      expect(wrapper.find('.test-panel').text()).toBe('preview')
-    })
-  })
-
   describe('with data', () => {
     const DATA = { data: `<template #data="{ placement, mode }"><p class="test-data">{{ placement }} {{ mode }}</p></template>` }
 

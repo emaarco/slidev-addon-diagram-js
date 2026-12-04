@@ -50,7 +50,7 @@ end users should mount it directly.
 | `bpmn/BpmnModeler.vue` | Live BPMN modeler; optional `engine` prop mounts a properties panel |
 | `dmn/DmnDrd.vue` | Static SVG rendering of the DRD (off-screen render, best for PDF export) |
 | `dmn/DmnTable.vue` | Renders a DMN decision table directly in the DOM |
-| `dmn/DmnSimulate.vue` | Renders a decision table with an input form; evaluates it with FEEL and highlights the matched rule (DMN's answer to BPMN token simulation) |
+| `dmn/DmnSimulate.vue` | Renders a decision table with a row of inputs under its header; evaluates it with FEEL and highlights the matched rule (DMN's answer to BPMN token simulation) |
 | `dmn/DmnModeler.vue` | Live DMN modeler; optional `engine` prop mounts a properties panel |
 | `team-topologies/TeamTopologies.vue` | Static SVG rendering of a Team Topologies document |
 | `team-topologies/TeamTopologiesModeler.vue` | Preview plus the Team Topologies modeler behind Open |
@@ -76,7 +76,7 @@ The row above the canvas also holds:
   token simulation (BPMN, editing locked while it runs; with `engine` + `scenariosFilePath` the scenarios' data decides
   the gateways) or evaluates the open decision table (DMN, on every edit); **Path** marks the path the data takes and
   follows every edit (BPMN). In Path and in Simulate with data the **data pill** sits bottom-left, the same pill as on
-  the tile (see [The data pill](#the-data-pill)); a decision's inputs show at the bottom of the canvas in Simulate.
+  the tile (see [The data pill](#the-data-pill)); a DMN decision's inputs sit in the same pill in Simulate.
 - **Back** (DMN): a DMN file opens on its requirement diagram (a file without one on its table). dmn-js' drill-down
   icon or the outline opens a decision's table, the arrow returns. Simulate on a diagram with one decision opens it,
   with several it asks which one.
@@ -115,6 +115,12 @@ runs. Tile and workspace share one state: a value set on the slide is there in t
 The result is the diagram: the marked path, and on a gateway that waits for a variable or cannot decide an amber
 marker whose tooltip says why (`Credit OK? needs orderTotal`). The token simulation's ▶ starts at once with the pill's
 scenario and values; on **No data** it runs as the plain click-through.
+
+`DmnSimulate` keeps its inputs in a row under the table's header instead, with Reset in the row's first cell and the
+result in the output column; only a required decision's own inputs (they have no column) and a broken hit policy go
+into the pill. The matched rule lights up as soon as every input has a value. In the workspace (Simulate on
+`DmnSimulate`, `DmnTable` and `DmnModeler`) every input of the open decision sits in the pill, which on a diagram with
+several decisions asks which one to simulate.
 
 ## Save
 
@@ -202,7 +208,7 @@ width (a wide diagram, the decision tables of `DmnTable` and `DmnSimulate`),
 `none` only drops the card. The bpmn.io watermark stays visible either way.
 
 **Accent, colours and font.** The addon ships neutral defaults and no brand. Its controls (Open, the
-data pill, `DmnSimulate`'s form, the workspace window with its toasts and dialogs) and the marked path
+data pill, `DmnSimulate`'s value row, the workspace window with its toasts and dialogs) and the marked path
 read a few variables. Set them on `:root`: the workspace is teleported to `<body>`, so a variable set on a slide
 element does not reach it.
 

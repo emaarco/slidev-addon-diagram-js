@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" id="Definitions_Dinner" name="Dinner" namespace="http://camunda.org/schema/1.0/dmn">
+  <decision id="Decision_Dish" name="Dish">
+    <informationRequirement id="InformationRequirement_Season">
+      <requiredInput href="#InputData_Season" />
+    </informationRequirement>
+    <informationRequirement id="InformationRequirement_Guests">
+      <requiredInput href="#InputData_Guests" />
+    </informationRequirement>
+    <decisionTable id="DecisionTable_Dish" hitPolicy="UNIQUE">
+      <input id="Input_Season" label="Season">
+        <inputExpression id="InputExpression_Season" typeRef="string">
+          <text>season</text>
+        </inputExpression>
+      </input>
+      <input id="Input_Guests" label="Number of Guests">
+        <inputExpression id="InputExpression_Guests" typeRef="integer">
+          <text>guestCount</text>
+        </inputExpression>
+      </input>
+      <output id="Output_Dish" label="Dish" name="desiredDish" typeRef="string" />
+      <rule id="Rule_Dish_1">
+        <inputEntry id="UnaryTests_Dish_1a"><text>"Fall"</text></inputEntry>
+        <inputEntry id="UnaryTests_Dish_1b"><text>&lt;= 8</text></inputEntry>
+        <outputEntry id="LiteralExpression_Dish_1"><text>"Spareribs"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Dish_2">
+        <inputEntry id="UnaryTests_Dish_2a"><text>"Winter"</text></inputEntry>
+        <inputEntry id="UnaryTests_Dish_2b"><text>&lt;= 8</text></inputEntry>
+        <outputEntry id="LiteralExpression_Dish_2"><text>"Roastbeef"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Dish_3">
+        <inputEntry id="UnaryTests_Dish_3a"><text>"Spring"</text></inputEntry>
+        <inputEntry id="UnaryTests_Dish_3b"><text>&lt;= 4</text></inputEntry>
+        <outputEntry id="LiteralExpression_Dish_3"><text>"Dry Aged Gourmet Steak"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Dish_4">
+        <inputEntry id="UnaryTests_Dish_4a"><text>"Spring"</text></inputEntry>
+        <inputEntry id="UnaryTests_Dish_4b"><text>[5..8]</text></inputEntry>
+        <outputEntry id="LiteralExpression_Dish_4"><text>"Steak"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Dish_5">
+        <inputEntry id="UnaryTests_Dish_5a"><text>"Fall","Winter","Spring"</text></inputEntry>
+        <inputEntry id="UnaryTests_Dish_5b"><text>&gt; 8</text></inputEntry>
+        <outputEntry id="LiteralExpression_Dish_5"><text>"Stew"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Dish_6">
+        <inputEntry id="UnaryTests_Dish_6a"><text>"Summer"</text></inputEntry>
+        <inputEntry id="UnaryTests_Dish_6b"><text></text></inputEntry>
+        <outputEntry id="LiteralExpression_Dish_6"><text>"Light Salad and a nice Steak"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="Decision_Beverages" name="Beverages">
+    <informationRequirement id="InformationRequirement_Dish">
+      <requiredDecision href="#Decision_Dish" />
+    </informationRequirement>
+    <informationRequirement id="InformationRequirement_Children">
+      <requiredInput href="#InputData_Children" />
+    </informationRequirement>
+    <decisionTable id="DecisionTable_Beverages" hitPolicy="COLLECT">
+      <input id="Input_Dish" label="Dish">
+        <inputExpression id="InputExpression_Dish" typeRef="string">
+          <text>desiredDish</text>
+        </inputExpression>
+      </input>
+      <input id="Input_Children" label="Guests with children">
+        <inputExpression id="InputExpression_Children" typeRef="boolean">
+          <text>guestsWithChildren</text>
+        </inputExpression>
+      </input>
+      <output id="Output_Beverages" label="Beverages" name="beverages" typeRef="string" />
+      <rule id="Rule_Bev_1">
+        <inputEntry id="UnaryTests_Bev_1a"><text>"Spareribs"</text></inputEntry>
+        <inputEntry id="UnaryTests_Bev_1b"><text></text></inputEntry>
+        <outputEntry id="LiteralExpression_Bev_1"><text>"Aecht Schlenkerla Rauchbier"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Bev_2">
+        <inputEntry id="UnaryTests_Bev_2a"><text>"Stew"</text></inputEntry>
+        <inputEntry id="UnaryTests_Bev_2b"><text></text></inputEntry>
+        <outputEntry id="LiteralExpression_Bev_2"><text>"Guinness"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Bev_3">
+        <inputEntry id="UnaryTests_Bev_3a"><text>"Roastbeef"</text></inputEntry>
+        <inputEntry id="UnaryTests_Bev_3b"><text></text></inputEntry>
+        <outputEntry id="LiteralExpression_Bev_3"><text>"Bordeaux"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Bev_4">
+        <inputEntry id="UnaryTests_Bev_4a"><text>"Steak","Dry Aged Gourmet Steak","Light Salad and a nice Steak"</text></inputEntry>
+        <inputEntry id="UnaryTests_Bev_4b"><text></text></inputEntry>
+        <outputEntry id="LiteralExpression_Bev_4"><text>"Pinot Noir"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Bev_5">
+        <inputEntry id="UnaryTests_Bev_5a"><text></text></inputEntry>
+        <inputEntry id="UnaryTests_Bev_5b"><text>true</text></inputEntry>
+        <outputEntry id="LiteralExpression_Bev_5"><text>"Apple Juice"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Bev_6">
+        <inputEntry id="UnaryTests_Bev_6a"><text></text></inputEntry>
+        <inputEntry id="UnaryTests_Bev_6b"><text></text></inputEntry>
+        <outputEntry id="LiteralExpression_Bev_6"><text>"Water"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <inputData id="InputData_Season" name="Season" />
+  <inputData id="InputData_Guests" name="Number of Guests" />
+  <inputData id="InputData_Children" name="Guests with children" />
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="DMNDiagram_Dinner">
+      <dmndi:DMNShape id="DMNShape_Beverages" dmnElementRef="Decision_Beverages">
+        <dc:Bounds height="80" width="180" x="250" y="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="DMNShape_Dish" dmnElementRef="Decision_Dish">
+        <dc:Bounds height="80" width="180" x="150" y="250" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="DMNShape_Season" dmnElementRef="InputData_Season">
+        <dc:Bounds height="45" width="125" x="80" y="420" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="DMNShape_Guests" dmnElementRef="InputData_Guests">
+        <dc:Bounds height="45" width="125" x="280" y="420" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="DMNShape_Children" dmnElementRef="InputData_Children">
+        <dc:Bounds height="45" width="125" x="480" y="268" />
+      </dmndi:DMNShape>
+      <dmndi:DMNEdge id="DMNEdge_Dish" dmnElementRef="InformationRequirement_Dish">
+        <di:waypoint x="240" y="250" />
+        <di:waypoint x="310" y="180" />
+        <di:waypoint x="310" y="160" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="DMNEdge_Children" dmnElementRef="InformationRequirement_Children">
+        <di:waypoint x="543" y="268" />
+        <di:waypoint x="370" y="180" />
+        <di:waypoint x="370" y="160" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="DMNEdge_Season" dmnElementRef="InformationRequirement_Season">
+        <di:waypoint x="143" y="420" />
+        <di:waypoint x="210" y="350" />
+        <di:waypoint x="210" y="330" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="DMNEdge_Guests" dmnElementRef="InformationRequirement_Guests">
+        <di:waypoint x="343" y="420" />
+        <di:waypoint x="270" y="350" />
+        <di:waypoint x="270" y="330" />
+      </dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

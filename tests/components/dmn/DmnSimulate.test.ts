@@ -52,12 +52,21 @@ function mockFetchFailure() {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
 }
 
-// Stands in for the rows dmn-js renders when it opens a decision table.
+// Stands in for the head and rows dmn-js renders when it opens a decision table.
 function renderFakeDecisionTable(container: HTMLElement) {
   container.innerHTML = `
     <div class="tjs-table-container">
       <div class="dmn-decision-table-container">
-        <table><tbody>${'<tr><td></td></tr>'.repeat(EXAMPLE_RULE_COUNT)}</tbody></table>
+        <table>
+          <thead><tr>
+            <th class="index-column hit-policy"></th>
+            <th class="input-cell" data-col-id="Input_Season"></th>
+            <th class="input-cell" data-col-id="Input_GuestCount"></th>
+            <th class="output-cell"></th>
+            <th class="annotation"></th>
+          </tr></thead>
+          <tbody>${'<tr><td></td></tr>'.repeat(EXAMPLE_RULE_COUNT)}</tbody>
+        </table>
       </div>
     </div>`
 }
@@ -87,15 +96,25 @@ async function enterSlide() {
   await settle()
 }
 
-async function fillInputs(wrapper: VueWrapper, season: string, guests: string) {
-  await wrapper.find('.sim-field input[type="text"]').setValue(season)
-  await wrapper.find('.sim-field input[type="number"]').setValue(guests)
+// The value row under the table's header, added to the tile's table.
+function valueRow(wrapper: VueWrapper): HTMLElement | null {
+  return wrapper.element.querySelector('.decision-value-row')
 }
 
-async function simulate(wrapper: VueWrapper, season: string, guests: string) {
-  await fillInputs(wrapper, season, guests)
-  await wrapper.find('form').trigger('submit')
-  await flushPromises()
+async function fillInputs(wrapper: VueWrapper, season: string, guests: string) {
+  const row = valueRow(wrapper)!
+  const select = row.querySelector<HTMLInputElement>('input[name="Season"]')!
+  select.value = season
+  select.dispatchEvent(new Event('input'))
+  const number = row.querySelector<HTMLInputElement>('input[name="Number of Guests"]')!
+  number.value = guests
+  number.dispatchEvent(new Event('input'))
+  await settle()
+}
+
+// The output column's cell in the value row: the result once every input has a value.
+function resultCell(root: ParentNode): string | null {
+  return root.querySelector('.decision-value-result')?.textContent ?? null
 }
 
 function ruleRowClasses(wrapper: VueWrapper): string[][] {
@@ -147,7 +166,7 @@ describe('DmnSimulate.vue', () => {
     const wrapper = mountSimulate()
 
     expect(wrapper.text()).toContain('Loading DMN diagram...')
-    expect(wrapper.find('form').exists()).toBe(false)
+    expect(valueRow(wrapper)).toBeNull()
   })
 
   it('renders the decision table into the table wrapper', async () => {
@@ -161,79 +180,66 @@ describe('DmnSimulate.vue', () => {
     expect(wrapper.findAll('tbody tr')).toHaveLength(EXAMPLE_RULE_COUNT)
   })
 
-  it('derives one input control per decision-table input from the parsed model', async () => {
+  it('puts a value row under the table\'s header: a control per input, Reset in the index cell, no form or pill', async () => {
     mockFetch()
     const wrapper = mountSimulate()
     await settle()
 
-    expect(wrapper.findAll('.sim-field label').map(label => label.text())).toEqual(['Season', 'Number of Guests'])
-    expect(wrapper.find('.sim-field input[type="number"]').attributes('placeholder')).toBe('integer')
+    const row = valueRow(wrapper)!
+    expect(row.previousElementSibling?.querySelector('[data-col-id="Input_Season"]')).not.toBeNull()
+    expect([...row.querySelectorAll('input')].map(control => control.getAttribute('name'))).toEqual(['Season', 'Number of Guests'])
+    const season = row.querySelector('input[name="Season"]')!
+    expect([...row.querySelectorAll(`datalist#${season.getAttribute('list')} option`)].map(option => option.getAttribute('value'))).toEqual(['Fall', 'Winter', 'Spring'])
+    expect(row.querySelector('.index-column .decision-value-reset')).not.toBeNull()
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.find('.data-pill-anchor').exists()).toBe(false)
   })
 
-  it('suggests the listed values of an input and evaluates a value outside them', async () => {
-    mockFetch()
-    const wrapper = mountSimulate()
-    await settle()
-    const seasonInput = wrapper.find('.sim-field input[type="text"]')
-
-    const suggestions = wrapper.find(`datalist#${seasonInput.attributes('list')}`).findAll('option')
-    expect(suggestions.map(option => option.attributes('value'))).toEqual(['Fall', 'Winter', 'Spring'])
-
-    await simulate(wrapper, 'Summer', '6')
-
-    expect(wrapper.find('.sim-result').text()).toContain('no matching rule')
-  })
-
-  it('simulates with empty inputs, which count as no value', async () => {
+  it('marks nothing until every input has a value', async () => {
     mockFetch(catchAllSeasonXml)
     const wrapper = mountSimulate()
     await settle()
-    expect(wrapper.find('button.sim-run').attributes('title')).toBe('Run the simulation (an empty input counts as no value)')
 
-    await wrapper.find('.sim-field input[type="number"]').setValue('6')
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
+    await fillInputs(wrapper, '', '6')
 
-    expect(wrapper.find('.sim-result').text()).toContain('Dish = Stew')
-  })
-
-  it('evaluates the decision and shows the matched output', async () => {
-    mockFetch()
-    const wrapper = mountSimulate()
-    await settle()
-
-    await simulate(wrapper, 'Fall', '8')
-
-    const result = wrapper.find('.sim-result')
-    expect(result.text()).toContain('Dish = Spareribs')
-    expect(result.text()).toContain('Rule 1')
-    expect(result.classes()).not.toContain('sim-result--miss')
-  })
-
-  it('highlights the reported rule in the table', async () => {
-    mockFetch()
-    const wrapper = mountSimulate()
-    await settle()
-
-    await simulate(wrapper, 'Spring', '6')
-
-    expect(ruleRowClasses(wrapper)).toEqual([[], [], ['sim-match']])
-  })
-
-  it('reports a miss when no rule matches', async () => {
-    mockFetch()
-    const wrapper = mountSimulate()
-    await settle()
-
-    await simulate(wrapper, 'Winter', '20')
-
-    const result = wrapper.find('.sim-result')
-    expect(result.classes()).toContain('sim-result--miss')
-    expect(result.text()).toContain('no matching rule')
+    expect(resultCell(wrapper.element)).toBeNull()
     expect(ruleRowClasses(wrapper)).toEqual([[], [], []])
   })
 
-  it('shows a broken hit policy as a warning text', async () => {
+  it('evaluates as soon as every input has a value: the output in the value row, the reported rule highlighted', async () => {
+    mockFetch()
+    const wrapper = mountSimulate()
+    await settle()
+
+    await fillInputs(wrapper, 'Spring', '6')
+
+    expect(resultCell(wrapper.element)).toBe('Stew')
+    expect(ruleRowClasses(wrapper)).toEqual([[], [], ['sim-match']])
+  })
+
+  it('takes a value none of the rules tests for, so a catch-all rule can be shown', async () => {
+    mockFetch(catchAllSeasonXml)
+    const wrapper = mountSimulate()
+    await settle()
+
+    await fillInputs(wrapper, 'Summer', '6')
+
+    expect(resultCell(wrapper.element)).toBe('Stew')
+    expect(ruleRowClasses(wrapper)).toEqual([[], [], ['sim-match']])
+  })
+
+  it('shows a dash and no rule when nothing matches', async () => {
+    mockFetch()
+    const wrapper = mountSimulate()
+    await settle()
+
+    await fillInputs(wrapper, 'Winter', '20')
+
+    expect(resultCell(wrapper.element)).toBe('–')
+    expect(ruleRowClasses(wrapper)).toEqual([[], [], []])
+  })
+
+  it('shows a broken hit policy in the data pill', async () => {
     const overlappingUniqueXml = exampleXml
       .replace('hitPolicy="FIRST"', 'hitPolicy="UNIQUE"')
       .replace('<text>"Spring"</text>', '<text>"Fall"</text>')
@@ -241,45 +247,45 @@ describe('DmnSimulate.vue', () => {
     const wrapper = mountSimulate()
     await settle()
 
-    await simulate(wrapper, 'Fall', '6')
+    await fillInputs(wrapper, 'Fall', '6')
 
-    expect(wrapper.find('.sim-violation').text())
-      .toBe('⚠ UNIQUE hit policy violated: 2 rules matched (expected at most one)')
+    expect(wrapper.find('.data-pill-notice').text()).toBe('UNIQUE hit policy violated: 2 rules matched (expected at most one)')
   })
 
-  it('clears a result as soon as an input changes', async () => {
+  it('evaluates again on every change', async () => {
     mockFetch()
     const wrapper = mountSimulate()
     await settle()
-    await simulate(wrapper, 'Fall', '8')
+    await fillInputs(wrapper, 'Fall', '8')
+    expect(ruleRowClasses(wrapper)).toEqual([['sim-match'], [], []])
 
-    await wrapper.find('.sim-field input[type="number"]').setValue('9')
+    await fillInputs(wrapper, 'Fall', '9')
 
-    expect(wrapper.find('.sim-result').exists()).toBe(false)
+    expect(resultCell(wrapper.element)).toBe('–')
     expect(ruleRowClasses(wrapper)).toEqual([[], [], []])
   })
 
-  it('resets the inputs, the result and the highlighted rules', async () => {
+  it('resets the values and the highlighted rules', async () => {
     mockFetch()
     const wrapper = mountSimulate()
     await settle()
-    await simulate(wrapper, 'Fall', '8')
+    await fillInputs(wrapper, 'Fall', '8')
 
-    await wrapper.find('button.sim-reset').trigger('click')
+    valueRow(wrapper)!.querySelector<HTMLButtonElement>('.decision-value-reset')!.click()
+    await settle()
 
-    expect(wrapper.find('.sim-result').exists()).toBe(false)
-    expect(wrapper.findAll('.sim-field input').map(input => (input.element as HTMLInputElement).value)).toEqual(['', ''])
+    expect([...valueRow(wrapper)!.querySelectorAll<HTMLInputElement>('input')].map(control => control.value)).toEqual(['', ''])
     expect(ruleRowClasses(wrapper)).toEqual([[], [], []])
   })
 
-  it('shows an error and no form when the decision table cannot be found', async () => {
+  it('shows an error and no value row when the decision table cannot be found', async () => {
     viewer.getViews.mockReturnValue([{ type: 'drd' }])
     mockFetch()
     const wrapper = mountSimulate()
     await settle()
 
     expect(wrapper.text()).toContain('Failed to load DMN')
-    expect(wrapper.find('form').exists()).toBe(false)
+    expect(valueRow(wrapper)).toBeNull()
   })
 
   it('shows an error when the file cannot be fetched', async () => {
@@ -299,7 +305,7 @@ describe('DmnSimulate.vue', () => {
     await enterSlide()
 
     expect(wrapper.text()).not.toContain('Failed to load DMN')
-    expect(wrapper.findAll('.sim-field')).toHaveLength(2)
+    expect(valueRow(wrapper)!.querySelectorAll('input')).toHaveLength(2)
     expect(viewer.open).toHaveBeenCalledWith(TABLE_VIEW)
   })
 
@@ -332,7 +338,7 @@ describe('DmnSimulate.vue', () => {
 
     await enterSlide()
 
-    expect((wrapper.find('.sim-field input[type="text"]').element as HTMLInputElement).value).toBe('Fall')
+    expect(valueRow(wrapper)!.querySelector<HTMLInputElement>('input[name="Season"]')!.value).toBe('Fall')
   })
 
   it('applies the font size and height to the table wrapper', async () => {
@@ -341,7 +347,7 @@ describe('DmnSimulate.vue', () => {
     const element = wrapper.find('div.dmn-table-wrapper').element as HTMLElement
 
     expect(element.style.getPropertyValue('--dmn-table-font-size')).toBe('14px')
-    expect(wrapper.find<HTMLElement>('.diagram-modeler-preview').element.style.height).toBe('300px')
+    expect(element.style.height).toBe('300px')
   })
 
   it('hides the "View DRD" button and annotations by default', () => {
@@ -366,11 +372,11 @@ describe('DmnSimulate.vue', () => {
     expect(mountSimulate().find('.dmn-simulate').classes()).not.toContain('dmn-theme-dark')
   })
 
-  it('follows the deck into the dark theme and keeps the simulated result', async () => {
+  it('follows the deck into the dark theme and keeps the values and the result', async () => {
     mockFetch()
     const wrapper = mountSimulate()
     await settle()
-    await simulate(wrapper, 'Spring', '6')
+    await fillInputs(wrapper, 'Spring', '6')
 
     document.documentElement.classList.add('dark')
     await nextTick()
@@ -379,7 +385,8 @@ describe('DmnSimulate.vue', () => {
     expect(wrapper.find('.dmn-simulate').classes()).toContain('dmn-theme-dark')
     expect(MockDmnViewer).toHaveBeenCalledTimes(2)
     expect(MockDmnViewer.mock.calls[1][0].drd.drdRenderer).toMatchObject({ defaultStrokeColor: '#e6e6e6' })
-    expect(wrapper.find('.sim-result').text()).toContain('Rule 3')
+    expect(valueRow(wrapper)!.querySelector<HTMLInputElement>('input[name="Season"]')!.value).toBe('Spring')
+    expect(resultCell(wrapper.element)).toBe('Stew')
     expect(ruleRowClasses(wrapper)).toEqual([[], [], ['sim-match']])
   })
 
@@ -387,6 +394,51 @@ describe('DmnSimulate.vue', () => {
     mockFetch()
 
     expect(mountSimulate({ theme: 'dark' }).find('.dmn-simulate').classes()).toContain('dmn-theme-dark')
+  })
+
+  describe('with a required decision', () => {
+    const dinnerXml = readFileSync(resolve(process.cwd(), 'public/dinner.dmn'), 'utf-8')
+    const BEVERAGES_VIEW = { type: 'decisionTable', element: { id: 'Decision_Beverages' } }
+
+    beforeEach(() => {
+      viewer.getViews.mockReturnValue([TABLE_VIEW, BEVERAGES_VIEW])
+      MockDmnViewer.mockImplementation(function ({ container }: { container: HTMLElement }) {
+        viewer.open.mockImplementation(async () => {
+          container.innerHTML = `
+            <div class="dmn-decision-table-container"><table>
+              <thead><tr>
+                <th class="index-column"></th>
+                <th class="input-cell" data-col-id="Input_Dish"></th>
+                <th class="input-cell" data-col-id="Input_Children"></th>
+                <th class="output-cell"></th>
+              </tr></thead>
+              <tbody><tr><td></td></tr></tbody>
+            </table></div>`
+        })
+        return viewer
+      })
+    })
+
+    it('shows the required decision\'s answer in its column, and its own inputs in the data pill', async () => {
+      mockFetch(dinnerXml)
+      const wrapper = mountSimulate({ decisionId: 'Decision_Beverages' })
+      await settle()
+
+      const row = valueRow(wrapper)!
+      expect([...row.querySelectorAll('input')].map(control => control.getAttribute('name'))).toEqual(['guestsWithChildren'])
+      expect([...wrapper.element.querySelectorAll('.data-pill-var')].map(field => field.getAttribute('data-name'))).toEqual(['season', 'guestCount'])
+
+      const season = wrapper.element.querySelector<HTMLInputElement>('.data-pill input[name="season"]')!
+      season.value = 'Winter'
+      season.dispatchEvent(new Event('input'))
+      const guests = wrapper.element.querySelector<HTMLInputElement>('.data-pill input[name="guestCount"]')!
+      guests.value = '6'
+      guests.dispatchEvent(new Event('input'))
+      await settle()
+
+      expect(row.querySelector('.decision-value-answer')!.textContent).toBe('Roastbeef')
+      expect(row.querySelector('.decision-value-answer')!.getAttribute('title')).toBe('From Dish')
+    })
   })
 
   describe('Open', () => {
@@ -401,11 +453,11 @@ describe('DmnSimulate.vue', () => {
       expect(wrapper.find('button[title="Open"]').exists()).toBe(true)
     })
 
-    it('opens the dmn-js editor on the same table in Simulate, with the tile\'s values', async () => {
+    it('opens the dmn-js editor on the same table in Simulate, with the tile\'s values in the data pill', async () => {
       mockFetch()
       const wrapper = mountSimulate({ decisionId: 'Decision_Dish' })
       await settle()
-      await simulate(wrapper, 'Fall', '8')
+      await fillInputs(wrapper, 'Fall', '8')
 
       await openWorkspace()
 
@@ -413,9 +465,8 @@ describe('DmnSimulate.vue', () => {
       expect(modeler.importXML).toHaveBeenCalledWith(exampleXml)
       const modes = [...document.body.querySelectorAll('.workspace-modes button')]
       expect(modes.map(mode => [mode.textContent, mode.getAttribute('aria-pressed')])).toEqual([['Model', 'false'], ['Simulate', 'true']])
-      const panel = document.body.querySelector('.diagram-workspace .decision-workspace-panel')!
-      expect([...panel.querySelectorAll<HTMLInputElement>('.sim-field input')].map(input => input.value)).toEqual(['Fall', '8'])
-      expect(panel.querySelector('.sim-result')!.textContent).toContain('Dish = Spareribs')
+      const pill = document.body.querySelector('.diagram-workspace .workspace-bottom-left .data-pill--workspace')!
+      expect([...pill.querySelectorAll<HTMLInputElement>('input')].map(control => control.value)).toEqual(['Fall', '8'])
       expect([...workspace()!.querySelectorAll('tbody tr')].map(row => row.className)).toEqual(['sim-match', '', ''])
     })
 
@@ -426,18 +477,18 @@ describe('DmnSimulate.vue', () => {
       await fillInputs(wrapper, 'Fall', '8')
       await openWorkspace()
 
-      modeler.saveXML.mockResolvedValue({ xml: exampleXml.replace('"Spareribs"', '"Goulash"') })
+      modeler.saveXML.mockResolvedValue({ xml: exampleXml.replace('<text>"Fall"</text>', '<text>"Summer"</text>') })
       tableEdited()
       await settle()
 
-      expect(workspace()!.querySelector('.sim-result')!.textContent).toContain('Dish = Goulash')
+      expect([...workspace()!.querySelectorAll('tbody tr')].map(row => row.className)).toEqual(['', '', ''])
     })
 
     it('hands the edited table back to the tile on Done, which simulates it', async () => {
       mockFetch()
       const wrapper = mountSimulate()
       await settle()
-      await simulate(wrapper, 'Fall', '8')
+      await fillInputs(wrapper, 'Fall', '8')
       await openWorkspace()
       const editedXml = exampleXml.replace('"Spareribs"', '"Goulash"')
       modeler.saveXML.mockResolvedValue({ xml: editedXml })
@@ -449,24 +500,24 @@ describe('DmnSimulate.vue', () => {
 
       expect(workspace()).toBeNull()
       expect(viewer.importXML).toHaveBeenLastCalledWith(editedXml)
-      expect(wrapper.find('.sim-result').text()).toContain('Dish = Goulash')
+      expect(resultCell(wrapper.element)).toBe('Goulash')
     })
 
-    it('takes a value changed in the workspace back to the tile, without the old result', async () => {
+    it('takes a value changed in the workspace back to the tile', async () => {
       mockFetch()
       const wrapper = mountSimulate()
       await settle()
-      await simulate(wrapper, 'Fall', '8')
+      await fillInputs(wrapper, 'Fall', '8')
       await openWorkspace()
 
-      const season = document.body.querySelector<HTMLInputElement>('.decision-workspace-panel .sim-field input[type="text"]')!
+      const season = document.body.querySelector<HTMLInputElement>('.diagram-workspace .data-pill input[name="Season"]')!
       season.value = 'Winter'
       season.dispatchEvent(new Event('input'))
       document.body.querySelector<HTMLButtonElement>('button[title="Back to the slide (Esc)"]')!.click()
       await settle()
 
-      expect((wrapper.find('.sim-field input[type="text"]').element as HTMLInputElement).value).toBe('Winter')
-      expect(wrapper.find('.sim-result').exists()).toBe(false)
+      expect(valueRow(wrapper)!.querySelector<HTMLInputElement>('input[name="Season"]')!.value).toBe('Winter')
+      expect(resultCell(wrapper.element)).toBe('Roastbeef')
     })
 
     it('puts the workspace on the dark table theme with theme="dark"', async () => {
