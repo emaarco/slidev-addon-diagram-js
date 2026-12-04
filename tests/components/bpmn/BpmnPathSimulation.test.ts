@@ -395,9 +395,11 @@ describe('BpmnPathSimulation.vue', () => {
       return wrapper
     }
 
-    it('opens a modeler with the path in the workspace and moves the controls into it', async () => {
+    it('opens a modeler in Path, with Model next to it, and moves the controls into it', async () => {
       await openWorkspace()
 
+      const modes = [...document.body.querySelectorAll('.workspace-modes button')]
+      expect(modes.map(mode => [mode.textContent, mode.getAttribute('aria-pressed')])).toEqual([['Model', 'false'], ['Path', 'true']])
       expect(bpmnJs.lastModeler().options.additionalModules).toEqual(['path-simulation'])
       expect(bpmnJs.lastModeler().options.dataSimulation).toEqual({ engine: 'zeebe' })
       expect(document.body.querySelector('.diagram-workspace .workspace-panel-host input[name="orderTotal"]')).not.toBeNull()

@@ -140,7 +140,7 @@ eyebrow: Bpmn-Token-Simulation
 accent: blue
 ---
 
-Plays an animated token through the process; Open runs it in a large window.
+Plays an animated token through the process; Open runs it in the workspace, with Model next to Simulate to edit it.
 
 | Prop | Type | Description |
 |---|---|---|
@@ -239,7 +239,7 @@ eyebrow: Bpmn-Modeler
 accent: blue
 ---
 
-`pathSimulation` on the modeler: **Open** it, change a condition, and the path follows.
+`pathSimulation` on the modeler: **Open** it, switch to **Path**, change a condition, and the path follows.
 
 <DiagramFrame padding="compact">
 <BpmnModeler bpmnFilePath="/bike-order.bpmn" engine="zeebe" pathSimulation scenariosFilePath="/bike-order.scenarios.json" :controls="['orderTotal', 'creditworthy', 'insurance']" :ranges="{ orderTotal: { max: 8000, step: 100 } }" height="220px" />
@@ -443,7 +443,7 @@ height: 225px
 fontSize: 9px
 ---
 
-Pick the inputs, run the decision, watch the matching rule light up.
+Pick the inputs, run the decision, watch the matching rule light up. **Open** it to change a rule and see the result follow.
 
 ---
 layout: content
@@ -460,7 +460,8 @@ Feed inputs in, evaluate them with FEEL, highlight the firing rule.
 | `decisionId` | string | Which decision to evaluate (default first found) |
 | `showDrdButton` | boolean | Add a View DRD button (default false) |
 | `showAnnotations` | boolean | Show the annotations column (default false) |
-| `fontSize` | string | Table font size (also `fullscreenFontSize`) |
+| `fontSize` | string | Table font size |
+| `save` | boolean | Save the edited table from the workspace |
 
 `<DmnSimulate dmnFilePath="/example.dmn" height="300px" />`
 

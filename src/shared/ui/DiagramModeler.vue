@@ -6,6 +6,8 @@
     :theme="props.theme"
     :style="{ width: props.width, height: $slots.panel ? undefined : props.height }"
   >
+    <!-- Above the preview, on the tile only: e.g. a form the tile's own controls sit in. -->
+    <slot name="top" />
     <!-- With a panel the height is the preview's, and the panel adds its own below. -->
     <div class="diagram-modeler-preview" :style="{ height: $slots.panel ? props.height : '100%' }">
       <LiveDiagram
@@ -60,9 +62,16 @@
       :windowClass="props.workspaceClass"
       :modelerStyles="props.modelerStyles"
       :propertiesPanelOpen="props.propertiesPanelOpen"
-      :hasPanel="!!$slots.panel"
+      :hasPanel="!!$slots.panel || !!$slots.workspacePanel"
+      :openMode="props.openMode"
+      :panelMode="props.panelMode"
       @done="closeWorkspace"
-    />
+    >
+      <!-- The window's own panel: controls that exist only there (a decision's inputs in Simulate). -->
+      <template v-if="$slots.workspacePanel" #panel>
+        <slot name="workspacePanel" />
+      </template>
+    </DiagramWorkspace>
   </DiagramTile>
 </template>
 
@@ -70,7 +79,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { DiagramFile } from '../lib/DiagramFile'
 import type { DiagramThemeName } from '../lib/DiagramTheme'
-import type { ModelerNotation, PreviewNotation } from '../lib/notation'
+import type { ModelerNotation, PreviewNotation, WorkspaceMode } from '../lib/notation'
 import { TILE_INSET, type TileFrame } from '../lib/TileFrame'
 import DiagramTile from './DiagramTile.vue'
 import LiveDiagram from './LiveDiagram.vue'
@@ -96,9 +105,16 @@ const props = withDefaults(defineProps<{
   openable?: boolean
   // Classes for the workspace window, e.g. a notation's own dark theme.
   workspaceClass?: string | Record<string, boolean>
+  // The mode Open starts the workspace in (the slide's: Path, Simulate), when the session offers it.
+  openMode?: WorkspaceMode
+  // The mode the panel and workspacePanel slots belong to: the workspace shows them only while that mode runs.
+  panelMode?: WorkspaceMode
 }>(), {
   openable: true,
 })
+
+// Every source the tile has rendered: the file, then each edit handed back on Done.
+const emit = defineEmits<{ rendered: [source: string] }>()
 
 const previewNotation = computed(() => props.preview ?? (props.notation as ModelerNotation & PreviewNotation))
 const previewSource = ref<string | undefined>(props.filePath ? undefined : props.notation.blankSource)
@@ -132,6 +148,7 @@ function rememberRenderedSource(source: string): void {
   // The first render is what the tile started from: the file's text (the base of Save's conflict check) or the blank.
   file.loaded(source)
   renderedSource.value = source
+  emit('rendered', source)
   void tileRef.value?.shrinkToDrawnDiagram()
 }
 

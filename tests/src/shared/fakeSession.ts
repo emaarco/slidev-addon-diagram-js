@@ -1,7 +1,18 @@
 import { vi } from 'vitest'
-import type { ModelerSession } from '../../../src/shared/lib/notation'
+import type { CanvasOverlay, ModelerSession, WorkspaceMode } from '../../../src/shared/lib/notation'
 
-export type FakeSession = { [K in keyof Required<ModelerSession>]: ReturnType<typeof vi.fn> }
+// What only some sessions offer: modes, the way back, an overlay. A test adds them where it needs them.
+type OptionalPart = 'modes' | 'mode' | 'setMode' | 'canGoBack' | 'goBack' | 'overlay'
+type Mock = ReturnType<typeof vi.fn>
+
+export type FakeSession = { [K in Exclude<keyof Required<ModelerSession>, OptionalPart>]: Mock } & {
+  modes?: WorkspaceMode[]
+  mode?: Mock
+  setMode?: Mock
+  canGoBack?: Mock
+  goBack?: Mock
+  overlay?: CanvasOverlay
+}
 
 /** A ModelerSession that changed nothing, at 100 %, with no location of its own. */
 export function fakeSession(source = 'title Order Checkout'): FakeSession {

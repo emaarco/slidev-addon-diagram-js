@@ -1,21 +1,24 @@
 import BpmnModeler from 'bpmn-js/lib/Modeler'
 import tokenSimulationModeler from 'bpmn-js-token-simulation'
-import { PathSimulationModule } from '@emaarco/bpmn-js-data-simulation'
+import DataSimulationModule, { PathSimulationModule } from '@emaarco/bpmn-js-data-simulation'
 import { DiagramJsSession } from '../shared/lib/DiagramJsSession'
 import { DiagramTheme } from '../shared/lib/DiagramTheme'
-import type { ModelerContainers } from '../shared/lib/notation'
+import type { CanvasOverlay, ModelerContainers, WorkspaceMode } from '../shared/lib/notation'
 import { StaticSvgRenderer } from '../shared/lib/StaticSvgRenderer'
 import { BpmnDiagramNotation } from './BpmnDiagramNotation'
+import type { BpmnDataSimulationOptions } from './BpmnTokenSimulationNotation'
 import { DiagramPathSimulation } from './DiagramPathSimulation'
 import { type Engine, bpmnEngines } from './engines/bpmnEngines'
 import type { PathSimulationTarget } from './PathSimulationTarget'
+import { accentScopeColorsModule } from './tokenSimulationViewerModules'
 import { bpmnElementName } from './utils/bpmnElementName'
 import { BPMN_OUTLINE_GROUP_ORDER, bpmnOutlineGroup } from './utils/bpmnOutlineGroup'
 
 interface BpmnModelerPathOptions {
   // The expression language the conditions are read in.
   engine: Engine
-  // The diagram the path is marked on: the preview's viewer, the open modeler, or null once that is gone.
+  // The diagram the path is marked on: the preview's viewer, the open modeler while it is in Path, or null once
+  // that is gone.
   onTarget: (target: PathSimulationTarget | null, of: 'preview' | 'modeler') => void
   // Every edit in the modeler, so the path follows it.
   onModelChanged: () => void
@@ -26,13 +29,29 @@ export interface BpmnModelerOptions {
   tokenSimulation: boolean
   transactionBoundaries: boolean
   pathSimulation?: BpmnModelerPathOptions
+  // With tokenSimulation: the token simulation decides the gateways from the scenarios' data.
+  dataSimulation?: BpmnDataSimulationOptions
   maxScale?: number
 }
 
+// The token simulation's own switch fires this whenever it turns on or off (its toggle, `T` on the canvas).
+const TOKEN_SIMULATION_TOGGLED = 'tokenSimulation.toggleMode'
+
+/**
+ * A bpmn-js modeler in the workspace with its modes: Model, Simulate (the token simulation, editing locked while it
+ * runs) and Path (the path simulation marks the path the data takes and follows every edit).
+ */
 export class BpmnModelerSession extends DiagramJsSession {
+  readonly modes: readonly WorkspaceMode[]
+  readonly overlay?: CanvasOverlay
+  private currentMode: WorkspaceMode = 'model'
+  // Set while the session itself switches the token simulation, so its event is not taken for the user's.
+  private switchingTokenSimulation = false
+  private readonly pathTarget: DiagramPathSimulation | null
+
   private constructor(
     private readonly modeler: InstanceType<typeof BpmnModeler>,
-    options: BpmnModelerOptions,
+    private readonly options: BpmnModelerOptions,
   ) {
     const exportSource = async () => (await modeler.saveXML({ format: true })).xml ?? ''
     super(modeler as any, {
@@ -42,14 +61,19 @@ export class BpmnModelerSession extends DiagramJsSession {
       groupOrder: BPMN_OUTLINE_GROUP_ORDER,
       labelOf: bpmnElementName,
       maxScale: options.maxScale,
-      onDestroy: () => options.pathSimulation?.onTarget(null, 'modeler'),
     })
+    this.modes = (['model', options.tokenSimulation && 'simulate', options.pathSimulation && 'path'] as const)
+      .filter((mode): mode is WorkspaceMode => !!mode)
+    this.pathTarget = options.pathSimulation ? new DiagramPathSimulation(name => modeler.get(name)) : null
+    this.overlay = this.transactionBoundaries()
+    this.followTokenSimulation()
     const eventBus = modeler.get('eventBus') as any
     eventBus.on('commandStack.changed', () => options.pathSimulation?.onModelChanged())
   }
 
   static async open(source: string, containers: ModelerContainers, options: BpmnModelerOptions, theme = new DiagramTheme()): Promise<BpmnModelerSession> {
-    const modeler = new BpmnModeler(BpmnModelerSession.modelerConfig(containers, options, theme))
+    const scenarios = options.tokenSimulation && options.dataSimulation ? await options.dataSimulation.loadScenarios() : undefined
+    const modeler = new BpmnModeler(BpmnModelerSession.modelerConfig(containers, options, theme, scenarios))
     try {
       await modeler.importXML(source)
     } catch (err) {
@@ -59,21 +83,79 @@ export class BpmnModelerSession extends DiagramJsSession {
 
     const session = new BpmnModelerSession(modeler, options)
     session.fit()
-    if (options.transactionBoundaries) session.showTransactionBoundaries(options.engine)
-    options.pathSimulation?.onTarget(new DiagramPathSimulation(name => modeler.get(name)), 'modeler')
     return session
   }
 
-  private showTransactionBoundaries(engine?: Engine): void {
-    if (!engine || !bpmnEngines[engine].supportsTransactionBoundaries) {
-      console.warn('[BpmnModeler] transactionBoundaries requires engine="camunda7"; ignoring.')
-      return
-    }
-    const transactionBoundaries = this.modeler.get('transactionBoundaries') as any
-    transactionBoundaries.show()
+  mode(): WorkspaceMode {
+    return this.currentMode
   }
 
-  private static modelerConfig(containers: ModelerContainers, options: BpmnModelerOptions, theme: DiagramTheme): Record<string, unknown> {
+  setMode(mode: WorkspaceMode): void {
+    if (!this.modes.includes(mode) || mode === this.currentMode) return
+    if (this.currentMode === 'path') this.leavePath()
+    this.currentMode = mode
+    if (this.options.tokenSimulation) this.switchTokenSimulation(mode === 'simulate')
+    if (mode === 'path') this.options.pathSimulation?.onTarget(this.pathTarget, 'modeler')
+  }
+
+  override destroy(): void {
+    this.leavePath()
+    super.destroy()
+  }
+
+  // The path is no longer marked here: the controls go back to the tile.
+  private leavePath(): void {
+    if (this.currentMode !== 'path') return
+    this.pathTarget?.clear()
+    this.options.pathSimulation?.onTarget(null, 'modeler')
+  }
+
+  private switchTokenSimulation(active: boolean): void {
+    this.switchingTokenSimulation = true
+    try {
+      if (active) (this.modeler.get('selection') as any).select(null)
+      ;(this.modeler.get('toggleMode') as any).toggleMode(active)
+    } finally {
+      this.switchingTokenSimulation = false
+    }
+  }
+
+  // The plugin still switches itself with `T`: the mode follows it.
+  private followTokenSimulation(): void {
+    if (!this.options.tokenSimulation) return
+    const eventBus = this.modeler.get('eventBus') as any
+    eventBus.on(TOKEN_SIMULATION_TOGGLED, ({ active }: { active: boolean }) => {
+      if (this.switchingTokenSimulation) return
+      if (active === (this.currentMode === 'simulate')) return
+      this.leavePath()
+      this.currentMode = active ? 'simulate' : 'model'
+      this.emit('mode')
+    })
+  }
+
+  // The Camunda 7 transaction boundaries: shown when the window opens, the Boundaries chip hides and shows them.
+  private transactionBoundaries(): CanvasOverlay | undefined {
+    const { engine, transactionBoundaries } = this.options
+    if (!transactionBoundaries) return undefined
+    if (!engine || !bpmnEngines[engine].supportsTransactionBoundaries) {
+      console.warn('[BpmnModeler] transactionBoundaries requires engine="camunda7"; ignoring.')
+      return undefined
+    }
+    const boundaries = this.modeler.get('transactionBoundaries') as any
+    let shown = true
+    boundaries.show()
+    return {
+      label: 'Boundaries',
+      isShown: () => shown,
+      setShown: (show: boolean) => {
+        shown = show
+        if (show) boundaries.show()
+        else boundaries.hide()
+      },
+    }
+  }
+
+  private static modelerConfig(containers: ModelerContainers, options: BpmnModelerOptions, theme: DiagramTheme, scenarios: unknown): Record<string, unknown> {
     const config: Record<string, unknown> = { container: containers.canvas, bpmnRenderer: theme.rendererColors() }
     const additionalModules: any[] = []
 
@@ -83,10 +165,17 @@ export class BpmnModelerSession extends DiagramJsSession {
       additionalModules.push(...engine.additionalModules)
     }
     if (containers.propertiesPanel) config.propertiesPanel = { parent: containers.propertiesPanel }
-    if (options.tokenSimulation) additionalModules.push(tokenSimulationModeler)
+    if (options.tokenSimulation) additionalModules.push(tokenSimulationModeler, accentScopeColorsModule)
+    if (options.tokenSimulation && options.dataSimulation) {
+      // The data simulation brings the path simulation with it.
+      const engine = options.dataSimulation.engine
+      additionalModules.push(DataSimulationModule)
+      config.dataSimulation = { engine, scenarios }
+      config.moddleExtensions = { ...bpmnEngines[engine].moddleExtensions, ...config.moddleExtensions as object }
+    }
     if (options.pathSimulation) {
       additionalModules.push(PathSimulationModule)
-      config.dataSimulation = { engine: options.pathSimulation.engine }
+      config.dataSimulation = { ...config.dataSimulation as object, engine: options.pathSimulation.engine }
     }
     if (additionalModules.length) config.additionalModules = additionalModules
 

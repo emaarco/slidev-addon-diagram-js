@@ -3,8 +3,10 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
 vi.mock('bpmn-js/lib/Viewer', async () => ({ default: (await import('../../src/bpmn/fakeBpmnJs')).FakeBpmnViewer }))
+vi.mock('bpmn-js/lib/Modeler', async () => ({ default: (await import('../../src/bpmn/fakeBpmnJs')).FakeBpmnModeler }))
 vi.mock('bpmn-js-token-simulation/lib/viewer', () => ({ default: 'token-simulation-viewer' }))
-vi.mock('@emaarco/bpmn-js-data-simulation', () => ({ default: 'data-simulation' }))
+vi.mock('bpmn-js-token-simulation', () => ({ default: 'token-simulation-modeler' }))
+vi.mock('@emaarco/bpmn-js-data-simulation', () => ({ default: 'data-simulation', PathSimulationModule: 'path-simulation' }))
 vi.mock('../../../src/bpmn/engines/zeebe', () => ({
   zeebeEngine: { additionalModules: ['zeebe-module'], moddleExtensions: { zeebe: { name: 'zeebe' } }, supportsTransactionBoundaries: false },
 }))
@@ -220,18 +222,20 @@ describe('BpmnTokenSimulation.vue', () => {
       expect(button(OPEN)).toBeNull()
     })
 
-    it('runs the same simulation in a second viewer in the workspace when Open is clicked', async () => {
+    it('opens a modeler with the token simulation in Simulate when Open is clicked', async () => {
       mockFetchSuccess()
       await mountAndRender()
 
       await openWorkspace()
 
+      const modeler = bpmnJs.lastModeler()
       expect(workspace()).not.toBeNull()
-      expect(bpmnJs.viewers).toHaveLength(2)
-      expect(bpmnJs.lastViewer().options.container).toBe(document.body.querySelector('.diagram-workspace .workspace-canvas'))
-      expect(bpmnJs.lastViewer().options.additionalModules).toContain('token-simulation-viewer')
-      expect(bpmnJs.lastViewer().importXML).toHaveBeenCalledWith(BPMN_XML)
-      expect(bpmnJs.lastViewer().fittedViewbox()).toBeDefined()
+      expect(modeler.options.container).toBe(document.body.querySelector('.diagram-workspace .workspace-canvas'))
+      expect(modeler.options.additionalModules).toContain('token-simulation-modeler')
+      expect(modeler.importXML).toHaveBeenCalledWith(BPMN_XML)
+      expect(modeler.toggleMode.toggleMode).toHaveBeenLastCalledWith(true)
+      const modes = [...document.body.querySelectorAll('.workspace-modes button')]
+      expect(modes.map(mode => [mode.textContent, mode.getAttribute('aria-pressed')])).toEqual([['Model', 'false'], ['Simulate', 'true']])
     })
 
     it('draws the tile and the workspace dark with theme="dark"', async () => {
@@ -240,13 +244,12 @@ describe('BpmnTokenSimulation.vue', () => {
 
       await openWorkspace()
 
-      const [tileViewer, workspaceViewer] = bpmnJs.viewers
-      expect(tileViewer.options.bpmnRenderer).toMatchObject({ defaultStrokeColor: '#e6e6e6' })
-      expect(workspaceViewer.options.bpmnRenderer).toMatchObject({ defaultStrokeColor: '#e6e6e6' })
+      expect(bpmnJs.lastViewer().options.bpmnRenderer).toMatchObject({ defaultStrokeColor: '#e6e6e6' })
+      expect(bpmnJs.lastModeler().options.bpmnRenderer).toMatchObject({ defaultStrokeColor: '#e6e6e6' })
       expect(workspace()!.classList).toContain('diagram-theme-dark')
     })
 
-    it('hands nothing back on Done: the simulation edits nothing', async () => {
+    it('keeps the tile when nothing was edited', async () => {
       mockFetchSuccess()
       await mountAndRender()
       await openWorkspace()
@@ -254,8 +257,21 @@ describe('BpmnTokenSimulation.vue', () => {
       button(DONE)!.click()
       await settle()
 
-      expect(bpmnJs.viewers).toHaveLength(2)
+      expect(bpmnJs.viewers).toHaveLength(1)
       expect(bpmnJs.viewers[0].destroy).not.toHaveBeenCalled()
+    })
+
+    it('renders an edit made in Model on the tile after Done', async () => {
+      mockFetchSuccess()
+      await mountAndRender()
+      await openWorkspace()
+      bpmnJs.savedXml = '<definitions id="edited"></definitions>'
+      bpmnJs.lastModeler().fire('commandStack.changed')
+
+      button(DONE)!.click()
+      await settle()
+
+      expect(bpmnJs.lastViewer().importXML).toHaveBeenLastCalledWith('<definitions id="edited"></definitions>')
     })
 
     it('redraws the inline viewer dark when the deck turns dark', async () => {
@@ -279,28 +295,28 @@ describe('BpmnTokenSimulation.vue', () => {
       expect(wrapper.find('.bpmn-token-simulation').classes()).toContain('diagram-theme-dark')
     })
 
-    it('destroys only the workspace viewer on Done', async () => {
+    it('destroys only the workspace modeler on Done', async () => {
       mockFetchSuccess()
       await mountAndRender()
       await openWorkspace()
-      const [tileViewer, workspaceViewer] = bpmnJs.viewers
 
       button(DONE)!.click()
       await settle()
 
       expect(workspace()).toBeNull()
-      expect(workspaceViewer.destroy).toHaveBeenCalledOnce()
-      expect(tileViewer.destroy).not.toHaveBeenCalled()
+      expect(bpmnJs.lastModeler().destroy).toHaveBeenCalledOnce()
+      expect(bpmnJs.lastViewer().destroy).not.toHaveBeenCalled()
     })
 
-    it('destroys both viewers on unmount while the workspace is open', async () => {
+    it('destroys the viewer and the modeler on unmount while the workspace is open', async () => {
       mockFetchSuccess()
       const wrapper = await mountAndRender()
       await openWorkspace()
 
       wrapper.unmount()
 
-      expect(bpmnJs.viewers.map(viewer => viewer.destroy.mock.calls.length)).toEqual([1, 1])
+      expect(bpmnJs.lastViewer().destroy).toHaveBeenCalledOnce()
+      expect(bpmnJs.lastModeler().destroy).toHaveBeenCalledOnce()
       expect(workspace()).toBeNull()
     })
   })
@@ -347,7 +363,12 @@ describe('BpmnTokenSimulation.vue', () => {
 
       const scenarioFetches = fetchMock.mock.calls.filter(([url]) => url.endsWith('/test.scenarios.json'))
       expect(scenarioFetches).toHaveLength(1)
-      expect(bpmnJs.viewers.map(viewer => viewer.options.dataSimulation.scenarios)).toEqual([SCENARIOS, SCENARIOS])
+      expect(bpmnJs.lastViewer().options.dataSimulation.scenarios).toEqual(SCENARIOS)
+      expect(bpmnJs.lastModeler().options).toMatchObject({
+        additionalModules: expect.arrayContaining(['token-simulation-modeler', 'data-simulation']),
+        moddleExtensions: { zeebe: { name: 'zeebe' } },
+        dataSimulation: { engine: 'zeebe', scenarios: SCENARIOS },
+      })
     })
 
     it('shows an error when the scenarios cannot be fetched', async () => {

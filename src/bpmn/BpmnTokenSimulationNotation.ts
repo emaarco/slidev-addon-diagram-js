@@ -4,15 +4,18 @@ import type { DiagramTheme } from '../shared/lib/DiagramTheme'
 import type { LiveNotation } from '../shared/lib/notation'
 import { BpmnSimulationViewer } from './BpmnSimulationViewer'
 import { type Engine, bpmnEngines } from './engines/bpmnEngines'
-import { silencedNotificationsModule, tokenSimulationViewerModules } from './tokenSimulationViewerModules'
+import { accentScopeColorsModule, silencedNotificationsModule, tokenSimulationViewerModules } from './tokenSimulationViewerModules'
+
+// The data simulation: the engine reads the conditions and io mappings, the scenarios feed the start.
+export interface BpmnDataSimulationOptions {
+  engine: Engine
+  loadScenarios: () => Promise<unknown>
+}
 
 export interface BpmnTokenSimulationOptions {
   maxScale?: number
   theme?: DiagramTheme
-  dataSimulation?: {
-    engine: Engine
-    loadScenarios: () => Promise<unknown>
-  }
+  dataSimulation?: BpmnDataSimulationOptions
 }
 
 export class BpmnTokenSimulationNotation implements LiveNotation {
@@ -32,7 +35,7 @@ export class BpmnTokenSimulationNotation implements LiveNotation {
 
     return {
       bpmnRenderer,
-      additionalModules: [tokenSimulationViewer, DataSimulationModule, silencedNotificationsModule],
+      additionalModules: [tokenSimulationViewer, DataSimulationModule, silencedNotificationsModule, accentScopeColorsModule],
       moddleExtensions: bpmnEngines[dataSimulation.engine].moddleExtensions,
       dataSimulation: { engine: dataSimulation.engine, scenarios: await dataSimulation.loadScenarios() },
     }

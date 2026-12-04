@@ -20,7 +20,7 @@
           </span>
         </div>
 
-        <!-- The row's order: outline · location · gap · source · Properties · More · divider · Save · Done. -->
+        <!-- The row's order: outline · back · location · gap · modes · source · Properties · More · divider · Save · Done. -->
         <div class="workspace-locrow">
           <button
             type="button"
@@ -32,6 +32,9 @@
           >
             <WorkspaceIcon name="list-tree" :size="16" />
           </button>
+          <button v-if="canGoBack" type="button" class="workspace-tool workspace-tool--icon" title="Back" @click="goBack">
+            <WorkspaceIcon name="arrow-left" :size="16" />
+          </button>
           <div class="workspace-location" aria-label="Location">
             <template v-for="(step, index) in locationSteps" :key="index">
               <WorkspaceIcon v-if="index > 0" name="chevron-right" :size="12" />
@@ -40,6 +43,17 @@
           </div>
           <span class="workspace-spacer"></span>
 
+          <div v-if="modes.length > 1" class="workspace-modes" role="group" aria-label="Mode">
+            <button
+              v-for="option in modes"
+              :key="option"
+              type="button"
+              :aria-pressed="mode === option"
+              @click="switchMode(option)"
+            >
+              <WorkspaceIcon :name="MODE_ICONS[option]" :size="14" />{{ MODE_LABELS[option] }}
+            </button>
+          </div>
           <button
             type="button"
             class="workspace-tool"
@@ -154,8 +168,21 @@
               @reveal="reveal"
               @hint="(id) => session?.hint(id)"
             />
-            <!-- A tile's panel slot (the path simulation's controls) moves in here while the window is open. -->
-            <div v-if="props.hasPanel" v-show="view === 'visual'" ref="panelHostRef" class="workspace-panel-host"></div>
+            <!-- The panel: the window's own (the slot), or a tile's panel that moves in while the window is open (the
+                 path simulation's controls). With a panelMode only while that mode runs. -->
+            <div v-if="props.hasPanel" v-show="showsPanel" class="workspace-panel-dock">
+              <div v-if="$slots.panel" class="workspace-panel-host"><slot name="panel" /></div>
+              <div ref="panelHostRef" class="workspace-panel-host"></div>
+            </div>
+            <button
+              v-if="overlay && view === 'visual'"
+              type="button"
+              class="workspace-chip"
+              :aria-pressed="isOverlayShown"
+              @click="toggleOverlay"
+            >
+              <WorkspaceIcon name="layers" :size="14" />{{ overlay.label }}
+            </button>
             <div v-if="showsZoom && zoomLevel !== null" class="workspace-zoom" role="group" aria-label="Zoom">
               <button type="button" title="Zoom out" :aria-disabled="zoomLevel <= ZOOM_STEPS[0]" @click="zoomBy(-1)">
                 <WorkspaceIcon name="minus" :size="14" />
@@ -211,7 +238,8 @@ import { DiagramExport } from '../../lib/DiagramExport'
 import { DiagramFile } from '../../lib/DiagramFile'
 import { DiagramSaving } from '../../lib/DiagramSaving'
 import type { DiagramThemeName } from '../../lib/DiagramTheme'
-import type { LocationStep, ModelerNotation, ModelerSession, OutlineEntry, SessionChange } from '../../lib/notation'
+import type { LucideIconName } from '../../lib/lucideIcons'
+import type { LocationStep, ModelerNotation, ModelerSession, OutlineEntry, SessionChange, WorkspaceMode } from '../../lib/notation'
 import { PageStylesheet } from '../../lib/PageStylesheet'
 import { ToastStack } from '../../lib/ToastStack'
 import { changedAgo } from '../../lib/utils/changedAgo'
@@ -234,6 +262,8 @@ const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(naviga
 const SAVE_KEYS = IS_MAC ? '⌘S' : 'Ctrl+S'
 const SAVE_AS_KEYS = IS_MAC ? '⇧⌘S' : 'Ctrl+Shift+S'
 const OUTLINE_KEYS = IS_MAC ? '⌘K' : 'Ctrl+K'
+const MODE_LABELS: Record<WorkspaceMode, string> = { model: 'Model', simulate: 'Simulate', path: 'Path' }
+const MODE_ICONS: Record<WorkspaceMode, LucideIconName> = { model: 'pencil', simulate: 'play', path: 'route' }
 
 const props = defineProps<{
   open: boolean
@@ -249,8 +279,12 @@ const props = defineProps<{
   windowClass?: string | Record<string, boolean>
   modelerStyles?: string
   propertiesPanelOpen?: boolean
-  // The tile has a panel slot: the window offers it a host.
+  // The window shows a panel: its own `panel` slot, or a host the tile's panel slot moves into.
   hasPanel?: boolean
+  // The mode the window opens in, when the session offers it; else Model.
+  openMode?: WorkspaceMode
+  // The mode the panel belongs to: the window shows it only while that mode runs. Without it, always.
+  panelMode?: WorkspaceMode
 }>()
 
 // Done hands back the edited source, or null when nothing changed.
@@ -273,6 +307,8 @@ const isPropertiesOpen = ref(!!props.propertiesPanelOpen)
 // The right edge of the visible palette, from the canvas' left edge: the outline opens right of it.
 const paletteRight = ref(NO_PALETTE_INSET)
 const zoomLevel = ref<number | null>(null)
+const mode = ref<WorkspaceMode>('model')
+const isOverlayShown = ref(false)
 const openError = ref<string | null>(null)
 const toasts = new ToastStack()
 const saving = props.save ? new DiagramSaving(props.file, toasts) : null
@@ -300,6 +336,10 @@ const outlineEntries = computed<OutlineEntry[]>(() => {
   return isOutlineOpen.value ? session.value?.outline() ?? [] : []
 })
 const showsZoom = computed(() => view.value === 'visual')
+const modes = computed<readonly WorkspaceMode[]>(() => session.value?.modes ?? [])
+const overlay = computed(() => session.value?.overlay ?? null)
+const canGoBack = computed(() => { void revision.value; return !!session.value?.canGoBack?.() })
+const showsPanel = computed(() => view.value === 'visual' && (!props.panelMode || mode.value === props.panelMode))
 // The outline opens right of the palette; over the source, which has none, at the left edge. The source then starts
 // right of it.
 const outlineLeft = computed(() => (view.value === 'source' ? ISLAND_GAP : paletteRight.value) + ISLAND_GAP)
@@ -349,6 +389,9 @@ async function openSession(): Promise<void> {
 
   session.value = opened
   opened.onChange(onSessionChange)
+  isOverlayShown.value = opened.overlay?.isShown() ?? false
+  mode.value = props.openMode && opened.modes?.includes(props.openMode) ? props.openMode : 'model'
+  opened.setMode?.(mode.value)
   zoomLevel.value = opened.zoom()
   watchSizes()
   await nextTick()
@@ -369,7 +412,8 @@ function onSessionChange(change: SessionChange): void {
     void markEdit()
     if (view.value === 'source') void refreshSource()
   }
-  if (change === 'view') requestAnimationFrame(keepIslandsFree)
+  if (change === 'mode') mode.value = session.value?.mode?.() ?? 'model'
+  if (change === 'view' || change === 'mode') requestAnimationFrame(keepIslandsFree)
 }
 
 // The file is unsaved unless the edits lead back to it: an undone edit leaves the window as it opened.
@@ -417,6 +461,32 @@ function watchSizes(): void {
   canvasObserver.observe(canvasRef.value)
   paletteObserver = new ResizeObserver(() => keepIslandsFree())
   palettes().forEach(palette => paletteObserver!.observe(palette))
+}
+
+// A simulation shows on the canvas: switching to one leaves the source view.
+function switchMode(next: WorkspaceMode): void {
+  if (!session.value || next === mode.value) return
+  mode.value = next
+  session.value.setMode?.(next)
+  if (next !== 'model') view.value = 'visual'
+  revision.value++
+  requestAnimationFrame(keepIslandsFree)
+}
+
+async function goBack(): Promise<void> {
+  session.value?.hint(null)
+  try {
+    await session.value?.goBack?.()
+  } catch (err) {
+    console.error('Failed to go back:', err)
+  }
+  revision.value++
+}
+
+function toggleOverlay(): void {
+  if (!overlay.value) return
+  isOverlayShown.value = !isOverlayShown.value
+  overlay.value.setShown(isOverlayShown.value)
 }
 
 // The next fixed step up or down from the current zoom.
@@ -593,6 +663,7 @@ function close(): void {
   session.value?.destroy()
   session.value = null
   zoomLevel.value = null
+  mode.value = 'model'
   isOutlineOpen.value = false
   isMoreOpen.value = false
   view.value = 'visual'
@@ -854,6 +925,51 @@ defineExpose({ panelHost: panelHostRef })
   opacity: 0.5;
 }
 
+.diagram-workspace .workspace-modes {
+  display: inline-flex;
+  gap: 2px;
+  height: 32px;
+  padding: 2px;
+  background: var(--dj-ground);
+  border: 1px solid var(--dj-line);
+  border-radius: var(--dj-radius-sm);
+}
+
+.diagram-workspace .workspace-modes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--dj-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--dj-radius-sm) - 2px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.diagram-workspace .workspace-modes button:hover {
+  color: var(--dj-text);
+}
+
+.diagram-workspace .workspace-modes button[aria-pressed="true"] {
+  color: var(--dj-text);
+  background: var(--dj-raised);
+  box-shadow: var(--dj-shadow-1);
+  font-weight: 600;
+}
+
+.diagram-workspace .workspace-modes button[aria-pressed="true"] .workspace-icon {
+  color: var(--dj-accent);
+}
+
+.diagram-workspace .workspace-modes button:focus-visible {
+  outline: 2px solid var(--dj-focus);
+  outline-offset: -2px;
+}
+
 .diagram-workspace .workspace-done {
   display: inline-flex;
   align-items: center;
@@ -1056,16 +1172,19 @@ defineExpose({ panelHost: panelHostRef })
   visibility: hidden !important;
 }
 
-/* The panel slot: a floating card at the bottom centre, clear of the palette on the left and the zoom on the right. */
-.diagram-workspace .workspace-panel-host {
+/* The panel: a floating card at the bottom centre, clear of the Boundaries chip on the left and the zoom on the right. */
+.diagram-workspace .workspace-panel-dock {
   position: absolute;
-  left: 100px;
+  left: 140px;
   right: 180px;
   bottom: 12px;
   z-index: 20;
   width: fit-content;
-  max-width: calc(100% - 280px);
+  max-width: calc(100% - 320px);
   margin-inline: auto;
+}
+
+.diagram-workspace .workspace-panel-host {
   padding: 12px 16px;
   background: var(--dj-raised);
   border: 1px solid var(--dj-line);
@@ -1075,6 +1194,46 @@ defineExpose({ panelHost: panelHostRef })
 
 .diagram-workspace .workspace-panel-host:empty {
   display: none;
+}
+
+/* Bottom-left, aligned with the palette: the Boundaries chip. */
+.diagram-workspace .workspace-chip {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--dj-text-muted);
+  background: color-mix(in srgb, var(--dj-raised) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--dj-line);
+  border-radius: var(--dj-radius-md);
+  box-shadow: var(--dj-shadow-1);
+  cursor: pointer;
+}
+
+.diagram-workspace .workspace-chip:hover {
+  color: var(--dj-text);
+  background: var(--dj-hover);
+}
+
+.diagram-workspace .workspace-chip[aria-pressed="true"] {
+  color: var(--dj-text);
+}
+
+.diagram-workspace .workspace-chip[aria-pressed="true"] .workspace-icon {
+  color: var(--dj-accent);
+}
+
+.diagram-workspace .workspace-chip:focus-visible {
+  outline: 2px solid var(--dj-focus);
+  outline-offset: 2px;
 }
 
 .diagram-workspace .workspace-zoom {

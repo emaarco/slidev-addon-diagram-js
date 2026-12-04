@@ -6,6 +6,7 @@ vi.mock('bpmn-js-token-simulation', () => ({ default: 'token-simulation-modeler'
 vi.mock('bpmn-js-token-simulation/lib/viewer', () => ({ default: 'token-simulation-viewer' }))
 vi.mock('@emaarco/bpmn-js-data-simulation', async importOriginal => ({
   ...await importOriginal<object>(),
+  default: 'data-simulation',
   PathSimulationModule: 'path-simulation',
 }))
 vi.mock('../../../src/bpmn/engines/zeebe', () => ({
@@ -81,6 +82,16 @@ describe('BpmnModelerNotation', () => {
       expect(additionalModules[1].notifications[0]).toBe('value')
     })
 
+    it('previews the token simulation with its data simulation', async () => {
+      const scenarios = { scenarios: [] }
+      const dataSimulation = { engine: 'zeebe' as const, loadScenarios: async () => scenarios }
+
+      await new BpmnModelerNotation({ ...DEFAULT_OPTIONS, tokenSimulation: true, dataSimulation }).createViewer(container)
+
+      expect(bpmnJs.lastViewer().options).toMatchObject({ dataSimulation: { engine: 'zeebe', scenarios } })
+      expect(bpmnJs.lastViewer().options.additionalModules).toContain('data-simulation')
+    })
+
     it('styles the simulation chrome of a token-simulation preview', async () => {
       const previewContainer = document.createElement('div')
 
@@ -120,7 +131,7 @@ describe('BpmnModelerNotation', () => {
     expect(bpmnJs.lastModeler().options).toMatchObject({
       container: canvas,
       propertiesPanel: { parent: propertiesPanel },
-      additionalModules: ['zeebe-module', 'token-simulation-modeler'],
+      additionalModules: ['zeebe-module', 'token-simulation-modeler', expect.objectContaining({ coloredScopes: expect.any(Array) })],
     })
   })
 

@@ -8,6 +8,8 @@
     :theme="theme"
     :frame="props.frame"
     :save="props.save"
+    openMode="model"
+    panelMode="path"
   >
     <template v-if="props.pathSimulation" #panel="{ inWorkspace }">
       <PathSimulationPanel
@@ -33,6 +35,7 @@ import type { Engine } from '../../src/bpmn/engines/bpmnEngines'
 import type { PathSimulationTarget } from '../../src/bpmn/PathSimulationTarget'
 import PathSimulationPanel from '../../src/bpmn/ui/PathSimulationPanel.vue'
 import { parseMaxScale } from '../../src/bpmn/utils/parseMaxScale'
+import { DiagramFileLoader } from '../../src/shared/lib/DiagramFileLoader'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
 import type { TileFrame } from '../../src/shared/lib/TileFrame'
@@ -69,16 +72,21 @@ const props = withDefaults(defineProps<{
 
 const theme = new DocumentTheme(() => props.theme).name
 
-// The path is marked on the open workspace while there is one, else on the tile.
+// The path is marked on the open workspace while it is in Path, else on the tile.
 const previewTarget = shallowRef<PathSimulationTarget | null>(null)
 const modelerTarget = shallowRef<PathSimulationTarget | null>(null)
 const pathTarget = computed(() => modelerTarget.value ?? previewTarget.value)
 const modelRevision = ref(0)
+const scenariosLoader = new DiagramFileLoader('BPMN')
 
 const notation = computed(() => new BpmnModelerNotation({
   engine: props.engine,
   tokenSimulation: props.tokenSimulation,
   transactionBoundaries: props.transactionBoundaries,
+  // With an engine and scenarios the token simulation decides the gateways from the data.
+  dataSimulation: props.tokenSimulation && props.engine && props.scenariosFilePath
+    ? { engine: props.engine, loadScenarios: async () => JSON.parse(await scenariosLoader.fetchFile(props.scenariosFilePath!)) }
+    : undefined,
   pathSimulation: props.pathSimulation
     ? {
         engine: props.engine ?? 'zeebe',

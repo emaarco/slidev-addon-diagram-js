@@ -55,7 +55,7 @@ Renders DMN Decision Tables directly in the slide. Perfect for presenting busine
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it. A decision table is as wide as its tile, so the tile does not shrink. See [Frame and accent](../components/README.md#frame-and-accent). |
 | `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. See [Save](../components/README.md#save). |
 
-**Open** opens the DMN modeler on the same table in a window over the slide, to edit rules live; Done shows the edited table on the slide.
+**Open** opens the DMN modeler on the same table in a window over the slide, to edit rules live; **Simulate** evaluates the table on every edit, with the inputs at the bottom of the window. Done shows the edited table on the slide.
 
 ## `<DmnSimulate>` — Live decision simulation
 
@@ -63,7 +63,7 @@ Renders a Decision Table together with an input form and evaluates it live. Fill
 
 An input you leave empty counts as no value (`null`): a cell with `-` or `null` matches it, a concrete test such as `>= 1000` does not. An input whose rules test for text values (`"Fall"`, `"Winter"`) offers them as suggestions, and you can still type any other value, to show what happens when a table gets a value none of its rules expects.
 
-Use the **Fullscreen** button next to the form to blow the whole simulation up to the full viewport — handy for wide tables in workshops. Press **Escape** or click **Exit** to return to the slide; the current inputs and result are preserved.
+**Open** (top-right of the table) shows the same table in a window over the slide, in **Simulate** and with the inputs you typed: the table is the dmn-js editor there, so you can change a cell, add a rule or switch the hit policy, and the result follows every edit. A table that cannot be evaluated says why instead of breaking the slide. **Model** edits without simulating. Done (or Esc) brings the edited table back to the slide, which simulates it with the same inputs.
 
 ```vue
 <DmnSimulate
@@ -82,11 +82,12 @@ Use the **Fullscreen** button next to the form to blow the whole simulation up t
 | `height` | `string` | `'340px'` | Height of the decision table |
 | `decisionId` | `string` | *first found* | ID of the decision to simulate (defaults to the first decision table) |
 | `fontSize` | `string` | `'12px'` | Font size of the table content in the slide |
-| `fullscreenFontSize` | `string` | `'12px'` | Font size of the table content in fullscreen (raise it so the table reads from the back of the room) |
+| `fullscreenFontSize` | `string` | `'12px'` | Kept for decks that set it; the workspace window sizes its table itself |
 | `showAnnotations` | `boolean` | `false` | Show or hide the annotations column |
 | `showDrdButton` | `boolean` | `false` | Show or hide the built-in "View DRD" button |
-| `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws the table, input form and result light on dark, for dark slides. The fullscreen view follows. |
+| `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws the table, input form and result light on dark, for dark slides. The workspace behind Open follows. |
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it. A decision table is as wide as its tile, so the tile does not shrink. See [Frame and accent](../components/README.md#frame-and-accent). |
+| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. See [Save](../components/README.md#save). |
 
 > **Hit policies:** the full DMN set is supported — `UNIQUE`, `ANY`, `PRIORITY`, `FIRST`, `COLLECT` (incl. `SUM`/`MIN`/`MAX`/`COUNT` aggregation), `RULE ORDER` and `OUTPUT ORDER`. The rule(s) the policy actually reports are highlighted strongly; rules that merely matched but were dropped (e.g. under `FIRST`/`PRIORITY`) are shown as faint candidates. `PRIORITY` and `OUTPUT ORDER` use the output's `<outputValues>` list as the priority order. `UNIQUE`/`ANY` show a violation badge when their constraint is broken. Input cells are evaluated as FEEL unary tests via [feelin](https://github.com/nikku/feelin); an empty cell matches any value.
 >
@@ -94,7 +95,7 @@ Use the **Fullscreen** button next to the form to blow the whole simulation up t
 
 ## `<DmnModeler>` — Live modeler
 
-Embeds an interactive DMN modeler for live editing. A thumbnail of the DRD is shown in the slide; clicking **Open** opens the model in a window over the slide where you can rearrange the DRD and drill into a decision to edit its table. On **Done** (or Esc), any changes are reflected back in the slide thumbnail. Ideal for workshops, trainings, and collaborative sessions.
+Embeds an interactive DMN modeler for live editing. A thumbnail of the DRD is shown in the slide; clicking **Open** opens the model in a window over the slide where you can rearrange the DRD and drill into a decision to edit its table (dmn-js' table icon on the decision, or the outline); the back arrow returns to the DRD. **Simulate** evaluates the open table with inputs at the bottom of the window; on a DRD with several decisions it asks which one. On **Done** (or Esc), any changes are reflected back in the slide thumbnail. Ideal for workshops, trainings, and collaborative sessions.
 
 ```vue
 <DmnModeler

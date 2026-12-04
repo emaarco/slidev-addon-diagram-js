@@ -12,14 +12,22 @@
     :frame="props.frame"
     :save="props.save"
     :workspaceClass="{ 'dmn-theme-dark': theme === 'dark' }"
-  />
+    openMode="model"
+    panelMode="simulate"
+  >
+    <template #workspacePanel>
+      <DecisionWorkspacePanel :data="data" :view="data.workspace" />
+    </template>
+  </DiagramModeler>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import '../../src/dmn/dmn.css'
+import { DecisionData } from '../../src/dmn/DecisionData'
 import { DecisionTableNotation } from '../../src/dmn/DecisionTableNotation'
 import { DmnModelerNotation } from '../../src/dmn/DmnModelerNotation'
+import DecisionWorkspacePanel from '../../src/dmn/ui/DecisionWorkspacePanel.vue'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
 import type { TileFrame } from '../../src/shared/lib/TileFrame'
@@ -48,7 +56,9 @@ const props = withDefaults(defineProps<{
 const containerHeight = computed(() => props.height === 'auto' ? '500px' : props.height)
 const theme = new DocumentTheme(() => props.theme).name
 const preview = computed(() => new DecisionTableNotation(props.decisionId, new DiagramTheme(theme.value)))
+// Simulate in the workspace, over values of its own.
+const data = new DecisionData()
 // A decision table is as wide as its tile: `frame="none"` only drops the card. Open shows the same table in the DMN
-// modeler.
-const notation = computed(() => new DmnModelerNotation({ opensTable: true, decisionId: props.decisionId }, new DiagramTheme(theme.value)))
+// modeler, with Simulate next to Model.
+const notation = computed(() => new DmnModelerNotation({ data, opensTable: true, decisionId: props.decisionId }, new DiagramTheme(theme.value)))
 </script>

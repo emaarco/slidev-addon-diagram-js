@@ -13,7 +13,7 @@ vi.mock('../../../src/bpmn/engines/camunda7', () => ({
 import { DiagramTheme } from '../../../src/shared/lib/DiagramTheme'
 import { BpmnSimulationViewer } from '../../../src/bpmn/BpmnSimulationViewer'
 import { BpmnTokenSimulationNotation } from '../../../src/bpmn/BpmnTokenSimulationNotation'
-import { silencedNotificationsModule } from '../../../src/bpmn/tokenSimulationViewerModules'
+import { accentScopeColorsModule, silencedNotificationsModule } from '../../../src/bpmn/tokenSimulationViewerModules'
 import { bpmnJs, SMALL_DIAGRAM } from './fakeBpmnJs'
 
 const SCENARIOS = { scenarios: [{ id: 'small-order' }] }
@@ -33,7 +33,7 @@ describe('BpmnTokenSimulationNotation', () => {
     expect(viewer).toBeInstanceOf(BpmnSimulationViewer)
     expect(bpmnJs.lastViewer().options).toEqual({
       container,
-      additionalModules: ['token-simulation-viewer', silencedNotificationsModule],
+      additionalModules: ['token-simulation-viewer', silencedNotificationsModule, accentScopeColorsModule],
       bpmnRenderer: {},
     })
   })
@@ -72,7 +72,7 @@ describe('BpmnTokenSimulationNotation', () => {
 
       expect(bpmnJs.lastViewer().options).toEqual({
         container,
-        additionalModules: ['token-simulation-viewer', 'data-simulation', silencedNotificationsModule],
+        additionalModules: ['token-simulation-viewer', 'data-simulation', silencedNotificationsModule, accentScopeColorsModule],
         moddleExtensions,
         dataSimulation: { engine, scenarios: SCENARIOS },
         bpmnRenderer: {},

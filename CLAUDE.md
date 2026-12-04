@@ -110,14 +110,14 @@ src/                    all other production code, published with the package
     ui/LiveDiagram.vue        renders a LiveNotation in a live viewer (EmbeddedViewer + onSlideEnter)
     ui/DiagramTile.vue        root of every interactive component: card, `frame`, shrink-wrap, a `.dj-scope` (see below)
     ui/diagramRoles.css       the UI roles `--dj-*` from the public `--diagram-js-*` variables, neutral defaults (no brand)
-    ui/DiagramModeler.vue     the interactive tile: preview (static or live, or a separate `preview` notation) + Open +
-                              the `panel` slot + the workspace
+    ui/DiagramModeler.vue     the interactive tile: `top` slot + preview (static or live, or a separate `preview`
+                              notation) + Open + the `panel` slot + the workspace (with the `workspacePanel` slot)
     ui/ToolbarButton.vue      the tile's Open button: 22px glass, its label slides out while the tile is hovered
     ui/workspace/             the workspace window (KONZEPT §11), a `.dj-scope` teleported to <body>
-      DiagramWorkspace.vue      window over the slide: tab (file name, dirty dot), location row (outline · location ·
-                                source · Properties · More · Save slot · Done), canvas with the palette top-left and the
-                                zoom panel bottom-right, the panel host, properties docked right; key isolation, Esc,
-                                ⌘K, ⌘S / ⇧⌘S
+      DiagramWorkspace.vue      window over the slide: tab (file name, dirty dot), location row (outline · back ·
+                                location · modes · source · Properties · More · Save slot · Done), canvas with the
+                                palette top-left, the Boundaries chip bottom-left and the zoom panel bottom-right, the
+                                panel dock, properties docked right; key isolation, Esc, ⌘K, ⌘S / ⇧⌘S
       WorkspaceOutline.vue      floating outline right of the palette: filter, groups, hover hint, click reveals
       WorkspaceSource.vue       read-only highlighted source over the canvas: line numbers, Show layout, Copy, the current
                                 element marked and scrolled to
@@ -150,16 +150,18 @@ Every component is a thin wrapper that hands a notation object to a shared UI co
 |---|---|---|
 | `StaticNotation` — `rendering: 'static'`, `exportSvg(source, container)` | `BpmnDiagramNotation`, `DrdDiagramNotation`, `TeamTopologiesNotation`, `WardleyMapNotation`, `EventStormingNotation` | `StaticDiagram.vue` |
 | `LiveNotation` — `rendering: 'live'`, `createViewer(container)` → `LiveViewer { show, fit?, destroy }` | `BpmnModelerNotation`, `BpmnTokenSimulationNotation`, `BpmnPathSimulationNotation`, `BpmnExploreNotation`, `DmnModelerNotation`, `DecisionTableNotation`, `WardleyExploreNotation` | `LiveDiagram.vue`, `EmbeddedViewer` |
-| `ModelerNotation` — `blankSource`, `sourceFormat` (`XML`/`JSON`/`OWM`/`Storm`), `fileExtension` + `filePathProp` (Save as), `hasPropertiesPanel?`, `openModeler(source, { canvas, propertiesPanel? })` → `ModelerSession` | `BpmnModelerNotation`, `DmnModelerNotation`, the three Miragon notations, `BpmnTokenSimulationWorkspaceNotation` | `DiagramWorkspace.vue` |
+| `ModelerNotation` — `blankSource`, `sourceFormat` (`XML`/`JSON`/`OWM`/`Storm`), `fileExtension` + `filePathProp` (Save as), `hasPropertiesPanel?`, `openModeler(source, { canvas, propertiesPanel? })` → `ModelerSession` | `BpmnModelerNotation`, `DmnModelerNotation`, the three Miragon notations | `DiagramWorkspace.vue` |
 
 `ModelerSession` is what the workspace needs from a notation: `exportChanges` (the edited source, `null` when nothing
 changed), `exportSource` (the current state, for Save, the source view and Copy), `exportSvg` (a light SVG for Export,
 null on a decision table), `outline()` (`{ id, label, group }` in the notation's group order), `reveal(id)` (select and
 move into view), `hint(id)` (the dashed `CanvasHint` ring while the outline hovers), `currentId()` (what the outline and
 the source view mark), `location()` (the diagram's own name, then the selected element; the open decision on a DMN
-table), `onChange(listener)` (`model` / `selection` / `view` / `zoom`), `setLeftInset(width)` (fit, zoom and reveal keep
-the palette and the outline free), `zoom()` (null for a decision table) / `zoomTo(scale)` / `fit()` for the zoom panel,
-`resized?()` and `destroy()`. BPMN, the Miragon notations and the read-only token simulation build on `DiagramJsSession`,
+table), `onChange(listener)` (`model` / `selection` / `view` / `zoom` / `mode`), `setLeftInset(width)` (fit, zoom and
+reveal keep the palette and the outline free), `zoom()` (null for a decision table) / `zoomTo(scale)` / `fit()` for the
+zoom panel, optionally `modes` + `mode()` / `setMode()` (the mode switch, `WorkspaceMode` `model` / `simulate` /
+`path`), `canGoBack()` / `goBack()` (the back arrow: DMN drill-down), `overlay` (a `CanvasOverlay`: the Boundaries
+chip), `resized?()` and `destroy()`. BPMN and the Miragon notations build on `DiagramJsSession`,
 which compares against the source serialised right after the import; DMN implements it in `DmnModelerSession`, because
 dmn-js switches between one viewer per view (each with its own event bus).
 
@@ -179,12 +181,19 @@ Export (PNG, SVG) · Copy <format>; it closes on an outside click.
 
 `DiagramModeler` is the interactive tile. It picks the preview from the `rendering` discriminant (or a separate
 `preview` notation: `BpmnTokenSimulation`'s simulation viewer, `DmnTable`'s decision table), shows one **Open** button
-top-right (`openable`, default true) and opens the `DiagramWorkspace` on the rendered source. The workspace hands the
+top-right (`openable`, default true) and opens the `DiagramWorkspace` on the rendered source, in the slide's
+`openMode` when the session offers it (`BpmnPathSimulation` → Path, `BpmnTokenSimulation` / `DmnSimulate` → Simulate,
+the rest → Model); it emits `rendered` for every source the tile renders. The workspace hands the
 modeler a properties-panel container exactly when the notation declares `hasPropertiesPanel`; the sessions configure a
 panel only when they get one. A tile's `panel` slot (the path simulation's controls) sits below the preview and is
-teleported into the workspace's panel host while it is open (`inWorkspace`). Done awaits `exportChanges()` and
-re-renders the tile only for a new source; it never saves. Inside the window the notations keep their own controls: the
-token simulation's toggle (`T`), dmn-js' drill-down and View DRD. An open that fails shows its error in the window.
+teleported into the workspace's panel dock while it is open (`inWorkspace`); the `workspacePanel` slot renders only
+in the dock (a decision's inputs), the `top` slot only above the tile's preview (`DmnSimulate`'s form). With
+`panelMode` the dock shows only while that mode runs. Done awaits `exportChanges()` and
+re-renders the tile only for a new source; it never saves. **Modes** (KONZEPT §1): a segmented switch in the location
+row when the session offers more than Model; switching to Simulate or Path leaves the source view. The token
+simulation's own toggle is hidden in the window (`T` still switches, the session follows `tokenSimulation.toggleMode`
+and reports `mode`), so is dmn-js' View DRD (the back arrow replaces it). An open that fails shows its error in the
+window.
 
 **Save** (`save` prop, off by default) lives in the workspace: a Save slot left of Done with one element per state
 (KONZEPT §15.3: `Save` with edits, a quiet `Saved`, `Saving…`, `Save…` for a new diagram, `Save as…` for a built deck
@@ -221,12 +230,15 @@ and `components/wardley-maps/`.
 - **`BpmnTokenSimulation.vue`** — `DiagramModeler` with a `BpmnTokenSimulationNotation` preview; its viewer
   (`BpmnSimulationViewer`) scales the simulation chrome via `--bts-toggle-scale`. With `engine` +
   `scenariosFilePath` it adds `@emaarco/bpmn-js-data-simulation`; the scenarios are loaded once. Open (unless
-  `fullscreen=false`) runs the same simulation read-only in the workspace (`BpmnTokenSimulationWorkspaceNotation`:
-  a second viewer, `BpmnLiveViewer.asSession()`), in the tile's theme.
+  `fullscreen=false`) opens a `BpmnModelerNotation` with `tokenSimulation` (and the same `dataSimulation`) in Simulate,
+  with Model next to it: edits go back to the tile on Done, `save` writes them. The plugin's own start dialog asks for
+  the scenario. Every token simulation (tile and workspace) adds `accentScopeColorsModule` (`AccentScopeColors`): the
+  first process instance in `--dj-accent`, the next ones in two greys; `bpmn.css` sets the plugin's primary to the
+  accent and moves its toolbar and the data toggle in the window.
 - **`BpmnPathSimulation.vue`** — `DiagramModeler` with a `BpmnModelerNotation` with `pathSimulation`, like
   `BpmnModeler pathSimulation`: the tile shows `BpmnPathSimulationNotation`'s plain viewer with the
-  `PathSimulationModule` of `@emaarco/bpmn-js-data-simulation`, no token simulation; Open opens the BPMN modeler with
-  the path and moves the controls along. `engine` is only the conditions' language: no properties panel. Each
+  `PathSimulationModule` of `@emaarco/bpmn-js-data-simulation`, no token simulation; Open opens the BPMN modeler in
+  Path (Model · Path) and moves the controls along. `engine` is only the conditions' language: no properties panel. Each
   `BpmnPathSimulationViewer` (and the open modeler) becomes the target through `onTarget`, and the panel calls
   `simulate()` on every change of the variables (a theme switch builds a new viewer and marks the path again).
   The controls (`src/bpmn/ui/PathSimulationPanel.vue`, shared with `BpmnModeler`) come from the service's `deriveVariables(values, { ranges })` (one `PathVariable` per variable the
@@ -255,31 +267,44 @@ and `components/wardley-maps/`.
   the token simulation to preview and modeler. `transactionBoundaries` shows the
   `camunda-transaction-boundaries` overlay; it only takes effect with an engine whose
   `supportsTransactionBoundaries` is set (`camunda7`, which reads `camunda:asyncBefore`/`asyncAfter`).
-  `BpmnModelerSession` (a `DiagramJsSession`) builds the modeler config. `pathSimulation` adds the
-  `PathSimulationModule` to preview and modeler: both hand their `DiagramPathSimulation` (a `PathSimulationTarget`) to
-  the component, which renders `src/bpmn/ui/PathSimulationPanel.vue` in `DiagramModeler`'s `panel` slot; the slot sits
-  below the preview and is teleported into the workspace while it is open, and every edit re-simulates.
+  `BpmnModelerSession` (a `DiagramJsSession`) builds the modeler config and offers the modes Model · Simulate
+  (`tokenSimulation`; with `engine` + `scenariosFilePath` the `DataSimulationModule` decides the gateways from the
+  data) · Path (`pathSimulation`). `transactionBoundaries` becomes the session's `overlay`, the Boundaries chip.
+  `pathSimulation` adds the `PathSimulationModule` to preview and modeler: the preview hands its
+  `DiagramPathSimulation` (a `PathSimulationTarget`) to the component at once, the modeler only while it is in Path
+  (leaving Path clears its marks and hands it back); the component renders `src/bpmn/ui/PathSimulationPanel.vue` in
+  `DiagramModeler`'s `panel` slot (`panelMode="path"`), which sits below the preview and is teleported into the
+  workspace while it is open, and every edit re-simulates.
 
 ### DMN (`components/dmn/`, `src/dmn/`)
 
 - **`DmnDrd.vue`** — static SVG of the DRD via `DrdDiagramNotation` (opens the `drd` view, `fontSize` prop).
 - **`DmnTable.vue`** — `DiagramModeler` with a `DecisionTableNotation` preview: decision tables are HTML, not SVG,
   so they render in the DOM. Shows the table selected by `decisionId` (or the first one); Open starts the DMN modeler
-  on that table (`DmnModelerOptions.opensTable`). The table's classes and font size sit on the tile, so they never
-  reach the teleported workspace. Shared table styling is `src/dmn/decisionTable.css`.
-- **`DmnSimulate.vue`** — decision table plus an input form, using `EmbeddedViewer` directly
-  because the table is teleported to `<body>` in its own fullscreen (no workspace yet). `DecisionSimulation` wraps
-  `DmnXmlReader` / `DecisionTableEvaluator` from
+  on that table (`DmnModelerOptions.opensTable`), Model · Simulate. The table's classes and font size sit on the tile,
+  so they never reach the teleported workspace. Shared table styling is `src/dmn/decisionTable.css`.
+- **`DmnSimulate.vue`** — `DiagramModeler` with a `DecisionTableNotation` preview and the input form in its `top`
+  slot (Simulate shows the result below the table until an input changes). Open starts the workspace in Simulate on
+  the same table with the same values: the dmn-js editor, evaluated on every edit; Done hands the edited table back
+  and the tile simulates it. `DecisionSimulation` wraps `DmnXmlReader` / `DecisionTableEvaluator` from
   [`@emaarco/dmn-js-simulation`](https://github.com/emaarco/dmn-simulation) (FEEL via `feelin`, full
-  DMN hit-policy set). `RuleHighlighter` gives reported rules the `sim-match` class and rules that
-  matched but were dropped by the hit policy `sim-candidate`. One demo slide per hit policy lives
-  in the appendix of `example.md` (`public/hit-policies/*.dmn`).
+  DMN hit-policy set), with values keyed by variable (`DecisionSimulation.keyOf`). `DecisionData` holds the values the
+  tile and the workspace share and one `DecisionView` each (the decision it simulates, a readable `error` when it
+  cannot, the choices on a DRD, the live `run`). `RuleHighlighter` gives reported rules the `sim-match` class and rules
+  that matched but were dropped by the hit policy `sim-candidate` (colours in `decisionTable.css`). The form is
+  `src/dmn/ui/DecisionInputs.vue`, the result `DecisionResult.vue`, the window's panel `DecisionWorkspacePanel.vue`.
+  One demo slide per hit policy lives in the appendix of `example.md` (`public/hit-policies/*.dmn`).
 - **`DmnModeler.vue`** — `DiagramModeler` with `DmnModelerNotation`: live DRD preview
   (`DrdLiveViewer`, never enlarged past native size) and a `dmn-js/lib/Modeler` in the workspace. With
   `engine="camunda"` `DmnModelerSession` mounts `dmn-js-properties-panel`: a `DmnEngine`'s
   `drdModules` are nested under the modeler's **`drd:` key** (dmn-js modelers are composed of
   per-view editors), with `moddleExtensions` at the top level. Without a `dmnFilePath`
-  it starts from a blank DMN. Both DMN modelers pass `workspaceClass` `dmn-theme-dark`, so a dark window draws its
+  it starts from a blank DMN. The workspace opens on the DRD (a file without DMNDI on its first table) and drills into
+  a decision with dmn-js' icon or the outline (which then lists the table's rules first); the back arrow returns with
+  the decision selected. Simulate (all three DMN modelers pass a `DecisionData`) evaluates the open table over the
+  values in `DecisionWorkspacePanel` (`workspacePanel` slot, `panelMode="simulate"`) and again after every edit.
+  Entering Simulate on a DRD drills into its only decision; with several, or back on the DRD, it asks to pick one (the
+  panel's buttons, or a click on a decision's box); a DRD without a table says so. All three DMN tiles pass `workspaceClass` `dmn-theme-dark`, so a dark window draws its
   tables dark too.
 
 ### Team Topologies, Wardley Maps and Event Storming
@@ -358,24 +383,24 @@ implementing `StaticNotation` and `ModelerNotation`.
   the `maxScale` prop; the DMN DRD preview passes `1` so it is never enlarged past its native size.
 - **Theme follows the deck:** without a `theme` prop, `DocumentTheme` resolves the theme from the
   `dark` class on `<html>` (Slidev's dark mode) and watches it with a `MutationObserver`. Each
-  component builds its notation as a `computed` of that theme; `StaticDiagram`, `LiveDiagram` and
-  `DmnSimulate` render the current source again with the new notation. An open workspace
+  component builds its notation as a `computed` of that theme; `StaticDiagram` and `LiveDiagram` render the current
+  source again with the new notation. An open workspace
   keeps the theme it was opened with.
 - **Tile frame and accent** (`DiagramTile`): the root of `DiagramModeler` (and so of every component built on it) and
-  of `BpmnExplore`, `DmnSimulate` and `WardleyMapExplore`. By default it draws a card from `currentColor`
+  of `BpmnExplore` and `WardleyMapExplore`. By default it draws a card from `currentColor`
   (2.5% background, 13% border, 12px radius), restyled through `--diagram-js-tile-background`, `-border`,
   `-radius`, `-shadow` and `-inset` (controls' distance to the edges, `TILE_INSET`). `frame="none"` drops the
   card and, once the parent reports a render (`shrinkToDrawnDiagram()`), sets the tile's `max-width` to the drawn
   diagram (`shrinkWrapWidth`: viewport or letterboxed SVG plus the vertical margin on each side, wider where the bpmn.io watermark or a DRD's definitions box needs room); a new source
   calls `resetToFullWidth()` first. DMN tables never shrink.
-- **No brand in the addon** (`src/shared/ui/diagramRoles.css`): the tile, the workspace window, `DmnSimulate`'s form
-  (teleported in fullscreen) and `WardleyMapExplore` are `.dj-scope`s (`diagram-theme-dark` when dark). Their UI reads
+- **No brand in the addon** (`src/shared/ui/diagramRoles.css`): the tile, the workspace window and `WardleyMapExplore`
+  are `.dj-scope`s (`diagram-theme-dark` when dark). Their UI reads
   only the internal roles `--dj-*`, which come from a few public variables with neutral defaults: `--diagram-js-accent`
   / `-surface` / `-text` / `-line` (each with `-dark`), `-accent-fill`, `-font`, `-font-mono` (the source view, keys,
   paths), `-radius`. Muted text, hover, contours
   and status surfaces are mixed from them; the accent falls back to `--slidev-theme-primary`. The accent feeds
-  `--bds-path-taken`, the transaction boundaries, the `ToolbarButton` icon, `PathSimulationPanel` and `DmnSimulate`'s
-  Simulate button. A deck template maps its brand onto the public variables on `:root` (the workspace is
+  `--bds-path-taken`, the token simulation (`AccentScopeColors`, its primary), the transaction boundaries, the
+  `ToolbarButton` icon, the mode switch, `PathSimulationPanel` and `DmnSimulate`'s Simulate button. A deck template maps its brand onto the public variables on `:root` (the workspace is
   teleported to `<body>`); the example deck's root `style.css` does it for Miragon, and turns the card off inside the
   toolkit's `.mg-frame`, until the toolkit does both (Miragon/brand-toolbox#347).
   `tests/src/shared/ui/diagramRoles.test.ts` keeps brand tokens, the brand font and brand hex out of the components.
