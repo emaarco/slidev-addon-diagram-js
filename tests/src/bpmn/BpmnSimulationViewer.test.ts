@@ -44,6 +44,13 @@ describe('BpmnSimulationViewer', () => {
     expect(bpmnJs.lastViewer().fittedViewbox()).toBeDefined()
   })
 
+  it('fits the diagram above the bottom inset a data pill takes', () => {
+    new BpmnSimulationViewer(containerOfWidth(600), {}).fit(100)
+
+    // 1000x500 padded to 1050x550 fits into the free 800x400 at 1100 wide; the inset adds 100 * 1100 / 800 below.
+    expect(bpmnJs.lastViewer().fittedViewbox()).toEqual({ x: -50, y: -25, width: 1100, height: 687.5 })
+  })
+
   it('caps the fit at the given max scale', () => {
     bpmnJs.viewbox = SMALL_DIAGRAM
 

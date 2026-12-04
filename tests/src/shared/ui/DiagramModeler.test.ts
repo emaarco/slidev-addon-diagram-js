@@ -9,7 +9,9 @@ vi.mock('@slidev/client', () => ({
 const { shrinkWrapWidth } = vi.hoisted(() => ({ shrinkWrapWidth: vi.fn() }))
 vi.mock('../../../../src/shared/lib/utils/shrinkWrapWidth', () => ({ shrinkWrapWidth }))
 
+import { defineComponent, h, inject } from 'vue'
 import type { LiveNotation, ModelerNotation, PreviewNotation, StaticNotation } from '../../../../src/shared/lib/notation'
+import { PillRoom } from '../../../../src/shared/lib/PillRoom'
 import DiagramModeler from '../../../../src/shared/ui/DiagramModeler.vue'
 import { type FakeSession, fakeSession } from '../fakeSession'
 import type { TileFrame } from '../../../../src/shared/lib/TileFrame'
@@ -65,7 +67,7 @@ describe('DiagramModeler.vue', () => {
   function mountModeler(
     props: { filePath?: string; propertiesPanelOpen?: boolean; theme?: 'light' | 'dark'; frame?: TileFrame } = { filePath: 'board.storm' },
     notation: ModelerNotation & PreviewNotation = staticNotation(),
-    slots: Record<string, string> = {},
+    slots: Record<string, unknown> = {},
   ) {
     wrapper = mount(DiagramModeler, {
       attachTo: document.body,
@@ -489,7 +491,7 @@ describe('DiagramModeler.vue', () => {
   })
 
   describe('with a live preview', () => {
-    let previewViewers: Array<{ show: ReturnType<typeof vi.fn>; destroy: ReturnType<typeof vi.fn> }>
+    let previewViewers: Array<{ show: ReturnType<typeof vi.fn>; fit: ReturnType<typeof vi.fn>; destroy: ReturnType<typeof vi.fn> }>
 
     function liveNotation(): ModelerNotation & LiveNotation {
       return {
@@ -501,16 +503,16 @@ describe('DiagramModeler.vue', () => {
         filePathProp: 'bpmnFilePath',
         openModeler,
         createViewer: vi.fn(async () => {
-          const viewer = { show: vi.fn().mockResolvedValue(undefined), destroy: vi.fn() }
+          const viewer = { show: vi.fn().mockResolvedValue(undefined), fit: vi.fn(), destroy: vi.fn() }
           previewViewers.push(viewer)
           return viewer
         }),
       }
     }
 
-    async function mountLiveModeler() {
+    async function mountLiveModeler(frame?: TileFrame, slots: Record<string, unknown> = {}) {
       mockFetchSuccess()
-      mountModeler({ filePath: 'process.bpmn' }, liveNotation())
+      mountModeler({ filePath: 'process.bpmn', frame }, liveNotation(), slots)
       const previewCanvas = wrapper.find('.live-diagram-canvas').element
       Object.defineProperty(previewCanvas, 'clientWidth', { get: () => 800 })
       Object.defineProperty(previewCanvas, 'clientHeight', { get: () => 600 })
@@ -535,6 +537,60 @@ describe('DiagramModeler.vue', () => {
       await openWorkspace()
 
       expect(openModeler.mock.calls[0][0]).toBe(FILE_SOURCE)
+    })
+
+    describe('with a data pill on the tile', () => {
+      let pillRoom: PillRoom | undefined
+
+      // The pill measures itself into the room the tile provides: here 30px at the bottom of a 300px tile.
+      const TilePill = defineComponent({
+        setup() {
+          pillRoom = inject(PillRoom.key)
+          return () => h('p', { class: 'test-pill' })
+        },
+      })
+
+      function pillTakes(height: number): void {
+        const tile = document.createElement('div')
+        Object.defineProperty(tile, 'clientHeight', { get: () => 300 })
+        const anchor = tile.appendChild(document.createElement('div'))
+        Object.defineProperty(anchor, 'offsetTop', { get: () => 300 - height })
+        pillRoom!.measure(anchor)
+      }
+
+      it('fits the diagram above the pill, and again when the pill changes', async () => {
+        await mountLiveModeler(undefined, { data: TilePill })
+
+        pillTakes(30)
+        await flushPromises()
+        expect(previewViewers[0].fit).toHaveBeenLastCalledWith(30)
+
+        pillTakes(0)
+        await flushPromises()
+        expect(previewViewers[0].fit).toHaveBeenLastCalledWith(0)
+      })
+
+      it('hands a decision table the room to scroll above', async () => {
+        await mountLiveModeler(undefined, { data: TilePill })
+
+        pillTakes(30)
+        await flushPromises()
+
+        expect((wrapper.find('.diagram-modeler-preview').element as HTMLElement).style.getPropertyValue('--dj-pill-room')).toBe('30px')
+      })
+
+      it('with frame="none" shrinks to the diagram above the pill once the pill takes its room', async () => {
+        await mountLiveModeler('none', { data: TilePill })
+        expect(shrinkWrapWidth).toHaveBeenLastCalledWith(expect.any(HTMLElement), 0)
+
+        pillTakes(30)
+        await flushPromises()
+
+        expect(shrinkWrapWidth).toHaveBeenLastCalledWith(expect.any(HTMLElement), 30)
+        // Measured once the diagram is refitted above the pill.
+        expect(previewViewers[0].fit).toHaveBeenLastCalledWith(30)
+        expect(previewViewers[0].fit.mock.invocationCallOrder.at(-1)).toBeLessThan(shrinkWrapWidth.mock.invocationCallOrder.at(-1)!)
+      })
     })
 
     it('shows the edited diagram in the live viewer after closing', async () => {

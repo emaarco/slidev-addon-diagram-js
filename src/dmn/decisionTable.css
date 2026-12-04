@@ -22,10 +22,20 @@
 /* Force table to fill container width, no x-scroll. Also re-point the body font
    size at the variable: dmn-js pins `.tjs-container` to a fixed 21px, so the rule
    cells would otherwise ignore the `font-size` set on the container above and the
-   rows would never shrink. */
+   rows would never shrink.
+   The rules scroll above a strip at the bottom: the bpmn.io watermark (shrunk to 70 % by DiagramModeler) sits in it
+   instead of over the output of the last rule the tile shows, and so does a data pill (DmnSimulate's required inputs),
+   whose room DiagramModeler hands over as --dj-pill-room. */
 .dmn-table-wrapper .tjs-container {
   width: 100% !important;
   font-size: var(--dmn-table-font-size, 12px) !important;
+  padding-bottom: max(18px, var(--dj-pill-room, 0px));
+}
+
+.dmn-table-wrapper .dmn-decision-table-container .bjs-powered-by {
+  right: 0 !important;
+  bottom: 0 !important;
+  line-height: 0;
 }
 
 .dmn-table-wrapper .tjs-table-container {

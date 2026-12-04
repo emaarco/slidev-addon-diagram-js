@@ -160,7 +160,7 @@ export class DiagramJsSession implements ModelerSession {
     this.fitting = true
     try {
       canvas.resized()
-      fitDiagram(canvas, undefined, this.sessionOptions.maxScale, this.fitInset ?? 0)
+      fitDiagram(canvas, undefined, this.sessionOptions.maxScale, { left: this.fitInset ?? 0 })
     } finally {
       this.fitting = false
     }

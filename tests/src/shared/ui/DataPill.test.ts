@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import type { DataField } from '../../../../src/shared/lib/dataPill'
+import { PillRoom } from '../../../../src/shared/lib/PillRoom'
 import DataPill from '../../../../src/shared/ui/DataPill.vue'
 
 enableAutoUnmount(afterEach)
@@ -214,6 +215,77 @@ describe('DataPill.vue', () => {
       const style = (wrapper.element as HTMLElement).style
       expect(style.getPropertyValue('--data-pill-room')).toBe('384px')
       expect(style.getPropertyValue('--data-pill-room-height')).toBe('174px')
+    })
+
+    describe('telling the tile the room it takes', () => {
+      // The collapsed pill, 22px high, 8px above the bottom edge of the 300px tile.
+      let anchorTop = 270
+
+      async function mountWithRoom(room: PillRoom, props: Record<string, unknown> = {}) {
+        const wrapper = mount(DataPill, {
+          attachTo: document.body,
+          props: { fields: FIELDS, inline: ['orderTotal', 'creditworthy'], ...props },
+          global: { provide: { [PillRoom.key as symbol]: room } },
+        })
+        Object.defineProperty(wrapper.element.parentElement!, 'clientWidth', { get: () => 600 })
+        Object.defineProperty(wrapper.element.parentElement!, 'clientHeight', { get: () => 300 })
+        remeasure()
+        await flushPromises()
+        return wrapper
+      }
+
+      beforeEach(() => {
+        anchorTop = 270
+        vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+          return this.classList.contains('data-pill-anchor') ? anchorTop : 0
+        })
+      })
+
+      it('takes its height and the inset below it from the bottom of the tile', async () => {
+        layOut()
+        const room = new PillRoom()
+        await mountWithRoom(room)
+
+        expect(room.height.value).toBe(30)
+      })
+
+      it('keeps the room of the collapsed pill while its drawer is open over the diagram', async () => {
+        layOut()
+        const room = new PillRoom()
+        const wrapper = await mountWithRoom(room, { inline: 'none' })
+
+        await wrapper.find('.data-pill-more').trigger('click')
+        anchorTop = 120
+        remeasure()
+        await flushPromises()
+
+        expect(wrapper.find('.data-pill-drawer').exists()).toBe(true)
+        expect(room.height.value).toBe(30)
+      })
+
+      it('gives the room back when it is gone', async () => {
+        layOut()
+        const room = new PillRoom()
+        const wrapper = await mountWithRoom(room)
+        await wrapper.setProps({ fields: [] })
+        expect(room.height.value).toBe(0)
+
+        await wrapper.setProps({ fields: FIELDS })
+        remeasure()
+        await flushPromises()
+        expect(room.height.value).toBe(30)
+
+        wrapper.unmount()
+        expect(room.height.value).toBe(0)
+      })
+
+      it('takes no room in the workspace', async () => {
+        layOut()
+        const room = new PillRoom()
+        await mountWithRoom(room, { placement: 'workspace' })
+
+        expect(room.height.value).toBe(0)
+      })
     })
 
     it('waits for a width instead of hiding every control while the slide is not laid out', async () => {

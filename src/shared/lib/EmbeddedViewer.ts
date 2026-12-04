@@ -8,7 +8,7 @@ const CONTAINER_WAIT_TIMEOUT_MS = 5000
  * Slidev preloads hidden slides with zero-size containers and calls both onMounted
  * and onSlideEnter, so `show` may be called repeatedly: it waits for the container
  * to get a size, renders each source once, refits on resize, and resolves `false`
- * when the container stays hidden so a later call can retry.
+ * when the container stays hidden so a later call can retry. Every fit keeps the bottom inset free (`keepBottomFree`).
  */
 export class EmbeddedViewer {
   private viewer: LiveViewer | null = null
@@ -16,6 +16,7 @@ export class EmbeddedViewer {
   private pendingRender: Promise<boolean> | null = null
   private resizeObserver: ResizeObserver | null = null
   private destroyed = false
+  private bottomInset = 0
 
   constructor(private readonly notation: LiveNotation) {}
 
@@ -29,6 +30,13 @@ export class EmbeddedViewer {
     } finally {
       this.pendingRender = null
     }
+  }
+
+  // The px at the bottom of the container a tile's data pill takes: the diagram fits above them, refitted at once.
+  keepBottomFree(inset: number): void {
+    if (inset === this.bottomInset) return
+    this.bottomInset = inset
+    if (this.shownSource !== null) this.viewer?.fit?.(inset)
   }
 
   destroy(): void {
@@ -47,7 +55,7 @@ export class EmbeddedViewer {
       return false
     }
 
-    this.viewer.fit?.()
+    this.viewer.fit?.(this.bottomInset)
     this.shownSource = source
     this.refitOnResize(container)
     return true
@@ -76,7 +84,7 @@ export class EmbeddedViewer {
       const size = `${width}x${height}`
       if (width === 0 || height === 0 || size === lastSize) return
       lastSize = size
-      this.viewer?.fit?.()
+      this.viewer?.fit?.(this.bottomInset)
     })
     this.resizeObserver.observe(container)
   }

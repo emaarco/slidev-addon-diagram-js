@@ -35,6 +35,14 @@ describe('shrinkWrapWidth', () => {
     expect(shrinkWrapWidth(live)).toBe(541)
   })
 
+  it('counts the room a data pill takes below the diagram as no margin', () => {
+    const live = preview({ width: 1500, height: 600 }, 1000, LIVE_PREVIEW)
+    withRect(live.querySelector('.viewport')!, { width: 750, height: 480 })
+
+    // 40 layout px (60 screen px) for the pill: 30 screen px above and below the diagram, 750 + 2 × 30 = 810 screen px.
+    expect(shrinkWrapWidth(live, 40)).toBe(541)
+  })
+
   it('measures a static SVG by its viewBox, letterboxed in its box', () => {
     const svgPreview = preview({ width: 1000, height: 400 }, 1000, '<div class="static-diagram-inner"><svg viewBox="0 0 200 100"></svg></div>')
     withRect(svgPreview.querySelector('svg')!, { width: 1000, height: 300 })
@@ -51,6 +59,16 @@ describe('shrinkWrapWidth', () => {
 
     // 50px from the watermark's left edge to the preview's right edge, more than the 20px above and below.
     expect(shrinkWrapWidth(live)).toBe(601)
+  })
+
+  it('ignores a watermark below the drawn diagram, beside a data pill', () => {
+    const live = preview({ width: 1000, height: 400 }, 1000, `${LIVE_PREVIEW}<a class="bjs-powered-by"></a>`)
+    withRect(live.querySelector('.viewport')!, { width: 500, height: 320 })
+    const watermark = live.querySelector('.bjs-powered-by')!
+    watermark.getBoundingClientRect = () => ({ x: 950, y: 370, top: 370, left: 950, right: 985, bottom: 385, width: 35, height: 15, toJSON: () => ({}) })
+
+    // The pill takes the bottom 40px: the diagram ends at 360, above the watermark; 20px above and below it.
+    expect(shrinkWrapWidth(live, 40)).toBe(541)
   })
 
   it('keeps the drawn diagram clear of a DRD\'s definitions box in the top-left corner', () => {

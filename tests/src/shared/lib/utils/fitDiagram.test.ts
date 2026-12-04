@@ -174,7 +174,7 @@ describe('fitDiagram', () => {
   it('fits right of a left inset and widens the viewbox over the inset', () => {
     const canvas = createCanvas({ x: 0, y: 0, width: 1000, height: 1000 }, { width: 1000, height: 500 })
 
-    fitDiagram(canvas, undefined, undefined, 200)
+    fitDiagram(canvas, undefined, undefined, { left: 200 })
 
     // Fitted into 800x500: x=-380 w=1760 h=1100; the 200px inset adds 200 * 1760 / 800 = 440 on the left.
     expect(canvas._setter).toHaveBeenLastCalledWith({ x: -820, y: -50, width: 2200, height: 1100 })
@@ -184,9 +184,37 @@ describe('fitDiagram', () => {
     const wide = createCanvas({ x: 0, y: 0, width: 1000, height: 1000 }, { width: 1000, height: 500 })
     const capped = createCanvas({ x: 0, y: 0, width: 1000, height: 1000 }, { width: 1000, height: 500 })
 
-    fitDiagram(wide, undefined, undefined, 900)
-    fitDiagram(capped, undefined, undefined, 500)
+    fitDiagram(wide, undefined, undefined, { left: 900 })
+    fitDiagram(capped, undefined, undefined, { left: 500 })
 
     expect(wide._setter.mock.lastCall).toEqual(capped._setter.mock.lastCall)
+  })
+
+  it('fits above a bottom inset and lengthens the viewbox over it', () => {
+    const canvas = createCanvas({ x: 0, y: 0, width: 1000, height: 1000 }, { width: 1000, height: 500 })
+
+    fitDiagram(canvas, undefined, undefined, { bottom: 100 })
+
+    // Fitted into 1000x400: x=-875 y=-50 w=2750 h=1100; the 100px inset adds 100 * 2750 / 1000 = 275 below.
+    expect(canvas._setter).toHaveBeenLastCalledWith({ x: -875, y: -50, width: 2750, height: 1375 })
+  })
+
+  it('keeps a clamped diagram at its scale above the bottom inset', () => {
+    const canvas = createCanvas({ x: 100, y: 100, width: 36, height: 36 }, { width: 1500, height: 500 })
+
+    fitDiagram(canvas, undefined, 1, { bottom: 100 })
+
+    // Centred at 1× in the free 1500x400 above the inset, which adds 100 diagram units below.
+    expect(canvas._setter).toHaveBeenLastCalledWith({ x: -632, y: -82, width: 1500, height: 500 })
+  })
+
+  it('never lets the bottom inset take more than half the canvas', () => {
+    const tall = createCanvas({ x: 0, y: 0, width: 1000, height: 1000 }, { width: 1000, height: 500 })
+    const capped = createCanvas({ x: 0, y: 0, width: 1000, height: 1000 }, { width: 1000, height: 500 })
+
+    fitDiagram(tall, undefined, undefined, { bottom: 400 })
+    fitDiagram(capped, undefined, undefined, { bottom: 250 })
+
+    expect(tall._setter.mock.lastCall).toEqual(capped._setter.mock.lastCall)
   })
 })

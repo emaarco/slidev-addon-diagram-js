@@ -17,10 +17,10 @@ export class BpmnLiveViewer implements LiveViewer {
     await this.viewer.importXML(source)
   }
 
-  fit(): void {
+  fit(bottomInset = 0): void {
     const canvas = this.viewer.get('canvas') as any
     canvas.resized()
-    fitDiagram(canvas, undefined, this.maxScale)
+    fitDiagram(canvas, undefined, this.maxScale, { bottom: bottomInset })
   }
 
   destroy(): void {
