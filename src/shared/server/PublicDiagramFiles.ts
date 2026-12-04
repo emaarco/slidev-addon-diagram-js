@@ -64,6 +64,18 @@ export class PublicDiagramFiles {
     return { file }
   }
 
+  // Whether a slide path names a file in public/ that a slide may write and that exists.
+  async exists(slidePath: string): Promise<boolean> {
+    const location = await this.locate(slidePath)
+    if ('refusal' in location) return false
+    try {
+      await lstat(location.file)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   // Writes unless the file changed since the browser read it (its hash differs from `baseHash`) or `force` is set.
   async write(request: DeckSaveRequest): Promise<WriteResult> {
     const location = await this.locate(request.path)

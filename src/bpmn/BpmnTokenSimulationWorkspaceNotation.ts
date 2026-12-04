@@ -9,7 +9,9 @@ export class BpmnTokenSimulationWorkspaceNotation implements ModelerNotation {
   readonly kind = 'BPMN'
   // A token simulation always shows its file; the window never opens a blank diagram.
   readonly blankSource = ''
+  readonly sourceFormat = 'XML'
   readonly fileExtension = 'bpmn'
+  readonly filePathProp = 'bpmnFilePath'
 
   constructor(private readonly simulation: BpmnTokenSimulationNotation) {}
 

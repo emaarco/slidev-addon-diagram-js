@@ -35,6 +35,7 @@ function response() {
 function fakeFiles() {
   return {
     write: vi.fn().mockResolvedValue({ status: 200, body: { hash: 'abc' } }),
+    exists: vi.fn(async (path: string) => path === '/newsletter.bpmn'),
   }
 }
 
@@ -110,6 +111,20 @@ describe('DiagramSaveEndpoint', () => {
       .handle(request({ method: 'GET' }), fake, vi.fn())
 
     expect(reply).toMatchObject({ status: 200, body: { writable: true } })
+  })
+
+  it('tells this machine whether a file exists', async () => {
+    const files = fakeFiles()
+    const exists = async (path: string, remoteAddress = '127.0.0.1') => {
+      const { fake, reply } = response()
+      await new DiagramSaveEndpoint(files as unknown as PublicDiagramFiles)
+        .handle(request({ method: 'GET', url: `/__diagram-js/save?path=${encodeURIComponent(path)}`, remoteAddress }), fake, vi.fn())
+      return reply.body
+    }
+
+    expect(await exists('/newsletter.bpmn')).toEqual({ writable: true, exists: true })
+    expect(await exists('/other.bpmn')).toEqual({ writable: true, exists: false })
+    expect(await exists('/newsletter.bpmn', '10.0.0.5')).toEqual({ writable: false, exists: false })
   })
 
   it('answers the probe from another machine as not writable', async () => {

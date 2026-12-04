@@ -14,7 +14,9 @@ export class DmnModelerNotation implements LiveNotation, ModelerNotation {
   readonly kind = 'DMN'
   readonly rendering = 'live'
   readonly blankSource = BLANK_DMN
+  readonly sourceFormat = 'XML'
   readonly fileExtension = 'dmn'
+  readonly filePathProp = 'dmnFilePath'
   readonly hasPropertiesPanel: boolean
 
   constructor(

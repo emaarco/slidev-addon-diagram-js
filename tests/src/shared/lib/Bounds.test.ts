@@ -44,4 +44,12 @@ describe('Bounds', () => {
     expect(halfway.centre.y).toBeCloseTo(256.25)
     expect(overview.towards(shot, 1)).toEqual(shot)
   })
+
+  it('overlaps another box that shares a point, edges included', () => {
+    const team = Bounds.of({ x: 0, y: 0, width: 100, height: 50 })
+
+    expect(team.overlaps(Bounds.of({ x: 100, y: 50, width: 10, height: 10 }))).toBe(true)
+    expect(team.overlaps(Bounds.of({ x: 90, y: -20, width: 40, height: 30 }))).toBe(true)
+    expect(team.overlaps(Bounds.of({ x: 101, y: 0, width: 10, height: 10 }))).toBe(false)
+  })
 })

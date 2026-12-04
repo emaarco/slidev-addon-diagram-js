@@ -155,7 +155,7 @@ describe('DiagramFile', () => {
     devServer()
     const file = await deckFile()
 
-    file.edited()
+    file.edited(EDITED)
     expect(file.hasUnsavedEdits.value).toBe(true)
 
     file.closed(FILE_TEXT)
@@ -186,17 +186,58 @@ describe('DiagramFile', () => {
     expect(file.name.value).toBe('mine.bpmn')
   })
 
+  it('writes once when Save is asked for twice at the same time', async () => {
+    const fetchMock = devServer()
+    const file = await deckFile()
+
+    const outcomes = await Promise.all([file.save(EDITED), file.save(EDITED)])
+
+    expect(outcomes).toEqual([{ kind: 'saved', label: 'public/newsletter.bpmn' }, { kind: 'cancelled' }])
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
+  })
+
   it('keeps an edit made while the file is written unsaved', async () => {
     let answer!: (response: ReturnType<typeof json>) => void
     devServer(new Promise(resolve => { answer = resolve }) as unknown as ReturnType<typeof json>)
     const file = await deckFile()
-    file.edited()
+    file.edited(EDITED)
 
     const saving = file.save(EDITED)
-    file.edited()
+    file.edited('<definitions id="edited-again" />')
     answer(json(200, { hash: 'saved' }))
     await saving
 
     expect(file.hasUnsavedEdits.value).toBe(true)
+  })
+
+  it('saves a copy into the deck that becomes the tile\'s file, next to the old one', async () => {
+    const fetchMock = devServer()
+    const file = await deckFile('/diagrams/newsletter.bpmn')
+    file.edited(EDITED)
+    expect(file.suggestedDeckPath()).toBe('diagrams/newsletter-copy.bpmn')
+
+    expect(await file.saveToDeck('diagrams/newsletter-copy.bpmn', EDITED)).toEqual({ kind: 'saved', label: 'public/diagrams/newsletter-copy.bpmn' })
+
+    expect(postedBody(fetchMock)).toEqual({ path: '/diagrams/newsletter-copy.bpmn', source: EDITED, baseHash: null, force: true })
+    expect(file.name.value).toBe('newsletter-copy.bpmn')
+    expect(file.slidePath).toBe('/diagrams/newsletter.bpmn')
+    expect(file.target.value).toEqual({ kind: 'deck', label: 'public/diagrams/newsletter-copy.bpmn' })
+    expect(file.hasUnsavedEdits.value).toBe(false)
+  })
+
+  it('keeps its file when a copy into the deck fails', async () => {
+    devServer(json(403, { message: 'the path is outside public/' }))
+    const file = await deckFile()
+
+    expect(await file.saveToDeck('x.bpmn', EDITED)).toEqual({ kind: 'failed', label: 'public/x.bpmn', reason: 'the path is outside public/' })
+    expect(file.name.value).toBe('newsletter.bpmn')
+  })
+
+  it('asks the dev server whether a file exists in public/', async () => {
+    const fetchMock = devServer()
+    const file = await deckFile()
+
+    expect(await file.existsInDeck('diagrams/x.bpmn')).toBe(false)
+    expect(fetchMock).toHaveBeenLastCalledWith(expect.stringMatching(/__diagram-js\/save\?path=%2Fdiagrams%2Fx\.bpmn$/), { cache: 'no-store' })
   })
 })

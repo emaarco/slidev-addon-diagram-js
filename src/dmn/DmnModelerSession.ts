@@ -1,6 +1,9 @@
 import DmnModeler from 'dmn-js/lib/Modeler'
 import { DiagramTheme } from '../shared/lib/DiagramTheme'
-import type { LocationStep, ModelerContainers, ModelerSession, SessionChange } from '../shared/lib/notation'
+import { CanvasHint } from '../shared/lib/CanvasHint'
+import type { LocationStep, ModelerContainers, ModelerSession, OutlineEntry, SessionChange } from '../shared/lib/notation'
+import { StaticSvgRenderer } from '../shared/lib/StaticSvgRenderer'
+import { DrdDiagramNotation } from './DrdDiagramNotation'
 import { type Engine, dmnEngines } from './engines/dmnEngines'
 import { fitActiveDrd } from './utils/fitActiveDrd'
 
@@ -16,6 +19,23 @@ interface DmnView {
   element: { id: string, name?: string }
 }
 
+interface DrgElement {
+  id: string
+  name?: string
+  $type: string
+}
+
+// The DRD's font size in an export, as `DmnDrd` draws it by default.
+const EXPORT_FONT_SIZE = '12px'
+// The room `reveal` keeps around an element it scrolls to, on top of the islands on the left.
+const REVEAL_PADDING = 80
+const OUTLINE_GROUPS: Record<string, string> = {
+  'dmn:Decision': 'Decisions',
+  'dmn:InputData': 'Input data',
+  'dmn:KnowledgeSource': 'Knowledge sources',
+  'dmn:BusinessKnowledgeModel': 'Business knowledge models',
+}
+
 /**
  * A dmn-js modeler in the workspace. dmn-js switches between one viewer per view (the DRD, a decision table, a literal
  * expression), each with its own event bus: the session follows whichever is active.
@@ -24,6 +44,7 @@ export class DmnModelerSession implements ModelerSession {
   private readonly listeners: ((change: SessionChange) => void)[] = []
   private readonly watchedViewers = new WeakSet<object>()
   private leftInset = 0
+  private readonly canvasHint = new CanvasHint()
 
   private constructor(
     private readonly modeler: any,
@@ -56,6 +77,52 @@ export class DmnModelerSession implements ModelerSession {
     return DmnModelerSession.serialize(this.modeler)
   }
 
+  // The DRD as `DmnDrd` draws it, in light; a decision table has no image.
+  async exportSvg(): Promise<string | null> {
+    if (this.activeView()?.type !== 'drd') return null
+    return new StaticSvgRenderer().render(new DrdDiagramNotation(EXPORT_FONT_SIZE), await this.exportSource())
+  }
+
+  // The elements of the requirement diagram by kind, decisions first, each kind in the order of the file.
+  outline(): OutlineEntry[] {
+    const elements: DrgElement[] = this.modeler.getDefinitions()?.drgElement ?? []
+    const order = Object.keys(OUTLINE_GROUPS)
+    return elements
+      .filter(element => OUTLINE_GROUPS[element.$type])
+      .sort((a, b) => order.indexOf(a.$type) - order.indexOf(b.$type))
+      .map(element => ({ id: element.id, label: element.name || element.id, group: OUTLINE_GROUPS[element.$type] }))
+  }
+
+  // On the DRD: selects the element and scrolls to it. On a table: a decision with a view of its own opens it, anything
+  // else is shown on the DRD. An element the DRD does not draw (a file without DMNDI) opens its own view.
+  async reveal(id: string): Promise<void> {
+    const views: DmnView[] = this.modeler.getViews()
+    const ownView = views.find(view => view.type !== 'drd' && view.element.id === id)
+    const drd = views.find(view => view.type === 'drd')
+    if (this.activeView()?.type !== 'drd' && ownView) return this.openView(ownView)
+    if (drd && drd !== this.activeView()) {
+      await this.modeler.open(drd)
+      // The DRD refits a frame after it opens (onViewChanged): scroll after that.
+      await new Promise(resolve => requestAnimationFrame(resolve))
+    }
+    const viewer = this.modeler.getActiveViewer()
+    const element = this.drdCanvas() ? viewer.get('elementRegistry').get(id) : undefined
+    if (!element) return ownView ? this.openView(ownView) : undefined
+    viewer.get('selection').select(element)
+    viewer.get('canvas').scrollToElement(element, {
+      top: REVEAL_PADDING,
+      bottom: REVEAL_PADDING,
+      left: this.leftInset + REVEAL_PADDING,
+      right: REVEAL_PADDING,
+    })
+  }
+
+  // Only the DRD draws its elements; a table has nothing to ring.
+  hint(id: string | null): void {
+    if (this.drdCanvas()) this.canvasHint.show(this.modeler.getActiveViewer().get('elementRegistry'), id)
+    else this.canvasHint.clear()
+  }
+
   // The definitions' name on the DRD, then the selected element; a decision's name on its table.
   location(): LocationStep[] {
     const view = this.activeView()
@@ -66,6 +133,14 @@ export class DmnModelerSession implements ModelerSession {
     const selected = this.modeler.getActiveViewer()?.get('selection').get()[0]
     if (!selected || selected.type === 'label') return steps
     return [...steps, { id: selected.id, label: selected.businessObject?.name || selected.id }]
+  }
+
+  // The selection on the DRD, the decision of an open table.
+  currentId(): string | null {
+    const view = this.activeView()
+    if (!view) return null
+    if (view.type !== 'drd') return view.element.id
+    return this.modeler.getActiveViewer()?.get('selection').get()[0]?.id ?? null
   }
 
   onChange(listener: (change: SessionChange) => void): void {
@@ -101,12 +176,17 @@ export class DmnModelerSession implements ModelerSession {
     this.modeler.destroy()
   }
 
+  private async openView(view: DmnView): Promise<void> {
+    if (view !== this.activeView()) await this.modeler.open(view)
+  }
+
   // The DRD's canvas; a decision table has none.
   private drdCanvas(): any {
     return this.activeView()?.type === 'drd' ? this.modeler.getActiveViewer()?.get('canvas', false) ?? null : null
   }
 
   private onViewChanged(): void {
+    this.canvasHint.clear()
     this.watchActiveViewer()
     if (this.activeView()?.type === 'drd') requestAnimationFrame(() => this.fit())
     this.emit('view')

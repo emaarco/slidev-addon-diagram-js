@@ -20,13 +20,15 @@ function json(status: number, body: object) {
   return { ok: status < 300, status, headers: new Headers({ 'content-type': 'application/json' }), json: () => Promise.resolve(body) }
 }
 
-// The deck in `slidev dev` (the save endpoint answers) or built (it does not); POSTs answer in order.
-function deck({ writable, writes = [] }: { writable: boolean; writes?: ReturnType<typeof json>[] }) {
+// The deck in `slidev dev` (the save endpoint answers) or built (it does not); POSTs answer in order. `existing` are
+// the slide paths the endpoint reports as existing.
+function deck({ writable, writes = [], existing = [] }: { writable: boolean; writes?: ReturnType<typeof json>[]; existing?: string[] }) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (!url.includes('__diagram-js/save')) return Promise.resolve({ ok: true, text: () => Promise.resolve(FILE_SOURCE) })
     if (!writable) return Promise.resolve({ ok: false, status: 404, headers: new Headers() })
     if (init?.method === 'POST') return Promise.resolve(writes.shift() ?? json(200, { hash: 'saved' }))
-    return Promise.resolve(json(200, { writable: true }))
+    const path = new URL(url, 'http://deck').searchParams.get('path')
+    return Promise.resolve(json(200, { writable: true, exists: !!path && existing.includes(path) }))
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
@@ -40,6 +42,12 @@ function writesTo(fetchMock: ReturnType<typeof deck>) {
 
 function findButton(label: string): HTMLButtonElement | undefined {
   return [...document.body.querySelectorAll('button')].find(button => button.textContent?.trim() === label)
+}
+
+// An entry of the More menu; its text ends with the entry's keys.
+function menuItem(label: string): HTMLButtonElement | undefined {
+  return [...document.body.querySelectorAll<HTMLButtonElement>('.workspace-menu button')]
+    .find(button => button.textContent!.trim().startsWith(label))
 }
 
 function toast(): string | undefined {
@@ -58,7 +66,7 @@ describe('DiagramModeler.vue with save', () => {
     kind: 'Event Storming',
     rendering: 'static',
     blankSource: 'title New Board',
-    fileExtension: 'storm',
+    sourceFormat: 'Storm', fileExtension: 'storm', filePathProp: 'eventStormingFilePath',
     exportSvg: () => Promise.resolve(SAMPLE_SVG),
     openModeler: () => Promise.resolve(session),
   }
@@ -76,8 +84,32 @@ describe('DiagramModeler.vue with save', () => {
     await flushPromises()
   }
 
-  // An edit in the open modeler.
-  async function edit() {
+  async function clickInMore(label: string) {
+    document.body.querySelector<HTMLButtonElement>('.diagram-workspace button[title="More"]')!.click()
+    await flushPromises()
+    menuItem(label)!.click()
+    await flushPromises()
+  }
+
+  async function confirmDialog(label: string) {
+    const primary = document.body.querySelector<HTMLButtonElement>('.workspace-dialog .is-primary')!
+    expect(primary.textContent!.trim()).toBe(label)
+    primary.click()
+    await flushPromises()
+  }
+
+  async function choose(where: 'In the deck' | 'On this computer') {
+    const radio = [...document.body.querySelectorAll<HTMLLabelElement>('.workspace-radio')].find(label => label.textContent!.includes(where))!
+    radio.querySelector('input')!.click()
+    await flushPromises()
+  }
+
+  // An edit in the open modeler; with `to`, it leads to that text.
+  async function edit(to?: string) {
+    if (to) {
+      session.exportChanges.mockResolvedValue(to)
+      session.exportSource.mockResolvedValue(to)
+    }
     session.onChange.mock.calls.forEach(([listener]) => listener('model'))
     await flushPromises()
   }
@@ -195,13 +227,18 @@ describe('DiagramModeler.vue with save', () => {
       return { showSaveFilePicker, write }
     }
 
-    it('offers only Save as in a built deck while nothing is edited', async () => {
+    it('offers only Save as, in More, in a built deck while nothing is edited', async () => {
       deck({ writable: false })
       await mountModeler()
       await click('Open')
 
       expect(findButton('Save')).toBeUndefined()
-      expect(findButton('Save as…')).toBeDefined()
+      expect(findButton('Save as…')).toBeUndefined()
+      document.body.querySelector<HTMLButtonElement>('.diagram-workspace button[title="More"]')!.click()
+      await flushPromises()
+      expect(menuItem('Save as…')).toBeDefined()
+      expect(menuItem('Save')!.textContent).toContain('Save as…')
+      expect(document.body.querySelector('.workspace-menu-foot')!.textContent).toContain('This deck is built')
     })
 
     it('turns Save into Save as once a built deck holds edits', async () => {
@@ -221,25 +258,28 @@ describe('DiagramModeler.vue with save', () => {
       await mountModeler()
       await click('Open')
 
-      await click('Save as…')
+      await clickInMore('Save as…')
       expect(showSaveFilePicker).toHaveBeenCalledWith({ suggestedName: 'board-copy.storm' })
       expect(toast()).toBe('Saved my-board.storm')
       expect(document.body.querySelector('.workspace-tab-name')!.textContent).toBe('my-board.storm')
 
-      await edit()
+      await edit(`${EDITED_SOURCE}\ncommand Ship [800, 300]`)
       await click('Save')
       expect(write).toHaveBeenCalledTimes(2)
-      expect(write).toHaveBeenLastCalledWith(EDITED_SOURCE)
+      expect(write).toHaveBeenLastCalledWith(`${EDITED_SOURCE}\ncommand Ship [800, 300]`)
     })
 
     it('makes a picked file the target in slidev dev too', async () => {
       const fetchMock = deck({ writable: true })
-      const { write } = picker('my-board.storm')
+      const { showSaveFilePicker, write } = picker('my-board.storm')
       await mountModeler()
       await click('Open')
 
-      await click('Save as…')
-      await edit()
+      await clickInMore('Save as…')
+      await choose('On this computer')
+      await confirmDialog('Save…')
+      expect(showSaveFilePicker).toHaveBeenCalledWith({ suggestedName: 'board-copy.storm' })
+      await edit(`${EDITED_SOURCE}\ncommand Ship [800, 300]`)
       expect(findButton('Save')!.title).toMatch(/^Save to my-board.storm \(/)
       await click('Save')
 
@@ -255,14 +295,14 @@ describe('DiagramModeler.vue with save', () => {
       await mountModeler()
       await click('Open')
 
-      await click('Save as…')
+      await clickInMore('Save as…')
 
       expect(clickedDownloads).toEqual(['board-copy.storm'])
       expect(toast()).toContain('Downloaded board-copy.storm.')
     })
 
     it('names a new diagram after its notation', async () => {
-      const fetchMock = deck({ writable: true })
+      const fetchMock = deck({ writable: false })
       const { showSaveFilePicker } = picker('order-checkout.storm')
       await mountModeler({ save: true })
       await click('Open')
@@ -270,6 +310,79 @@ describe('DiagramModeler.vue with save', () => {
       await click('Save…')
 
       expect(showSaveFilePicker).toHaveBeenCalledWith({ suggestedName: 'new-diagram.storm' })
+      expect(writesTo(fetchMock)).toEqual([])
+    })
+
+    it('asks where in slidev dev and saves a copy into the deck, which the tile then shows', async () => {
+      const fetchMock = deck({ writable: true, existing: ['/diagrams/board-copy.storm'] })
+      const copied = vi.fn().mockResolvedValue(undefined)
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: copied } })
+      await mountModeler({ filePath: '/diagrams/board.storm', save: true })
+      await click('Open')
+      await edit()
+
+      await clickInMore('Save as…')
+      expect(dialog()).toContain('Save as')
+      const input = document.body.querySelector<HTMLInputElement>('.workspace-save-as-name')!
+      expect(input.value).toBe('diagrams/board-copy.storm')
+      expect(dialog()).toContain('public/diagrams/board-copy.storm exists. Saving replaces it.')
+      expect(dialog()).toContain('The slide still points to /diagrams/board.storm.')
+
+      input.value = 'diagrams/checkout'
+      input.dispatchEvent(new Event('input'))
+      await flushPromises()
+      expect(dialog()).not.toContain('exists')
+      expect(dialog()).toContain('eventStormingFilePath="/diagrams/checkout.storm"')
+      await confirmDialog('Save')
+
+      expect(writesTo(fetchMock)).toEqual([{ path: '/diagrams/checkout.storm', source: EDITED_SOURCE, baseHash: null, force: true }])
+      expect(dialog()).toBeUndefined()
+      expect(toast()).toBe('Saved public/diagrams/checkout.storm. Point the slide at it to keep it after a reload.')
+      expect(document.body.querySelector('.workspace-tab-name')!.textContent).toBe('checkout.storm')
+      expect(document.body.querySelector('.workspace-save-state')!.textContent).toContain('Saved')
+
+      await click('Copy prop')
+      expect(copied).toHaveBeenCalledWith('eventStormingFilePath="/diagrams/checkout.storm"')
+
+      await clickInMore('Save as…')
+      expect(document.body.querySelector<HTMLInputElement>('.workspace-save-as-name')!.value).toBe('diagrams/checkout-copy.storm')
+      expect(dialog()).toContain('The slide still points to /diagrams/board.storm.')
+    })
+
+    it('saves into the deck only once it knows whether the file exists', async () => {
+      let answerCheck!: () => void
+      const fetchMock = deck({ writable: true })
+      const probe = fetchMock.getMockImplementation()!
+      fetchMock.mockImplementation((url: string, init?: RequestInit) => (String(url).includes('?path=')
+        ? new Promise(resolve => { answerCheck = () => resolve(probe(url, init)) }) as ReturnType<typeof probe>
+        : probe(url, init)))
+      await mountModeler()
+      await click('Open')
+
+      await clickInMore('Save as…')
+      document.body.querySelector<HTMLButtonElement>('.workspace-dialog .is-primary')!.click()
+      await flushPromises()
+      expect(writesTo(fetchMock)).toEqual([])
+
+      answerCheck()
+      await flushPromises()
+      await confirmDialog('Save')
+      expect(writesTo(fetchMock)).toHaveLength(1)
+    })
+
+    it('refuses a path that leaves public/', async () => {
+      const fetchMock = deck({ writable: true })
+      await mountModeler()
+      await click('Open')
+
+      await clickInMore('Save as…')
+      const input = document.body.querySelector<HTMLInputElement>('.workspace-save-as-name')!
+      input.value = '../outside'
+      input.dispatchEvent(new Event('input'))
+      await flushPromises()
+      await confirmDialog('Save')
+
+      expect(dialog()).toContain('Keep the file inside public/')
       expect(writesTo(fetchMock)).toEqual([])
     })
   })
@@ -293,13 +406,27 @@ describe('DiagramModeler.vue with save', () => {
       expect(writesTo(fetchMock)).toHaveLength(1)
     })
 
-    it('opens Save as with Ctrl+Shift+S', async () => {
+    it('opens the Save as dialog with Ctrl+Shift+S in slidev dev; Esc closes only the dialog', async () => {
       deck({ writable: true })
-      const showSaveFilePicker = vi.fn().mockRejectedValue(Object.assign(new Error('cancelled'), { name: 'AbortError' }))
-      vi.stubGlobal('showSaveFilePicker', showSaveFilePicker)
       await mountModeler()
       await click('Open')
 
+      press('S', { ctrlKey: true, shiftKey: true })
+      await flushPromises()
+      expect(dialog()).toContain('Save as')
+
+      press('Escape', {})
+      await flushPromises()
+      expect(dialog()).toBeUndefined()
+      expect(document.body.querySelector('.diagram-workspace')).not.toBeNull()
+    })
+
+    it('opens the picker with Ctrl+Shift+S in a built deck', async () => {
+      const showSaveFilePicker = vi.fn().mockRejectedValue(Object.assign(new Error('cancelled'), { name: 'AbortError' }))
+      vi.stubGlobal('showSaveFilePicker', showSaveFilePicker)
+      deck({ writable: false })
+      await mountModeler()
+      await click('Open')
       press('S', { ctrlKey: true, shiftKey: true })
       await flushPromises()
 
@@ -350,6 +477,20 @@ describe('DiagramModeler.vue with save', () => {
 
       expect(findButton('Open')).toBeDefined()
       expect(leavingIsQuestioned()).toBe(false)
+    })
+
+    it('drops the dot of an edit that was undone', async () => {
+      deck({ writable: true })
+      await mountModeler()
+      await click('Open')
+      await edit()
+      expect(document.body.querySelector('.workspace-tab-dirty')).not.toBeNull()
+
+      session.exportChanges.mockResolvedValue(null)
+      await edit()
+
+      expect(document.body.querySelector('.workspace-tab-dirty')).toBeNull()
+      expect(document.body.querySelector('.workspace-save-state')!.textContent).toContain('Saved')
     })
 
     it('asks before the page is left while the workspace is open', async () => {

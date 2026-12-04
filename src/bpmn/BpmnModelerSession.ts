@@ -4,10 +4,13 @@ import { PathSimulationModule } from '@emaarco/bpmn-js-data-simulation'
 import { DiagramJsSession } from '../shared/lib/DiagramJsSession'
 import { DiagramTheme } from '../shared/lib/DiagramTheme'
 import type { ModelerContainers } from '../shared/lib/notation'
+import { StaticSvgRenderer } from '../shared/lib/StaticSvgRenderer'
+import { BpmnDiagramNotation } from './BpmnDiagramNotation'
 import { DiagramPathSimulation } from './DiagramPathSimulation'
 import { type Engine, bpmnEngines } from './engines/bpmnEngines'
 import type { PathSimulationTarget } from './PathSimulationTarget'
 import { bpmnElementName } from './utils/bpmnElementName'
+import { BPMN_OUTLINE_GROUP_ORDER, bpmnOutlineGroup } from './utils/bpmnOutlineGroup'
 
 interface BpmnModelerPathOptions {
   // The expression language the conditions are read in.
@@ -31,8 +34,12 @@ export class BpmnModelerSession extends DiagramJsSession {
     private readonly modeler: InstanceType<typeof BpmnModeler>,
     options: BpmnModelerOptions,
   ) {
+    const exportSource = async () => (await modeler.saveXML({ format: true })).xml ?? ''
     super(modeler as any, {
-      exportSource: async () => (await modeler.saveXML({ format: true })).xml ?? '',
+      exportSource,
+      exportSvg: async () => new StaticSvgRenderer().render(new BpmnDiagramNotation(), await exportSource()),
+      groupOf: bpmnOutlineGroup,
+      groupOrder: BPMN_OUTLINE_GROUP_ORDER,
       labelOf: bpmnElementName,
       maxScale: options.maxScale,
       onDestroy: () => options.pathSimulation?.onTarget(null, 'modeler'),

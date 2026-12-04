@@ -32,6 +32,7 @@
   --diagram-js-line: #E6E2E2;
   --diagram-js-line-dark: #464646;
   --diagram-js-font: var(--miragon-font, "Geist Variable", "Geist", system-ui, sans-serif);
+  --diagram-js-font-mono: var(--miragon-font-mono, "Geist Mono", ui-monospace, monospace);
   --diagram-js-radius: 12px;
 }
 

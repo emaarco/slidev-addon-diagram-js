@@ -69,6 +69,19 @@ diagram's name, the selected element), the canvas with the palette top-left and 
 fit), the properties panel on the right where the component has an `engine`, and **Done**. Esc or Done return to the
 slide; edits re-render the tile. While the window is open the keys go to the modeler, not to the slide navigation.
 
+The row above the canvas also holds:
+
+- **Outline** (left, ⌘K / Ctrl+K opens it with its filter focused): the diagram's elements grouped by kind — BPMN
+  groups, pools, lanes, events, sub-processes, tasks and gateways; DMN decisions, input data, knowledge sources and business knowledge models;
+  teams by type and interactions by mode; Wardley components by evolution stage; Event Storming stickies by type. Hover
+  rings an element on the canvas, a click selects it and moves it into view, Enter in the filter takes the first match.
+- **Source** (`XML`, `JSON`, `OWM` or `Storm`): the file as text, read-only, with line numbers. It follows every edit
+  and marks the selected element. The BPMN and DMN layout (DI) is folded until **Show layout**; **Copy** copies it.
+- **More** (`⋯`): **Export as PNG** (twice the size, on white) and **Export as SVG** (always light), **Copy** the
+  source, and with `save` the File group with Save and Save as….
+
+Esc closes a dialog first, then the More menu, the outline and the source, then the window.
+
 What Open shows: the modelers and `DmnTable` the modeler (`DmnTable` on its table); `BpmnPathSimulation` the BPMN
 modeler with the path and its controls; `BpmnTokenSimulation` the same simulation in the large window
 (`:fullscreen="false"` hides Open). `DmnSimulate` keeps its own Fullscreen button for now; the Explore components have
@@ -84,7 +97,7 @@ Add `save` to an interactive component (`BpmnModeler`, `BpmnPathSimulation`, `Dm
 <BpmnModeler bpmnFilePath="/newsletter.bpmn" save />
 ```
 
-The workspace then shows **Save** left of Done and **Save as…** in its top row (⌘S / Ctrl+S and
+The workspace then shows **Save** left of Done, and Save and **Save as…** in More (⌘S / Ctrl+S and
 ⇧⌘S / Ctrl+Shift+S). The Save slot says where you stand: `Save` after an edit, `✓ Saved` when the file
 matches, `Saving…` while it writes, `Save…` for a new diagram, `Save as…` for a built deck with edits.
 Outcomes show as toasts at the bottom of the window. Done never saves. Where a file can go depends on where
@@ -101,11 +114,15 @@ the deck runs, not on the slide:
   (Cancel · Save as… · Overwrite).
 - **Built deck** (`slidev build`, GitHub Pages): there is no server, so only
   Save as is offered.
-- **Save as** opens the browser's save picker (Chromium). The picked file
-  becomes the tile's target: the next Save writes it, in `slidev dev` instead
-  of the file in `public/`, and also in a built deck.
-  Other browsers download a copy. A new diagram (no file prop) is suggested as
-  `new-diagram.<ext>`, a file as `<name>-copy.<ext>`.
+- **Save as** in `slidev dev` asks where: **In the deck** takes a path in
+  `public/` (the extension is added, a path that leaves `public/` is refused,
+  an existing file is named before it is replaced) and shows the prop that
+  points the slide at it, with Copy. The tile shows the new file for the rest
+  of the session, and the next Save writes it. **On this computer** opens the
+  browser's save picker (Chromium), else downloads a copy. A built deck goes
+  straight to this computer. A picked file becomes the tile's target: the next
+  Save writes it, also in a built deck. A new diagram (no file prop) is
+  suggested as `new-diagram.<ext>`, a file as `<name>-copy.<ext>` next to it.
 
 Save writes the model only: the same text as the file. BPMN scenarios files
 and the values of the simulation controls are not written. A copy saved with
@@ -168,6 +185,7 @@ element does not reach it.
 | `--diagram-js-line` / `-line-dark` | `#E2E4E8` / `#3A3C40` | hairlines and borders |
 | `--diagram-js-accent-fill` | the accent, darkened | filled buttons, so their white label stays readable |
 | `--diagram-js-font` | `system-ui` | the controls' font |
+| `--diagram-js-font-mono` | `ui-monospace` | the source view, keys and file paths |
 | `--diagram-js-radius` | `12px` | panels; small controls take half |
 
 The `-dark` variables apply where a tile or the workspace is dark (`theme="dark"`, or the deck's dark mode).
@@ -182,6 +200,7 @@ Status colours stay: amber warnings, red errors, DMN's green matched rule.
   --diagram-js-line: #E6E2E2;     --diagram-js-line-dark: #464646;
   --diagram-js-accent-fill: #335DE5;
   --diagram-js-font: "Geist", sans-serif;
+  --diagram-js-font-mono: "Geist Mono", monospace;
   --diagram-js-radius: 12px;
 }
 ```
