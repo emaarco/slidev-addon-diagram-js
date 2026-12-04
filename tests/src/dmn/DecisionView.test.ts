@@ -10,15 +10,16 @@ describe('DecisionView', () => {
     expect(new DecisionData().workspace.run.value).toBeNull()
   })
 
-  it('evaluates an empty input as no value, and knows whether any input has one', () => {
+  it('has a result only once every input has a value', () => {
     const data = new DecisionData()
     data.tile.open(exampleXml)
 
-    expect(data.tile.hasValues.value).toBe(false)
-    expect(data.tile.run.value).toMatchObject({ result: { matchedRuleIndices: [] } })
-
     data.update('Season', 'Winter')
-    expect(data.tile.hasValues.value).toBe(true)
+    expect(data.tile.run.value).toMatchObject({ result: null })
+    expect(data.tile.result.value).toBeNull()
+
+    data.update('Number of Guests', '4')
+    expect(data.tile.result.value).toMatchObject({ outputs: [{ Dish: 'Roastbeef' }] })
   })
 
   it('says why a decision cannot be simulated', () => {

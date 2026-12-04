@@ -110,9 +110,8 @@ src/                    all other production code, published with the package
     ui/LiveDiagram.vue        renders a LiveNotation in a live viewer (EmbeddedViewer + onSlideEnter)
     ui/DiagramTile.vue        root of every interactive component: card, `frame`, shrink-wrap, a `.dj-scope` (see below)
     ui/diagramRoles.css       the UI roles `--dj-*` from the public `--diagram-js-*` variables, neutral defaults (no brand)
-    ui/DiagramModeler.vue     the interactive tile: `top` slot + preview (static or live, or a separate `preview`
-                              notation) + Open + the `data` slot (inside the tile and in the workspace) + the `panel`
-                              slot + the workspace (with the `workspacePanel` slot)
+    ui/DiagramModeler.vue     the interactive tile: preview (static or live, or a separate `preview` notation) + Open +
+                              the `data` slot (inside the tile and in the workspace) + the workspace
     ui/ToolbarButton.vue      the tile's Open button: 22px glass, its label slides out while the tile is hovered
     ui/DataPill.vue           the data pill (KONZEPT §13, variant A, Compact): on a tile bottom-left at Open's inset,
                               22px, radius-sm, never wider than the tile; in the workspace 32px, radius-md. Scenario ·
@@ -125,7 +124,7 @@ src/                    all other production code, published with the package
       DiagramWorkspace.vue      window over the slide: tab (file name, dirty dot), location row (outline · back ·
                                 location · modes · source · Properties · More · Save slot · Done), canvas with the
                                 palette top-left, the bottom-left row (Boundaries chip, then the `data` slot) and the
-                                zoom panel bottom-right, the panel dock, properties docked right; key isolation, Esc,
+                                zoom panel bottom-right, properties docked right; key isolation, Esc,
                                 ⌘K, ⌘S / ⇧⌘S
       WorkspaceOutline.vue      floating outline right of the palette: filter, groups, hover hint, click reveals
       WorkspaceSource.vue       read-only highlighted source over the canvas: line numbers, Show layout, Copy, the current
@@ -197,10 +196,7 @@ modeler a properties-panel container exactly when the notation declares `hasProp
 panel only when they get one. The `data` slot (the data pill) renders twice: inside the tile's preview box
 (`placement: 'tile'`, `mode` = `openMode`) and in the workspace's bottom-left row, its left edge aligned with the
 palette, after the Boundaries chip (`placement: 'workspace'`, the running `mode`); the component decides per placement
-and mode. A tile's `panel` slot (`DmnSimulate`'s result line) sits below the preview and is teleported into the
-workspace's panel dock while it is open (`inWorkspace`); the `workspacePanel` slot renders only in the dock (a
-decision's inputs), the `top` slot only above the tile's preview (`DmnSimulate`'s form). With `panelMode` the dock
-shows only while that mode runs. Done awaits `exportChanges()` and
+and mode. Nothing hangs below the tile: it is exactly `height` tall. Done awaits `exportChanges()` and
 re-renders the tile only for a new source; it never saves. **Modes** (KONZEPT §1): a segmented switch in the location
 row when the session offers more than Model; switching to Simulate or Path leaves the source view. The token
 simulation's own toggle is hidden in the window (`T` still switches, the session follows `tokenSimulation.toggleMode`
@@ -311,17 +307,25 @@ and `components/wardley-maps/`.
   so they render in the DOM. Shows the table selected by `decisionId` (or the first one); Open starts the DMN modeler
   on that table (`DmnModelerOptions.opensTable`), Model · Simulate. The table's classes and font size sit on the tile,
   so they never reach the teleported workspace. Shared table styling is `src/dmn/decisionTable.css`.
-- **`DmnSimulate.vue`** — `DiagramModeler` with a `DecisionTableNotation` preview and the input form in its `top`
-  slot (Simulate shows the result below the table until an input changes). Open starts the workspace in Simulate on
-  the same table with the same values: the dmn-js editor, evaluated on every edit; Done hands the edited table back
-  and the tile simulates it. `DecisionSimulation` wraps `DmnXmlReader` / `DecisionTableEvaluator` from
+- **`DmnSimulate.vue`** — `DiagramModeler` with a `DecisionTableNotation` preview and a value row under the table's
+  header (`src/dmn/ui/DecisionValueRow.vue`, KONZEPT §13.3): it is added to dmn-js' `<thead>` after every render, one
+  cell per header cell, and the controls are teleported in: an input column gets its control, a column a required
+  decision answers shows that decision's value, an output column the result, the index cell holds Reset. A required
+  decision's own inputs (no column of their own) go into the data pill (`DecisionDataPill`, `besideValueRow`), as does a
+  broken hit policy (its notice). The result is the highlighted rule, evaluated as soon as every input has a value; no
+  Simulate button. Open starts the workspace in Simulate on the same table with the same values; there every input sits
+  in the data pill, because the workspace's table is dmn-js' editor, evaluated on every edit; Done hands the edited
+  table back and the tile simulates it. `DecisionSimulation` wraps `DmnXmlReader` / `DecisionTableEvaluator` from
   [`@emaarco/dmn-js-simulation`](https://github.com/emaarco/dmn-simulation) (FEEL via `feelin`, full
-  DMN hit-policy set), with values keyed by variable (`DecisionSimulation.keyOf`). `DecisionData` holds the values the
-  tile and the workspace share and one `DecisionView` each (the decision it simulates, a readable `error` when it
-  cannot, the choices on a DRD, the live `run`). `RuleHighlighter` gives reported rules the `sim-match` class and rules
-  that matched but were dropped by the hit policy `sim-candidate` (colours in `decisionTable.css`). The form is
-  `src/dmn/ui/DecisionInputs.vue`, the result `DecisionResult.vue`, the window's panel `DecisionWorkspacePanel.vue`.
-  One demo slide per hit policy lives in the appendix of `example.md` (`public/hit-policies/*.dmn`).
+  DMN hit-policy set; the evaluator coerces the text to the column's type), with values keyed by variable
+  (`DecisionSimulation.keyOf`), and chains required decisions: a column a required decision answers (by output name or
+  decision name) is evaluated from it first. `DecisionData` holds the values the tile and the workspace share, each
+  input's `DataField` (`fieldOf`: the tested values or true/false as suggestions of a free field, else a field, a number marked
+  while it is no number) and one `DecisionView`
+  each (the decision it simulates, a readable `error` when it cannot, the choices on a DRD, the live `run` and its
+  `result`). `RuleHighlighter` gives reported rules the `sim-match` class and rules that matched but were dropped by the
+  hit policy `sim-candidate` (colours in `decisionTable.css`). One demo slide per hit policy lives in the appendix of
+  `example.md` (`public/hit-policies/*.dmn`); `public/dinner.dmn` shows a required decision.
 - **`DmnModeler.vue`** — `DiagramModeler` with `DmnModelerNotation`: live DRD preview
   (`DrdLiveViewer`, never enlarged past native size) and a `dmn-js/lib/Modeler` in the workspace. With
   `engine="camunda"` `DmnModelerSession` mounts `dmn-js-properties-panel`: a `DmnEngine`'s
@@ -330,9 +334,9 @@ and `components/wardley-maps/`.
   it starts from a blank DMN. The workspace opens on the DRD (a file without DMNDI on its first table) and drills into
   a decision with dmn-js' icon or the outline (which then lists the table's rules first); the back arrow returns with
   the decision selected. Simulate (all three DMN modelers pass a `DecisionData`) evaluates the open table over the
-  values in `DecisionWorkspacePanel` (`workspacePanel` slot, `panelMode="simulate"`) and again after every edit.
+  values in the data pill (`DecisionDataPill`, the `data` slot in Simulate) and again after every edit.
   Entering Simulate on a DRD drills into its only decision; with several, or back on the DRD, it asks to pick one (the
-  panel's buttons, or a click on a decision's box); a DRD without a table says so. All three DMN tiles pass `workspaceClass` `dmn-theme-dark`, so a dark window draws its
+  pill's buttons, or a click on a decision's box); a DRD without a table says so. All three DMN tiles pass `workspaceClass` `dmn-theme-dark`, so a dark window draws its
   tables dark too.
 
 ### Team Topologies, Wardley Maps and Event Storming
@@ -428,7 +432,7 @@ implementing `StaticNotation` and `ModelerNotation`.
   paths), `-radius`. Muted text, hover, contours
   and status surfaces are mixed from them; the accent falls back to `--slidev-theme-primary`. The accent feeds
   `--bds-path-taken`, the token simulation (`AccentScopeColors`, its primary), the transaction boundaries, the
-  `ToolbarButton` icon, the mode switch, the data pill and `DmnSimulate`'s Simulate button. A deck template maps its brand onto the public variables on `:root` (the workspace is
+  `ToolbarButton` icon, the mode switch, and the data pill. A deck template maps its brand onto the public variables on `:root` (the workspace is
   teleported to `<body>`); the example deck's root `style.css` does it for Miragon, and turns the card off inside the
   toolkit's `.mg-frame`, until the toolkit does both (Miragon/brand-toolbox#347).
   `tests/src/shared/ui/diagramRoles.test.ts` keeps brand tokens, the brand font and brand hex out of the components.
@@ -451,7 +455,7 @@ Everything else (`example.md`, `public/`, `docs/`, `setup/`, `tests/`, `tools/`)
 
 ## Testing
 
-`npm test` runs the vitest suites under `tests/`. Use `example.md` as the manual test deck — it demonstrates every component with sample diagrams (`public/newsletter.bpmn`, `public/example.dmn`, `public/hit-policies/*.dmn`, `public/online-shop.tt`, `public/tea-shop.owm`, `public/order-checkout.storm`).
+`npm test` runs the vitest suites under `tests/`. Use `example.md` as the manual test deck — it demonstrates every component with sample diagrams (`public/newsletter.bpmn`, `public/example.dmn`, `public/hit-policies/*.dmn`, `public/dinner.dmn` (a required decision), `public/online-shop.tt`, `public/tea-shop.owm`, `public/order-checkout.storm`).
 
 The toolkit theme has `bpmn` and `dmn` layouts but none for the other notations. Their demo slides use the toolkit's `mermaid` layout: it puts the default slot into a `DiagramFrame` and takes a `::caption::`, which gives the same framed look.
 

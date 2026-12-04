@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
 enableAutoUnmount(afterEach)
@@ -210,6 +212,41 @@ describe('DmnModeler.vue', () => {
     expect(modeler.importXML).toHaveBeenCalledWith(ORIGINAL_XML)
     expect(bodyButton('Properties')).toBeUndefined()
     expect([...document.body.querySelectorAll('.workspace-location-step')].map(step => step.textContent)).toEqual(['test.dmn', 'Dinner'])
+  })
+
+  it('asks in the data pill which decision to simulate on a DRD with several, and simulates the picked one', async () => {
+    const dinnerXml = readFileSync(resolve(process.cwd(), 'public/dinner.dmn'), 'utf-8')
+    const tables = [
+      { type: 'decisionTable', element: { id: 'Decision_Dish', name: 'Dish' } },
+      { type: 'decisionTable', element: { id: 'Decision_Beverages', name: 'Beverages' } },
+    ]
+    let activeView: unknown = DRD_VIEW
+    modeler.getViews.mockReturnValue([DRD_VIEW, ...tables])
+    modeler.getActiveView.mockImplementation(() => activeView)
+    modeler.saveXML.mockResolvedValue({ xml: dinnerXml })
+    // A file with a DRD opens on it.
+    modeler.getDefinitions.mockReturnValue({ id: 'Definitions_1', name: 'Dinner', dmnDI: {} })
+    modeler.open.mockImplementation(async (view: unknown) => {
+      activeView = view
+      modeler.on.mock.calls.filter(([event]) => event === 'views.changed').forEach(([, listener]) => listener())
+    })
+    mockFetchSuccess(dinnerXml)
+    const wrapper = mountModeler()
+    await settle()
+    await openModeler(wrapper)
+
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('.workspace-modes button')].find(mode => mode.textContent === 'Simulate')!.click()
+    await settle()
+    const pill = () => document.body.querySelector('.diagram-workspace .data-pill--workspace')!
+    expect(pill().querySelector('.decision-pill-pick')!.textContent).toBe('Pick a decision')
+    const choices = [...pill().querySelectorAll<HTMLButtonElement>('.data-pill-button')]
+    expect(choices.map(choice => choice.textContent)).toEqual(['Dish', 'Beverages'])
+
+    choices[1].click()
+    await settle()
+
+    expect(activeView).toBe(tables[1])
+    expect([...pill().querySelectorAll('.data-pill-var')].map(field => field.getAttribute('data-name'))).toEqual(['season', 'guestCount', 'guestsWithChildren'])
   })
 
   it('opens the modeler in the dark theme with theme="dark"', async () => {

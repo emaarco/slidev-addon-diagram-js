@@ -11,10 +11,10 @@
     :class="{ 'dmn-theme-dark': theme === 'dark' }"
     :workspaceClass="{ 'dmn-theme-dark': theme === 'dark' }"
     openMode="model"
-    panelMode="simulate"
   >
-    <template #workspacePanel>
-      <DecisionWorkspacePanel :data="data" :view="data.workspace" />
+    <!-- Simulate in the workspace: the open decision's inputs in the data pill, or the decisions to pick on a DRD. -->
+    <template #data="{ placement, mode }">
+      <DecisionDataPill v-if="placement === 'workspace' && mode === 'simulate'" :data="data" :view="data.workspace" placement="workspace" />
     </template>
   </DiagramModeler>
 </template>
@@ -25,7 +25,7 @@ import '../../src/dmn/dmn.css'
 import { DecisionData } from '../../src/dmn/DecisionData'
 import { DmnModelerNotation } from '../../src/dmn/DmnModelerNotation'
 import type { Engine } from '../../src/dmn/engines/dmnEngines'
-import DecisionWorkspacePanel from '../../src/dmn/ui/DecisionWorkspacePanel.vue'
+import DecisionDataPill from '../../src/dmn/ui/DecisionDataPill.vue'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
 import type { TileFrame } from '../../src/shared/lib/TileFrame'

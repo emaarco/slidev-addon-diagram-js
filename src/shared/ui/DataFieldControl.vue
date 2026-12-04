@@ -39,17 +39,22 @@
       />
     </template>
 
+    <!-- The options are suggestions: any other value can be typed too. -->
     <span v-else-if="field.kind === 'choice'" class="data-control-choice">
-      <select
+      <input
+        type="text"
         class="data-control-input data-control-select"
         :name="field.name"
         :aria-label="field.label"
+        :list="optionsId"
         :value="field.text ?? ''"
-        @change="emit('update', ($event.target as HTMLSelectElement).value)"
-      >
-        <option value="">–</option>
-        <option v-for="option in field.options ?? []" :key="option" :value="option">{{ option }}</option>
-      </select>
+        placeholder="–"
+        autocomplete="off"
+        @input="emit('update', ($event.target as HTMLInputElement).value)"
+      />
+      <datalist :id="optionsId">
+        <option v-for="option in field.options ?? []" :key="option" :value="option" />
+      </datalist>
       <WorkspaceIcon name="chevron-down" :size="12" />
     </span>
 
@@ -69,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import type { DataField } from '../lib/dataPill'
 import WorkspaceIcon from './workspace/WorkspaceIcon.vue'
 
@@ -77,6 +82,7 @@ const props = defineProps<{ field: DataField; wide?: boolean }>()
 const emit = defineEmits<{ update: [value: unknown] }>()
 
 const field = computed(() => props.field)
+const optionsId = `data-control-options-${useId()}`
 
 // How far the slider is filled, in percent of its range.
 const fill = computed(() => {
@@ -197,15 +203,15 @@ function updateNumber(event: Event): void {
 .data-control .data-control-select {
   -webkit-appearance: none;
   appearance: none;
+  cursor: text;
   width: 8.4em;
   padding-right: 1.5em;
   text-overflow: ellipsis;
-  cursor: pointer;
 }
 
-.data-control .data-control-select option {
-  color: var(--dj-text);
-  background: var(--dj-raised);
+/* The browser's own datalist indicator: the chevron stands in for it. */
+.data-control .data-control-select::-webkit-calendar-picker-indicator {
+  opacity: 0;
 }
 
 .data-control--wide .data-control-choice,

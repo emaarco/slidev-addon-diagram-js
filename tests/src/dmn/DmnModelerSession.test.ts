@@ -308,10 +308,12 @@ describe('DmnModelerSession', () => {
       await nextFrame()
       data.update('Season', 'Fall')
       data.update('Number of Guests', 4)
+      // The highlight waits for dmn-js' next frame after the result changed.
+      await nextFrame()
       await nextFrame()
 
       expect(data.workspace.simulation.value?.inputs.map(input => input.label)).toEqual(['Season', 'Number of Guests'])
-      expect(data.workspace.run.value).toMatchObject({ result: { reportedRuleIndices: [0] } })
+      expect(data.workspace.result.value).toMatchObject({ reportedRuleIndices: [0] })
       expect(rowClasses()).toEqual(['sim-match', '', ''])
     })
 
