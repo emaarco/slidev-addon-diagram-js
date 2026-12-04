@@ -8,7 +8,12 @@ export function fakeSession(source = 'title Order Checkout'): FakeSession {
   return {
     exportChanges: vi.fn().mockResolvedValue(null),
     exportSource: vi.fn().mockResolvedValue(source),
+    exportSvg: vi.fn().mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+    outline: vi.fn(() => []),
+    reveal: vi.fn(),
+    hint: vi.fn(),
     location: vi.fn(() => []),
+    currentId: vi.fn(() => null),
     onChange: vi.fn(),
     setLeftInset: vi.fn(),
     zoom: vi.fn(() => 1),

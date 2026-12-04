@@ -289,7 +289,7 @@ engine: zeebe
 height: 325px
 ---
 
-Edit the diagram live in a workshop, with an engine-specific properties panel.
+Edit the diagram live in a workshop, with an engine-specific properties panel. In the workspace, ⌘K finds an element and `XML` shows the source.
 
 ---
 layout: content
@@ -342,7 +342,7 @@ eyebrow: Bpmn-Modeler
 accent: blue
 ---
 
-With `save`, the workspace behind Open offers Save and Save as…. In `slidev dev` Save writes the file in `public/`, Save as keeps a copy, also in a built deck. This one starts blank, so Save asks where to put it.
+With `save`, the workspace behind Open offers Save, and Save as… in its More menu. In `slidev dev` Save writes the file in `public/` and Save as asks where: into the deck or onto this computer; a built deck keeps a copy on this computer. This one starts blank, so Save asks where to put it.
 
 <BpmnModeler save height="260px" />
 

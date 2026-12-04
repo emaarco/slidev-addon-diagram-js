@@ -20,12 +20,12 @@ describe('diagramRoles.css', () => {
     expect(roles).not.toMatch(/--miragon-|--cd-/)
   })
 
-  it('lets a host set four colours, the filled buttons, the font and the radius, light and dark', () => {
+  it('lets a host set four colours, the filled buttons, the fonts and the radius, light and dark', () => {
     for (const input of ['accent', 'surface', 'text', 'line']) {
       expect(roles).toContain(`var(--diagram-js-${input},`)
       expect(roles).toContain(`var(--diagram-js-${input}-dark,`)
     }
-    for (const input of ['accent-fill', 'font', 'radius']) expect(roles).toContain(`var(--diagram-js-${input},`)
+    for (const input of ['accent-fill', 'font', 'font-mono', 'radius']) expect(roles).toContain(`var(--diagram-js-${input},`)
   })
 
   it('keeps a dark tile dark in print and export, like its canvas', () => {

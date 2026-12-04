@@ -34,7 +34,10 @@ function modelerConfig(): any {
 describe('DmnModelerSession', () => {
   let canvas: HTMLDivElement
   let propertiesPanel: HTMLDivElement
-  let drdCanvas: { resized: ReturnType<typeof vi.fn>, viewbox: ReturnType<typeof vi.fn>, zoom: ReturnType<typeof vi.fn> }
+  let drdCanvas: Record<'resized' | 'viewbox' | 'zoom' | 'scrollToElement', ReturnType<typeof vi.fn>>
+  let drdElements: { id: string, width?: number, height?: number }[]
+  let drdGraphics: SVGGElement
+  let select: ReturnType<typeof vi.fn>
   let viewerListeners: Map<string, (() => void)[]>
   let viewChanged: () => void
   let selected: unknown[]
@@ -43,7 +46,8 @@ describe('DmnModelerSession', () => {
   function viewerOf(view: 'drd' | 'table') {
     const services: Record<string, unknown> = {
       canvas: view === 'drd' ? drdCanvas : undefined,
-      selection: { get: () => selected },
+      selection: { get: () => selected, select },
+      elementRegistry: { get: (id: string) => drdElements.find(element => element.id === id), getGraphics: () => drdGraphics },
       eventBus: { on: (event: string, listener: () => void) => viewerListeners.set(event, [...(viewerListeners.get(event) ?? []), listener]) },
     }
     return { get: (name: string) => services[name] }
@@ -56,7 +60,10 @@ describe('DmnModelerSession', () => {
   beforeEach(() => {
     canvas = document.createElement('div')
     propertiesPanel = document.createElement('div')
-    drdCanvas = { resized: vi.fn(), viewbox: vi.fn(), zoom: vi.fn(() => 0.8) }
+    drdCanvas = { resized: vi.fn(), viewbox: vi.fn(), zoom: vi.fn(() => 0.8), scrollToElement: vi.fn() }
+    drdElements = []
+    drdGraphics = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+    select = vi.fn()
     viewerListeners = new Map()
     selected = []
     modeler.importXML.mockResolvedValue(undefined)
@@ -227,5 +234,90 @@ describe('DmnModelerSession', () => {
     fireOnViewer('commandStack.changed')
 
     expect(changes).toEqual(['model', 'view', 'model'])
+  })
+
+  describe('outline', () => {
+    const DEFINITIONS = {
+      id: 'Definitions_1',
+      name: 'Dinner',
+      drgElement: [
+        { id: 'Dish', name: 'Dish', $type: 'dmn:Decision' },
+        { id: 'Season', name: 'Season', $type: 'dmn:InputData' },
+        { id: 'Beverages', $type: 'dmn:Decision' },
+        { id: 'Cookbook', name: 'Cookbook', $type: 'dmn:KnowledgeSource' },
+        { id: 'Text', $type: 'dmn:TextAnnotation' },
+      ],
+    }
+
+    beforeEach(() => {
+      modeler.getDefinitions.mockReturnValue(DEFINITIONS)
+      modeler.open.mockImplementation(async (view: unknown) => { modeler.getActiveView.mockReturnValue(view) })
+    })
+
+    it('lists the elements of the requirement diagram by kind, decisions first', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas })
+
+      expect(session.outline()).toEqual([
+        { id: 'Dish', label: 'Dish', group: 'Decisions' },
+        { id: 'Beverages', label: 'Beverages', group: 'Decisions' },
+        { id: 'Season', label: 'Season', group: 'Input data' },
+        { id: 'Cookbook', label: 'Cookbook', group: 'Knowledge sources' },
+      ])
+    })
+
+    it('selects and scrolls to an element on the DRD, clear of the islands on the left', async () => {
+      drdElements = [{ id: 'Season' }]
+      const session = await DmnModelerSession.open('<xml/>', { canvas })
+      session.setLeftInset(300)
+
+      await session.reveal('Season')
+
+      expect(select).toHaveBeenCalledWith(drdElements[0])
+      expect(drdCanvas.scrollToElement).toHaveBeenCalledWith(drdElements[0], { top: 80, bottom: 80, left: 380, right: 80 })
+      expect(modeler.open).not.toHaveBeenCalled()
+    })
+
+    it('opens a decision\'s table from a table, and shows anything else on the DRD', async () => {
+      drdElements = [{ id: 'Season' }]
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { opensTable: true })
+      modeler.open.mockClear()
+
+      await session.reveal('Beverages')
+      expect(modeler.open).toHaveBeenLastCalledWith(OTHER_TABLE_VIEW)
+      expect(session.currentId()).toBe('Beverages')
+
+      modeler.getActiveViewer.mockReturnValue(viewerOf('drd'))
+      await session.reveal('Season')
+      expect(modeler.open).toHaveBeenLastCalledWith(DRD_VIEW)
+      expect(select).toHaveBeenCalledWith(drdElements[0])
+    })
+
+    it('opens the table of a decision the DRD does not draw', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas })
+
+      await session.reveal('Dish')
+
+      expect(modeler.open).toHaveBeenCalledWith(TABLE_VIEW)
+    })
+
+    it('rings the hovered element on the DRD only', async () => {
+      drdElements = [{ id: 'Season', width: 125, height: 45 }]
+      const session = await DmnModelerSession.open('<xml/>', { canvas })
+
+      session.hint('Season')
+      expect(drdGraphics.querySelector('.workspace-hint-ring')).not.toBeNull()
+      session.hint(null)
+      expect(drdGraphics.querySelector('.workspace-hint-ring')).toBeNull()
+
+      modeler.getActiveView.mockReturnValue(TABLE_VIEW)
+      session.hint('Season')
+      expect(drdGraphics.querySelector('.workspace-hint-ring')).toBeNull()
+    })
+
+    it('has no image to export on a table', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { opensTable: true })
+
+      await expect(session.exportSvg()).resolves.toBeNull()
+    })
   })
 })

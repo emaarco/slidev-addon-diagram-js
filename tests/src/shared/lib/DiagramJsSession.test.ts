@@ -7,14 +7,16 @@ const TASK: FakeElement = { id: 'Task_2', label: 'Ship order', parent: SUB_PROCE
 const UNNAMED: FakeElement = { id: 'Gateway_3' }
 const LABEL: FakeElement = { id: 'Task_2_label', labelTarget: TASK, parent: SUB_PROCESS }
 
-function openSession(overrides = {}, sources = ['title Board']) {
-  const diagram = fakeDiagramServices()
+function openSession(overrides = {}, sources = ['title Board'], elements: FakeElement[] = []) {
+  const diagram = fakeDiagramServices(elements)
   const destroy = vi.fn()
   const exportSource = vi.fn()
   sources.forEach(source => exportSource.mockResolvedValueOnce(source))
   exportSource.mockResolvedValue(sources[sources.length - 1])
   const session = new DiagramJsSession({ get: diagram.get, destroy }, {
     exportSource,
+    exportSvg: () => Promise.resolve('<svg/>'),
+    groupOf: element => (element.kind ? String(element.kind) : null),
     labelOf: element => String(element.label ?? ''),
     ...overrides,
   })
@@ -88,6 +90,18 @@ describe('DiagramJsSession', () => {
     expect(fits()).toBe(2)
   })
 
+  it('fits beside the first islands only where the notation asks for it', () => {
+    const { session, diagram } = openSession({ refitsForIslands: false })
+    const fits = () => diagram.services.canvas.viewbox.mock.calls.filter(([box]: [unknown]) => box)
+
+    session.setLeftInset(60)
+    session.setLeftInset(340)
+    session.fit()
+
+    expect(fits()).toHaveLength(2)
+    expect(fits()[1]).toEqual(fits()[0])
+  })
+
   it('cleans up and destroys the diagram', () => {
     const onDestroy = vi.fn()
     const { session, destroy } = openSession({ onDestroy })
@@ -96,5 +110,71 @@ describe('DiagramJsSession', () => {
 
     expect(onDestroy).toHaveBeenCalledOnce()
     expect(destroy).toHaveBeenCalledOnce()
+  })
+
+  describe('outline', () => {
+    const NOTE: FakeElement = { id: 'Note', kind: 'Notes', label: 'Remember', x: 400, y: 0, width: 100, height: 60 }
+    const LATE: FakeElement = { id: 'Late', kind: 'Events', label: 'Order shipped', x: 300, y: 100, width: 100, height: 60 }
+    const EARLY: FakeElement = { id: 'Early', kind: 'Events', x: 0, y: 300, width: 100, height: 60 }
+    const HIGH: FakeElement = { id: 'High', kind: 'Events', label: 'Order placed', x: 0, y: 100, width: 100, height: 60 }
+    const FLOW: FakeElement = { id: 'Flow', kind: 'Events', waypoints: [] }
+    const DRAWING: FakeElement = { id: 'Drawing', x: 0, y: 0, width: 10, height: 10 }
+    const SHAPES = [NOTE, LATE, EARLY, HIGH, FLOW, DRAWING, { id: 'Late_label', labelTarget: LATE, kind: 'Events', x: 300, y: 170, width: 80, height: 20 }]
+
+    it('lists the shapes with a group, left to right, then top to bottom, named or by id', () => {
+      const { session } = openSession({}, undefined, SHAPES)
+
+      expect(session.outline()).toEqual([
+        { id: 'High', label: 'Order placed', group: 'Events' },
+        { id: 'Early', label: 'Early', group: 'Events' },
+        { id: 'Late', label: 'Order shipped', group: 'Events' },
+        { id: 'Note', label: 'Remember', group: 'Notes' },
+      ])
+    })
+
+    it('puts the groups in the notation\'s order and reads top first where the notation says so', () => {
+      const { session } = openSession({ groupOrder: ['Notes', 'Events'], readsTopFirst: true }, undefined, SHAPES)
+
+      expect(session.outline().map(entry => entry.id)).toEqual(['Note', 'High', 'Late', 'Early'])
+    })
+
+    it('selects a revealed element and centres it in the canvas right of the islands, at 100 % when shown small', () => {
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+      const { session, diagram } = openSession({}, undefined, SHAPES)
+      const { canvas } = diagram.services
+      canvas.viewbox.mockReturnValue({ x: 0, y: 0, scale: 0.5, outer: { width: 1000, height: 600 }, inner: { x: 0, y: 0, width: 500, height: 400 } })
+      session.setLeftInset(200)
+
+      session.reveal('Late')
+
+      expect(session.currentId()).toBe('Late')
+      // The element's centre (350, 130) lands in the middle of the free 800 px right of the inset: x 600, y 300.
+      expect(canvas.viewbox).toHaveBeenLastCalledWith(expect.objectContaining({ x: -250, y: -170, width: 1000, height: 600 }))
+      vi.unstubAllGlobals()
+    })
+
+    it('opens the plane of an element inside a collapsed sub-process', () => {
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+      const plane: FakeElement = { id: 'SubProcess_plane' }
+      const { session, diagram } = openSession({}, undefined, [{ id: 'Inner', kind: 'Tasks', x: 0, y: 0, width: 100, height: 80, plane }])
+
+      session.reveal('Inner')
+
+      expect(diagram.services.canvas.setRootElement).toHaveBeenCalledWith(plane)
+      vi.unstubAllGlobals()
+    })
+
+    it('rings the hovered element and moves the ring along', () => {
+      const { session, diagram } = openSession({}, undefined, SHAPES)
+      const ring = (id: string) => diagram.graphics(id).querySelector('.workspace-hint-ring')
+
+      session.hint('Late')
+      expect(ring('Late')!.getAttribute('width')).toBe('112')
+      session.hint('Note')
+      expect(ring('Late')).toBeNull()
+      expect(ring('Note')).not.toBeNull()
+      session.hint(null)
+      expect(ring('Note')).toBeNull()
+    })
   })
 })

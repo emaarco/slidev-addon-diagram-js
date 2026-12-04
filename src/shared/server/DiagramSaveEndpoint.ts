@@ -15,7 +15,8 @@ export interface DiagramSaveEndpointOptions {
 }
 
 /**
- * The dev-server side of Save (`save` prop): `GET` tells the modeler whether this browser may write, `POST` writes a
+ * The dev-server side of Save (`save` prop): `GET` tells the modeler whether this browser may write (and whether a file
+ * exists), `POST` writes a
  * diagram into public/. Only `slidev dev` has it: the plugin only configures the dev server.
  */
 export class DiagramSaveEndpoint {
@@ -46,7 +47,8 @@ export class DiagramSaveEndpoint {
     const trusted = this.isFromThisMachine(request)
 
     if (request.method === 'GET') {
-      const status: DeckFileStatus = { writable: trusted }
+      const path = url.searchParams.get('path')
+      const status: DeckFileStatus = { writable: trusted, exists: trusted && !!path && await this.files.exists(path) }
       return DiagramSaveEndpoint.reply(response, 200, status)
     }
     if (request.method !== 'POST') return DiagramSaveEndpoint.reply(response, 405, { message: 'use GET or POST' })

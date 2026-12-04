@@ -7,21 +7,22 @@ export type DeckWriteResult =
   | { readonly kind: 'failed'; readonly reason: string }
   | { readonly kind: 'unreachable' }
 
-const NOT_WRITABLE: DeckFileStatus = { writable: false }
+const NOT_WRITABLE: DeckFileStatus = { writable: false, exists: false }
 
 /** The browser side of the dev-server endpoint (`src/shared/server/`): asks whether the deck can be written, writes. */
 export class DeckSaveEndpoint {
   private readonly url = resolveWithinBase(`/${DECK_SAVE_ROUTE}`)
 
   // Not writable in a built deck (no endpoint: a 404, or a static host's index page), from another machine and in an
-  // insecure context, where the browser cannot hash the file it read.
-  async status(): Promise<DeckFileStatus> {
+  // insecure context, where the browser cannot hash the file it read. With `path` (a slide path) it also tells whether
+  // that file exists.
+  async status(path?: string): Promise<DeckFileStatus> {
     if (!globalThis.crypto?.subtle) return NOT_WRITABLE
     try {
-      const response = await fetch(this.url, { cache: 'no-store' })
+      const response = await fetch(path ? `${this.url}?path=${encodeURIComponent(path)}` : this.url, { cache: 'no-store' })
       if (!response.ok || !response.headers?.get('content-type')?.includes('application/json')) return NOT_WRITABLE
       const status = await response.json() as Partial<DeckFileStatus>
-      return { writable: status.writable === true }
+      return { writable: status.writable === true, exists: status.exists === true }
     } catch {
       return NOT_WRITABLE
     }

@@ -27,6 +27,12 @@ describe('PublicDiagramFiles', () => {
     await rm(deck, { recursive: true, force: true })
   })
 
+  it('knows which diagram files exist, inside public/ only', async () => {
+    expect(await files.exists('/newsletter.bpmn')).toBe(true)
+    expect(await files.exists('/new.bpmn')).toBe(false)
+    expect(await files.exists('/../outside.bpmn')).toBe(false)
+  })
+
   describe('the path guard', () => {
     it.each([
       ['a parent folder', '/../outside.bpmn'],

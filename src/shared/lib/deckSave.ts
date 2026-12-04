@@ -10,7 +10,7 @@ export interface DeckSaveRequest {
   readonly source: string
   // SHA-256 (hex) of the text the tile read; null for a new file.
   readonly baseHash: string | null
-  // Skips the conflict check: Overwrite after a conflict.
+  // Skips the conflict check: Overwrite after a conflict, Save as into the deck after its "exists" warning.
   readonly force: boolean
 }
 
@@ -22,7 +22,8 @@ export interface DeckSaveResponse {
   readonly message?: string
 }
 
-// GET: whether this browser may write.
+// GET (`?path=` optional, a slide path): whether this browser may write, and whether that file exists.
 export interface DeckFileStatus {
   readonly writable: boolean
+  readonly exists: boolean
 }

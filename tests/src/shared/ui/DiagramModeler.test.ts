@@ -59,7 +59,7 @@ describe('DiagramModeler.vue', () => {
   let session: FakeSession
 
   function staticNotation(overrides: Partial<ModelerNotation> = {}): ModelerNotation & StaticNotation {
-    return { kind: 'Event Storming', rendering: 'static', blankSource: 'title New Board', fileExtension: 'storm', exportSvg, openModeler, ...overrides }
+    return { kind: 'Event Storming', rendering: 'static', blankSource: 'title New Board', sourceFormat: 'Storm', fileExtension: 'storm', filePathProp: 'eventStormingFilePath', exportSvg, openModeler, ...overrides }
   }
 
   function mountModeler(
@@ -513,7 +513,9 @@ describe('DiagramModeler.vue', () => {
         kind: 'BPMN',
         rendering: 'live',
         blankSource: '<definitions/>',
+        sourceFormat: 'XML',
         fileExtension: 'bpmn',
+        filePathProp: 'bpmnFilePath',
         openModeler,
         createViewer: vi.fn(async () => {
           const viewer = { show: vi.fn().mockResolvedValue(undefined), destroy: vi.fn() }

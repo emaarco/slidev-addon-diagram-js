@@ -1,8 +1,11 @@
 import BpmnViewer from 'bpmn-js/lib/Viewer'
 import { DiagramJsSession } from '../shared/lib/DiagramJsSession'
 import type { LiveViewer } from '../shared/lib/notation'
+import { StaticSvgRenderer } from '../shared/lib/StaticSvgRenderer'
 import { fitDiagram } from '../shared/lib/utils/fitDiagram'
+import { BpmnDiagramNotation } from './BpmnDiagramNotation'
 import { bpmnElementName } from './utils/bpmnElementName'
+import { BPMN_OUTLINE_GROUP_ORDER, bpmnOutlineGroup } from './utils/bpmnOutlineGroup'
 
 export class BpmnLiveViewer implements LiveViewer {
   protected readonly viewer: InstanceType<typeof BpmnViewer>
@@ -27,8 +30,12 @@ export class BpmnLiveViewer implements LiveViewer {
 
   // The shown diagram as a read-only workspace session: location, zoom and fit, never an edit. It owns the viewer.
   asSession(): DiagramJsSession {
+    const exportSource = async () => (await this.viewer.saveXML({ format: true })).xml ?? ''
     return new DiagramJsSession(this.viewer as any, {
-      exportSource: async () => (await this.viewer.saveXML({ format: true })).xml ?? '',
+      exportSource,
+      exportSvg: async () => new StaticSvgRenderer().render(new BpmnDiagramNotation(), await exportSource()),
+      groupOf: bpmnOutlineGroup,
+      groupOrder: BPMN_OUTLINE_GROUP_ORDER,
       labelOf: bpmnElementName,
       maxScale: this.maxScale,
     })

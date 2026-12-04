@@ -90,15 +90,22 @@ src/                    all other production code, published with the package
     lib/DarkCanvas.ts         dark theme of the Miragon renderers: repaints their light brand neutrals, follows a live modeler
     lib/DocumentTheme.ts      effective theme of a component: its `theme` prop, else the deck's mode (`html.dark`)
     lib/TileFrame.ts          the `frame` prop type (`'card' | 'none'`) and the controls' inset (`--diagram-js-tile-inset`)
-    lib/Bounds.ts             a rectangle on the canvas: contains, encloses, fitted into a canvas, moved towards another
+    lib/Bounds.ts             a rectangle on the canvas: contains, encloses, overlaps, fitted into a canvas, moved towards another
     lib/ViewboxAnimation.ts   moves a diagram-js canvas to a viewbox frame by frame (requestAnimationFrame)
-    lib/DiagramFile.ts        the file behind a modeler tile: name, target (deck file or picked file), unsaved edits, writes
-    lib/DiagramSaving.ts      Save / Save as / Overwrite in the workspace: toasts for the outcome, the conflict to ask about
+    lib/DiagramFile.ts        the file behind a modeler tile: name, path, target (deck file or picked file), unsaved edits,
+                              writes (Save, Overwrite, Save as into the deck, a picked file or a download)
+    lib/DiagramSaving.ts      Save / Save as / Overwrite in the workspace: the Save as dialog to show, toasts for the outcome,
+                              the conflict to ask about
     lib/DeckSaveEndpoint.ts   browser side of the dev-server save endpoint (contract in lib/deckSave.ts)
-    lib/DiagramJsSession.ts   ModelerSession over one diagram-js instance: edits, location, zoom, fit with a left inset
+    lib/DiagramJsSession.ts   ModelerSession over one diagram-js instance: edits, outline, reveal + centre, hover hint,
+                              location, zoom, fit with a left inset
+    lib/CanvasHint.ts         the dashed ring around the element the outline hovers
+    lib/SourceDocument.ts     the source view's model: highlighted lines, element → line range, the BPMNDI/DMNDI block
+    lib/DiagramExport.ts      More's Export and Copy: download SVG / PNG (2× on white), copy to the clipboard
     lib/ToastStack.ts         the workspace's toasts: up to three, one with an action stays
     lib/lucideIcons.ts        the Lucide icons of the tile and the workspace (drawn by `ui/workspace/WorkspaceIcon.vue`)
-    lib/utils/                fittedViewbox/fitDiagram (pad, clamp, centre a canvas viewbox, left inset), shrinkWrapWidth, SVG and URL helpers
+    lib/utils/                fittedViewbox/fitDiagram (pad, clamp, centre a canvas viewbox, left inset), shrinkWrapWidth,
+                              saveAsPath (Save as file field, path guard), changedAgo, SVG and URL helpers
     ui/StaticDiagram.vue      renders a StaticNotation from a file or a given source as SVG
     ui/LiveDiagram.vue        renders a LiveNotation in a live viewer (EmbeddedViewer + onSlideEnter)
     ui/DiagramTile.vue        root of every interactive component: card, `frame`, shrink-wrap, a `.dj-scope` (see below)
@@ -107,10 +114,15 @@ src/                    all other production code, published with the package
                               the `panel` slot + the workspace
     ui/ToolbarButton.vue      the tile's Open button: 22px glass, its label slides out while the tile is hovered
     ui/workspace/             the workspace window (KONZEPT §11), a `.dj-scope` teleported to <body>
-      DiagramWorkspace.vue      window over the slide: tab (file name, dirty dot), location row (location · Properties ·
-                                Save as… · Save slot · Done), canvas with the palette top-left and the zoom panel
-                                bottom-right, the panel host, properties docked right; key isolation, Esc, ⌘S / ⇧⌘S
-      WorkspaceToasts.vue       the toasts bottom centre; WorkspaceDialog.vue the dialog (Esc, focus trap) for the conflict
+      DiagramWorkspace.vue      window over the slide: tab (file name, dirty dot), location row (outline · location ·
+                                source · Properties · More · Save slot · Done), canvas with the palette top-left and the
+                                zoom panel bottom-right, the panel host, properties docked right; key isolation, Esc,
+                                ⌘K, ⌘S / ⇧⌘S
+      WorkspaceOutline.vue      floating outline right of the palette: filter, groups, hover hint, click reveals
+      WorkspaceSource.vue       read-only highlighted source over the canvas: line numbers, Show layout, Copy, the current
+                                element marked and scrolled to
+      SaveAsDialog.vue          Save as in `slidev dev`: a path in `public/` (exists warning, the prop to set) or this computer
+      WorkspaceToasts.vue       the toasts bottom centre; WorkspaceDialog.vue the dialog (Esc, focus trap)
       WorkspaceIcon.vue         a Lucide icon at stroke 2.5
     server/                   Node only: the Vite plugin `vite.config.ts` registers (DiagramSaveEndpoint, PublicDiagramFiles)
 setup/main.ts           demo deck only (Slidev auto-loads <deck root>/setup/): registers the BPMN components
@@ -138,15 +150,32 @@ Every component is a thin wrapper that hands a notation object to a shared UI co
 |---|---|---|
 | `StaticNotation` — `rendering: 'static'`, `exportSvg(source, container)` | `BpmnDiagramNotation`, `DrdDiagramNotation`, `TeamTopologiesNotation`, `WardleyMapNotation`, `EventStormingNotation` | `StaticDiagram.vue` |
 | `LiveNotation` — `rendering: 'live'`, `createViewer(container)` → `LiveViewer { show, fit?, destroy }` | `BpmnModelerNotation`, `BpmnTokenSimulationNotation`, `BpmnPathSimulationNotation`, `BpmnExploreNotation`, `DmnModelerNotation`, `DecisionTableNotation`, `WardleyExploreNotation` | `LiveDiagram.vue`, `EmbeddedViewer` |
-| `ModelerNotation` — `blankSource`, `fileExtension`, `hasPropertiesPanel?`, `openModeler(source, { canvas, propertiesPanel? })` → `ModelerSession` | `BpmnModelerNotation`, `DmnModelerNotation`, the three Miragon notations, `BpmnTokenSimulationWorkspaceNotation` | `DiagramWorkspace.vue` |
+| `ModelerNotation` — `blankSource`, `sourceFormat` (`XML`/`JSON`/`OWM`/`Storm`), `fileExtension` + `filePathProp` (Save as), `hasPropertiesPanel?`, `openModeler(source, { canvas, propertiesPanel? })` → `ModelerSession` | `BpmnModelerNotation`, `DmnModelerNotation`, the three Miragon notations, `BpmnTokenSimulationWorkspaceNotation` | `DiagramWorkspace.vue` |
 
 `ModelerSession` is what the workspace needs from a notation: `exportChanges` (the edited source, `null` when nothing
-changed), `exportSource` (the current state, for Save), `location()` (the diagram's own name, then the selected element;
-the open decision on a DMN table), `onChange(listener)` (`model` / `selection` / `view` / `zoom`), `setLeftInset(width)`
-(fit and zoom keep the palette free), `zoom()` (null for a decision table) / `zoomTo(scale)` / `fit()` for the zoom panel,
+changed), `exportSource` (the current state, for Save, the source view and Copy), `exportSvg` (a light SVG for Export,
+null on a decision table), `outline()` (`{ id, label, group }` in the notation's group order), `reveal(id)` (select and
+move into view), `hint(id)` (the dashed `CanvasHint` ring while the outline hovers), `currentId()` (what the outline and
+the source view mark), `location()` (the diagram's own name, then the selected element; the open decision on a DMN
+table), `onChange(listener)` (`model` / `selection` / `view` / `zoom`), `setLeftInset(width)` (fit, zoom and reveal keep
+the palette and the outline free), `zoom()` (null for a decision table) / `zoomTo(scale)` / `fit()` for the zoom panel,
 `resized?()` and `destroy()`. BPMN, the Miragon notations and the read-only token simulation build on `DiagramJsSession`,
 which compares against the source serialised right after the import; DMN implements it in `DmnModelerSession`, because
 dmn-js switches between one viewer per view (each with its own event bus).
+
+**Outline** (⌘K / Ctrl+K, or the `list-tree` button): `WorkspaceOutline` floats right of the palette (over the source
+view at the left edge, the source then starts right of it). Groups per notation: BPMN Groups · Pools · Lanes · Events ·
+Sub-processes · Tasks · Gateways (`bpmnOutlineGroup`, a group's caption from `categoryValueRef`; reveal opens the plane
+of an element in a collapsed sub-process); DMN Decisions · Input data · Knowledge sources · Business knowledge models
+(reveal selects on the DRD; on a table a decision opens its own table; an element the DRD does not draw opens its
+table); Team Topologies teams by type in the book's order, interactions by mode (named after the teams they touch,
+`A ↔ B` / `A → B`), flows, notes; Wardley anchors, components by evolution stage (top of the chain first), pipelines,
+notes (`refitsForIslands: false`: the map clamps its plot, so the outline does not refit it); Event Storming stickies by
+type in the grammar's order, along the timeline. Small diagrams (≤ 24 entries) open every group, larger ones only the
+group of the selection. **Source** (`XML`/`JSON`/`OWM`/`Storm` toggle): read-only over the canvas (which stays laid
+out), follows every edit, folds BPMNDI/DMNDI behind Show layout, marks the current element (XML by its element, JSON by
+`"id": "x"`, a DSL by `(id x)` or else the first line naming its label). **More**: File (with `save`: Save, Save as…) ·
+Export (PNG, SVG) · Copy <format>; it closes on an outside click.
 
 `DiagramModeler` is the interactive tile. It picks the preview from the `rendering` discriminant (or a separate
 `preview` notation: `BpmnTokenSimulation`'s simulation viewer, `DmnTable`'s decision table), shows one **Open** button
@@ -159,17 +188,23 @@ token simulation's toggle (`T`), dmn-js' drill-down and View DRD. An open that f
 
 **Save** (`save` prop, off by default) lives in the workspace: a Save slot left of Done with one element per state
 (KONZEPT §15.3: `Save` with edits, a quiet `Saved`, `Saving…`, `Save…` for a new diagram, `Save as…` for a built deck
-with edits, `Not saved` without `save`), a `Save as…` tool in the location row, ⌘S / ⇧⌘S (with `save` off ⌘S says so in
-a toast instead of the browser saving the page), toasts for the outcome (`DiagramSaving` → `ToastStack`), a dialog for a
-conflict (Cancel · Save as… · Overwrite), `Open · unsaved` with a dot on the tile and a `beforeunload` prompt (also
-while the workspace is open: only Done hands its edits back). `DiagramFile` decides what is unsaved: Done hands it the
-tile's resulting source, unsaved unless it is the text the tile started from or last wrote. The source Save writes is
-the session's `exportSource()`. In `slidev dev` `DiagramSaveEndpoint` (a Vite plugin with
-`apply: 'serve'`, registered in `vite.config.ts`) answers `GET/POST <base>__diagram-js/save`: loopback clients
+with edits, `Not saved` without `save`), Save and Save as… in More's File group, ⌘S / ⇧⌘S (with `save` off ⌘S says so
+in a toast instead of the browser saving the page), toasts for the outcome (`DiagramSaving` → `ToastStack`), a dialog
+for a conflict (Cancel · Save as… · Overwrite), `Open · unsaved` with a dot on the tile and a `beforeunload` prompt
+(also while the workspace is open: only Done hands its edits back). `DiagramFile` decides what is unsaved: every edit
+in the window hands it the text the edits led to (`exportChanges()`, or the opened source when they were undone), Done
+the tile's resulting source; unsaved unless it is the text the tile started from or last wrote. The source Save writes
+is the session's `exportSource()`. **Save as** in `slidev dev` opens `SaveAsDialog` (KONZEPT §15.5): a path in
+`public/` (the copy next to the file suggested, `..` and a leading `/` refused, a warning when it exists, the prop to
+set with Copy), written with `force` and then the tile's file for the session; or this computer. A built deck goes
+straight to `showSaveFilePicker` (the picked file becomes the target, before the deck file) or a download. In `slidev
+dev` `DiagramSaveEndpoint` (a Vite plugin with
+`apply: 'serve'`, registered in `vite.config.ts`) answers `GET/POST <base>__diagram-js/save` (`GET ?path=` also says
+whether that file exists, for this machine only): loopback clients
 addressed by a loopback Host (against DNS rebinding) unless `DIAGRAM_JS_SAVE_REMOTE=true`, same-origin JSON, the five
 diagram extensions inside `public/` (symlinks resolved), 5 MB, atomic write, and a 409 when the SHA-256 of the file on
 disk differs from the text the tile fetched (`force` overwrites). A built deck has no endpoint, so only Save as is
-offered: `showSaveFilePicker` (the picked file becomes the target, before the deck file) or a download. A write into
+offered. A write into
 `public/` matches no module, so it does not reload the deck.
 
 **Adding a modeler** = a `components/<name>/` folder for its components, a `src/<name>/`
@@ -307,9 +342,15 @@ implementing `StaticNotation` and `ModelerNotation`.
 - **Key strokes:** the renderers handle shortcuts on `document`, Slidev navigates on `window`.
   While the workspace is open it stops `keydown` at `document`, so Delete, undo and the
   arrow keys reach the modeler without changing the slide. ⌘S saves and ⇧⌘S opens Save as (never the browser's
-  "Save page"). Esc closes the conflict dialog first (its capture listener), else the window (Done), but not while
-  typing in an input, while a drag, lasso or connection runs on the canvas (`.djs-drag-active`, diagram-js cancels it
-  on keyup), with a popup menu open, or when the modeler already handled the key (`defaultPrevented`).
+  "Save page"), ⌘K / Ctrl+K opens the outline with its filter focused. Esc closes an open dialog first (its capture
+  listener), then the More menu, the outline (also from its filter) and the source view, then the window (Done), but
+  never while a drag, lasso or connection runs on the canvas (`.djs-drag-active`, diagram-js cancels it on keyup), with
+  a popup menu open or when the modeler already handled the key (`defaultPrevented`), and the window not while typing.
+- **Islands on the left:** the workspace measures the visible palette (`.djs-palette`, the token simulation's
+  `.bts-palette` and toggle) after the first paint, on a view change and whenever a palette changes its size (a
+  `ResizeObserver`, so the token simulation's toolbar counts once it is switched on), and hands palette plus open
+  outline to `setLeftInset`. The window is its own stacking context (`isolation`), so no renderer's palette rises above
+  a dialog.
 - Diagram file paths are resolved relative to `window.location.origin + import.meta.env.BASE_URL`
   (`src/shared/lib/utils/resolveWithinBase.ts`).
 - `fitDiagram` pads a diagram by 5% of its shorter side (of the longer one, a wide and flat process lost a quarter of a
@@ -330,7 +371,8 @@ implementing `StaticNotation` and `ModelerNotation`.
 - **No brand in the addon** (`src/shared/ui/diagramRoles.css`): the tile, the workspace window, `DmnSimulate`'s form
   (teleported in fullscreen) and `WardleyMapExplore` are `.dj-scope`s (`diagram-theme-dark` when dark). Their UI reads
   only the internal roles `--dj-*`, which come from a few public variables with neutral defaults: `--diagram-js-accent`
-  / `-surface` / `-text` / `-line` (each with `-dark`), `-accent-fill`, `-font`, `-radius`. Muted text, hover, contours
+  / `-surface` / `-text` / `-line` (each with `-dark`), `-accent-fill`, `-font`, `-font-mono` (the source view, keys,
+  paths), `-radius`. Muted text, hover, contours
   and status surfaces are mixed from them; the accent falls back to `--slidev-theme-primary`. The accent feeds
   `--bds-path-taken`, the transaction boundaries, the `ToolbarButton` icon, `PathSimulationPanel` and `DmnSimulate`'s
   Simulate button. A deck template maps its brand onto the public variables on `:root` (the workspace is

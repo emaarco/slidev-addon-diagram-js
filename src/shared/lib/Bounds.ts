@@ -31,6 +31,12 @@ export class Bounds implements ViewboxBounds {
     return this.contains(inner) && this.contains({ x: inner.x + inner.width, y: inner.y + inner.height })
   }
 
+  // Whether the two share any point, edges included.
+  overlaps(other: Bounds): boolean {
+    return this.x <= other.x + other.width && other.x <= this.x + this.width
+      && this.y <= other.y + other.height && other.y <= this.y + this.height
+  }
+
   /** The viewbox that shows these bounds in a canvas of `canvas` size (see fittedViewbox); null without size. */
   fittedInto(canvas: CanvasSize, maxScale?: number): Bounds | null {
     const viewbox = fittedViewbox(this, canvas, undefined, maxScale)

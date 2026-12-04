@@ -11,6 +11,7 @@
      --diagram-js-line         --diagram-js-line-dark       hairlines and borders
      --diagram-js-accent-fill                               filled buttons (default: the accent darkened, for white text)
      --diagram-js-font
+     --diagram-js-font-mono                                 the source view, file names, keys
      --diagram-js-radius                                     the large radius; small controls take half of it
 
    The accent falls back to the Slidev theme's primary. Status colours (warning, danger, success) are not roles: they
@@ -21,6 +22,7 @@
   --dj-text: var(--diagram-js-text, #1F2328);
   --dj-line: var(--diagram-js-line, #E2E4E8);
   --dj-font: var(--diagram-js-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --dj-font-mono: var(--diagram-js-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   --dj-radius-md: var(--diagram-js-radius, 12px);
 
   --dj-success: #1E9E5A;
@@ -46,6 +48,7 @@
   --dj-focus: var(--dj-accent);
   --dj-info: var(--dj-accent);
   --dj-accent-fill: var(--diagram-js-accent-fill, color-mix(in srgb, var(--dj-accent) 78%, #000000));
+  --dj-info-surface: color-mix(in srgb, var(--dj-info) 10%, var(--dj-surface));
   --dj-success-surface: color-mix(in srgb, var(--dj-success) 14%, var(--dj-surface));
   --dj-warning-surface: color-mix(in srgb, var(--dj-warning) 16%, var(--dj-surface));
   --dj-danger-surface: color-mix(in srgb, var(--dj-danger) 10%, var(--dj-surface));
@@ -65,6 +68,7 @@
   --dj-ground: color-mix(in srgb, #000000 25%, var(--dj-surface));
   --dj-raised: color-mix(in srgb, var(--dj-text) 4%, var(--dj-surface));
   --dj-hover: color-mix(in srgb, var(--dj-text) 10%, var(--dj-surface));
+  --dj-info-surface: var(--dj-raised);
   --dj-success-surface: var(--dj-raised);
   --dj-warning-surface: var(--dj-raised);
   --dj-danger-surface: var(--dj-raised);

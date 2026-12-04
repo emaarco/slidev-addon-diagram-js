@@ -37,7 +37,7 @@ describe('DiagramWorkspace.vue', () => {
 
   beforeEach(() => {
     session = fakeSession(SOURCE)
-    notation = { kind: 'Event Storming', blankSource: 'title New Board', fileExtension: 'storm', openModeler: vi.fn().mockResolvedValue(session) }
+    notation = { kind: 'Event Storming', blankSource: 'title New Board', sourceFormat: 'Storm', fileExtension: 'storm', filePathProp: 'eventStormingFilePath', openModeler: vi.fn().mockResolvedValue(session) }
   })
 
   afterEach(() => {
@@ -93,6 +93,168 @@ describe('DiagramWorkspace.vue', () => {
     expect(document.body.querySelector('.workspace-zoom')).toBeNull()
   })
 
+  it('has no Save as of its own in the top row: it lives in More', async () => {
+    await openWorkspace({ save: true })
+
+    expect([...document.body.querySelectorAll('.workspace-locrow > button')].map(tool => tool.textContent!.trim()))
+      .not.toContain('Save as…')
+  })
+
+  describe('outline', () => {
+    beforeEach(() => {
+      session.outline.mockReturnValue([{ id: 'Order', label: 'Order Placed', group: 'Domain events' }])
+    })
+
+    it('opens from the location row and keeps the palette and itself free on the left', async () => {
+      await openWorkspace()
+      session.setLeftInset.mockClear()
+
+      button('Outline')!.click()
+      await flushPromises()
+      await new Promise(resolve => requestAnimationFrame(resolve))
+
+      expect(document.body.querySelector('.workspace-outline-row')!.textContent).toBe('Order Placed')
+      expect(session.setLeftInset).toHaveBeenLastCalledWith(4 + 8 + 280)
+    })
+
+    it('opens with Cmd+K, the filter focused, and reveals what the filter finds', async () => {
+      await openWorkspace()
+
+      const event = press('k', { metaKey: true })
+      await flushPromises()
+
+      expect(event.defaultPrevented).toBe(true)
+      const filter = document.body.querySelector<HTMLInputElement>('.workspace-outline-filter input')!
+      expect(document.activeElement).toBe(filter)
+      filter.value = 'order'
+      filter.dispatchEvent(new Event('input'))
+      await flushPromises()
+      filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      expect(session.reveal).toHaveBeenCalledWith('Order')
+    })
+
+    it('hints on hover and closes with Esc before the window does, also from its filter', async () => {
+      await openWorkspace()
+      press('k', { ctrlKey: true })
+      await flushPromises()
+      document.body.querySelector('.workspace-outline-row')!.dispatchEvent(new MouseEvent('mouseenter'))
+      expect(session.hint).toHaveBeenCalledWith('Order')
+
+      press('Escape', {}, document.body.querySelector('.workspace-outline-filter input')!)
+      await flushPromises()
+
+      expect(document.body.querySelector('.workspace-outline')).toBeNull()
+      expect(session.hint).toHaveBeenLastCalledWith(null)
+      expect(wrapper.emitted('done')).toBeUndefined()
+    })
+  })
+
+  describe('source', () => {
+    it('shows the source over the canvas, labelled with its format, and follows every edit', async () => {
+      await openWorkspace()
+
+      button('Storm source')!.click()
+      await flushPromises()
+      expect(button('Storm source')!.textContent!.trim()).toBe('Storm')
+      expect(document.body.querySelector('.workspace-source-code')!.textContent).toContain('title Order Checkout')
+      expect(document.body.querySelector('.workspace-canvas')!.classList).toContain('is-covered')
+      expect(document.body.querySelector('.workspace-zoom')).toBeNull()
+
+      session.exportSource.mockResolvedValue('title Order Checkout\nevent Order Placed [620, 300]')
+      fire('model')
+      await flushPromises()
+      expect(document.body.querySelector('.workspace-source-code')!.textContent).toContain('event Order Placed')
+    })
+
+    it('goes back to the canvas with Esc, then closes the window', async () => {
+      await openWorkspace()
+      button('Storm source')!.click()
+      await flushPromises()
+
+      press('Escape')
+      await flushPromises()
+      expect(document.body.querySelector('.workspace-source')).toBeNull()
+      expect(wrapper.emitted('done')).toBeUndefined()
+
+      press('Escape')
+      await flushPromises()
+      expect(wrapper.emitted('done')).toEqual([[null]])
+    })
+  })
+
+  describe('More', () => {
+    async function openMore() {
+      button('More')!.click()
+      await flushPromises()
+    }
+
+    function menuItem(label: string): HTMLButtonElement {
+      return [...document.body.querySelectorAll<HTMLButtonElement>('.workspace-menu button')].find(item => item.textContent!.trim().startsWith(label))!
+    }
+
+    it('offers Export then Copy, and File only with save', async () => {
+      await openWorkspace()
+      await openMore()
+      expect([...document.body.querySelectorAll('.workspace-menu-head')].map(head => head.textContent)).toEqual(['Export', 'Copy'])
+      expect(menuItem('Export as PNG')).toBeDefined()
+      expect(menuItem('Copy Storm')).toBeDefined()
+      wrapper.unmount()
+
+      await openWorkspace({ save: true })
+      await openMore()
+      expect([...document.body.querySelectorAll('.workspace-menu-head')].map(head => head.textContent)).toEqual(['File', 'Export', 'Copy'])
+    })
+
+    it('copies the source and says so', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+      await openWorkspace()
+      await openMore()
+
+      menuItem('Copy Storm').click()
+      await flushPromises()
+
+      expect(writeText).toHaveBeenCalledWith(SOURCE)
+      expect(document.body.querySelector('.workspace-menu')).toBeNull()
+      expect(document.body.querySelector('.workspace-toast')!.textContent).toContain('Copied the Storm of board.storm')
+      vi.unstubAllGlobals()
+    })
+
+    it('exports the SVG under the file\'s name, and says when the view has no image', async () => {
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:svg'), revokeObjectURL: vi.fn() }))
+      const downloads: string[] = []
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { downloads.push(this.download) })
+      await openWorkspace()
+
+      await openMore()
+      menuItem('Export as SVG').click()
+      await flushPromises()
+      expect(downloads).toEqual(['board.svg'])
+
+      session.exportSvg.mockResolvedValue(null)
+      await openMore()
+      menuItem('Export as SVG').click()
+      await flushPromises()
+      expect(downloads).toEqual(['board.svg'])
+      expect(document.body.querySelector('.workspace-toast:last-child')!.textContent).toContain('This view has no image to export')
+      vi.restoreAllMocks()
+    })
+
+    it('closes on a click outside and with Esc', async () => {
+      await openWorkspace()
+      await openMore()
+      document.body.querySelector('.workspace-canvas')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      await flushPromises()
+      expect(document.body.querySelector('.workspace-menu')).toBeNull()
+
+      await openMore()
+      press('Escape')
+      await flushPromises()
+      expect(document.body.querySelector('.workspace-menu')).toBeNull()
+      expect(wrapper.emitted('done')).toBeUndefined()
+    })
+  })
+
   it('keeps the left edge free for the palette', async () => {
     await openWorkspace()
 
@@ -108,6 +270,22 @@ describe('DiagramWorkspace.vue', () => {
 
     expect(document.body.querySelector('.workspace-tab-dirty')!.getAttribute('title')).toBe('Edited, not saved')
     expect(document.body.querySelector('.workspace-save-state')!.textContent).toContain('Not saved')
+  })
+
+  it('marks the tab by the latest edit, even when an older export ends last', async () => {
+    const exports: ((source: string | null) => void)[] = []
+    session.exportChanges.mockImplementation(() => new Promise(resolve => { exports.push(resolve) }))
+    const file = new DiagramFile('/board.storm', 'storm')
+    file.loaded(SOURCE)
+    await openWorkspace({ file })
+
+    fire('model')
+    fire('model')
+    exports[1](null)
+    exports[0]('title Edited')
+    await flushPromises()
+
+    expect(document.body.querySelector('.workspace-tab-dirty')).toBeNull()
   })
 
   it('hands back the edited source on Done and destroys the modeler', async () => {
