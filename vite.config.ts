@@ -1,6 +1,10 @@
 import { defineConfig } from 'vite'
+import { DiagramSaveEndpoint } from './src/shared/server/DiagramSaveEndpoint.ts'
 
 export default defineConfig({
+  // The `save` prop writes through the dev server; a built deck has no endpoint. Other machines may only write with
+  // DIAGRAM_JS_SAVE_REMOTE=true (`slidev --remote` shares the dev server with the audience).
+  plugins: [DiagramSaveEndpoint.plugin({ allowRemote: process.env.DIAGRAM_JS_SAVE_REMOTE === 'true' })],
   server: {
     allowedHosts: ['.localhost'],
   },

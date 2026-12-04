@@ -9,5 +9,6 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.useRealTimers()
-  document.documentElement.classList.remove('dark')
+  // The dev-server tests run in node, without a document.
+  globalThis.document?.documentElement.classList.remove('dark')
 })

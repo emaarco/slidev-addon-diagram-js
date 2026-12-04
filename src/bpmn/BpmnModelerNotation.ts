@@ -25,6 +25,7 @@ export class BpmnModelerNotation implements LiveNotation, ModelerNotation {
   readonly kind = 'BPMN'
   readonly rendering = 'live'
   readonly blankSource = BLANK_BPMN
+  readonly fileExtension = 'bpmn'
   readonly hasPropertiesPanel: boolean
 
   constructor(

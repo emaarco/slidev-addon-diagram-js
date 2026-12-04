@@ -6,6 +6,7 @@
     :height="props.height"
     :theme="theme"
     :frame="props.frame"
+    :save="props.save"
     :modelerStyles="modelerStyles"
   />
 </template>
@@ -25,9 +26,11 @@ const props = withDefaults(defineProps<{
   height?: string
   theme?: DiagramThemeName
   frame?: TileFrame
+  save?: boolean
 }>(), {
   width: '100%',
   height: '500px',
+  save: false,
 })
 
 const theme = new DocumentTheme(() => props.theme).name

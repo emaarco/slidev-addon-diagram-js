@@ -12,6 +12,7 @@ export class EventStormingNotation implements StaticNotation, ModelerNotation {
   readonly kind = 'Event Storming'
   readonly rendering = 'static'
   readonly blankSource = 'title New Board'
+  readonly fileExtension = 'storm'
 
   constructor(
     private readonly theme = new DiagramTheme(),

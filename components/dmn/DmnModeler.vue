@@ -7,6 +7,7 @@
     :propertiesPanelOpen="props.propertiesPanelOpen"
     :theme="theme"
     :frame="props.frame"
+    :save="props.save"
     :class="{ 'dmn-theme-dark': theme === 'dark' }"
   />
 </template>
@@ -29,9 +30,11 @@ const props = withDefaults(defineProps<{
   propertiesPanelOpen?: boolean
   theme?: DiagramThemeName
   frame?: TileFrame
+  save?: boolean
 }>(), {
   width: '100%',
   height: '500px',
+  save: false,
   propertiesPanelOpen: false,
 })
 

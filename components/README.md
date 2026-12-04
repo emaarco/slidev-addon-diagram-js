@@ -60,6 +60,45 @@ end users should mount it directly.
 | `event-storming/EventStorming.vue` | Static SVG rendering of an Event Storming board |
 | `event-storming/EventStormingModeler.vue` | Preview plus fullscreen Event Storming modeler |
 
+## Save
+
+Edits in a modeler live in the running presentation until the deck reloads.
+Add `save` to a modeler (`BpmnModeler`, `DmnModeler`, `TeamTopologiesModeler`,
+`WardleyMapModeler`, `EventStormingModeler`) to keep them:
+
+```vue
+<BpmnModeler bpmnFilePath="/newsletter.bpmn" save />
+```
+
+The fullscreen modeler then shows **Save** and **Save as…** (⌘S / Ctrl+S and
+⇧⌘S / Ctrl+Shift+S). Where a file can go depends on where the deck runs, not
+on the slide:
+
+- **`slidev dev`:** Save writes the tile's own file in `public/`. The addon's
+  `vite.config.ts` adds a dev-server endpoint for it. It only writes `.bpmn`,
+  `.dmn`, `.tt`, `.owm` and `.storm` files inside `public/`, and only for a
+  browser on the same machine that opened the deck as `localhost`,
+  `127.0.0.1` or a `*.localhost` name: `slidev --remote` does not let the audience
+  write into your repository (set `DIAGRAM_JS_SAVE_REMOTE=true` on the dev
+  server to allow it). If the file changed on disk since the slide read it,
+  for example in your editor or through git, Save asks before it overwrites.
+- **Built deck** (`slidev build`, GitHub Pages): there is no server, so only
+  Save as is offered.
+- **Save as** opens the browser's save picker (Chromium). The picked file
+  becomes the tile's target: the next Save writes it, in `slidev dev` instead
+  of the file in `public/`, and also in a built deck.
+  Other browsers download a copy. A new diagram (no file prop) is suggested as
+  `new-diagram.<ext>`, a file as `<name>-copy.<ext>`.
+
+Save writes the model only: the same text as the file. BPMN scenarios files
+and the values of the simulation controls are not written. A copy saved with
+Save as into `public/` does not change the slide: point its file prop at the
+new file to keep it after a reload.
+
+After **Close** a tile with unsaved edits reads **Edit · unsaved**. Reloading
+or closing the page then asks first, as it does while a modeler is open.
+Without `save` nothing changes.
+
 ## Frame and accent
 
 The interactive components (`BpmnModeler`, `BpmnTokenSimulation`,
