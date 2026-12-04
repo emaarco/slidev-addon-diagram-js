@@ -72,6 +72,56 @@
   --bds-path-taken: var(--dj-accent);
 }
 
+/* Token simulation in the accent role, on tiles and in the workspace: play buttons, tokens, counters and the hovered
+   scope instead of the plugin's green; the scope colours come from AccentScopeColors. Doubled classes: the plugin's
+   own rules may load again after this sheet and must not win. */
+.dj-scope .bts-container.bts-container {
+  --token-simulation-primary: var(--dj-accent);
+  --token-simulation-highlighted-scope-stroke-color: var(--dj-accent);
+}
+
+/* In the workspace the mode switch replaces the plugin's own toggle (`T` still works), and its toolbar takes the
+   palette's place while the simulation runs. */
+.diagram-workspace .bts-toggle-mode {
+  display: none;
+}
+
+.diagram-workspace .bts-palette {
+  top: 12px;
+  left: 12px;
+  border-radius: var(--dj-radius-md);
+}
+
+.diagram-workspace .bts-scopes {
+  top: 12px;
+  left: 64px;
+}
+
+/* The data simulation's on/off switch sits next to the plugin's toggle, which is hidden here: top-right instead. */
+.diagram-workspace .bds-data-toggle {
+  top: 12px !important;
+  right: 12px;
+  left: auto !important;
+  font-size: 13px !important;
+}
+
+/* Its log and notifications on the window's surfaces. */
+.diagram-workspace .bts-container {
+  --token-simulation-control-background: var(--dj-raised);
+  --token-simulation-highlight-background: var(--dj-hover);
+  --token-simulation-control-color: var(--dj-text);
+  --token-simulation-control-color-subtle: var(--dj-text-muted);
+}
+
+.diagram-workspace .bts-log,
+.diagram-workspace .bts-notifications .bts-notification {
+  font-family: inherit;
+  color: var(--dj-text);
+  border: 1px solid var(--dj-line);
+  border-radius: var(--dj-radius-md);
+  box-shadow: var(--dj-shadow-1);
+}
+
 /* BpmnExplore: the groups only frame the shots and are not drawn; what lies outside the framed group fades over the
    camera's move, which BpmnExploreViewer sets on its container (0ms where the camera jumps: overview, export,
    reduced motion, a slide opened at a click).

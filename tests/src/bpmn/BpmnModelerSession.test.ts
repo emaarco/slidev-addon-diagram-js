@@ -4,6 +4,7 @@ vi.mock('bpmn-js/lib/Modeler', async () => ({ default: (await import('./fakeBpmn
 vi.mock('bpmn-js-token-simulation', () => ({ default: 'token-simulation-modeler' }))
 vi.mock('@emaarco/bpmn-js-data-simulation', async importOriginal => ({
   ...await importOriginal<object>(),
+  default: 'data-simulation',
   PathSimulationModule: 'path-simulation',
 }))
 vi.mock('../../../src/bpmn/engines/zeebe', () => ({
@@ -15,6 +16,7 @@ vi.mock('../../../src/bpmn/engines/camunda7', () => ({
 
 import { type BpmnModelerOptions, BpmnModelerSession } from '../../../src/bpmn/BpmnModelerSession'
 import { DiagramTheme } from '../../../src/shared/lib/DiagramTheme'
+import { accentScopeColorsModule } from '../../../src/bpmn/tokenSimulationViewerModules'
 import { bpmnJs, SMALL_DIAGRAM } from './fakeBpmnJs'
 
 const SOURCE = '<definitions>imported</definitions>'
@@ -72,7 +74,11 @@ describe('BpmnModelerSession', () => {
     it('adds the token simulation modeler module', async () => {
       await open({ tokenSimulation: true })
 
-      expect(bpmnJs.lastModeler().options).toEqual({ container: canvas, bpmnRenderer: {}, additionalModules: ['token-simulation-modeler'] })
+      expect(bpmnJs.lastModeler().options).toEqual({
+        container: canvas,
+        bpmnRenderer: {},
+        additionalModules: ['token-simulation-modeler', accentScopeColorsModule],
+      })
     })
 
     it('draws the diagram in the dark theme', async () => {
@@ -85,7 +91,30 @@ describe('BpmnModelerSession', () => {
       await open({ engine: 'zeebe', tokenSimulation: true })
 
       expect(bpmnJs.lastModeler().options.additionalModules)
-        .toEqual(['zeebe-module-a', 'zeebe-module-b', 'token-simulation-modeler'])
+        .toEqual(['zeebe-module-a', 'zeebe-module-b', 'token-simulation-modeler', accentScopeColorsModule])
+    })
+
+    it('adds the data simulation with the engine\'s moddle and the loaded scenarios to the token simulation', async () => {
+      const scenarios = { scenarios: [{ id: 'small-order' }] }
+
+      await open({ tokenSimulation: true, dataSimulation: { engine: 'camunda7', loadScenarios: async () => scenarios } })
+
+      expect(bpmnJs.lastModeler().options).toEqual({
+        container: canvas,
+        bpmnRenderer: {},
+        additionalModules: ['token-simulation-modeler', accentScopeColorsModule, 'data-simulation'],
+        dataSimulation: { engine: 'camunda7', scenarios },
+        moddleExtensions: { camunda: { name: 'camunda' } },
+      })
+    })
+
+    it('leaves the data simulation out without the token simulation', async () => {
+      const loadScenarios = vi.fn(async () => ({}))
+
+      await open({ dataSimulation: { engine: 'zeebe', loadScenarios } })
+
+      expect(bpmnJs.lastModeler().options.additionalModules).toBeUndefined()
+      expect(loadScenarios).not.toHaveBeenCalled()
     })
   })
 
@@ -121,25 +150,104 @@ describe('BpmnModelerSession', () => {
   })
 
   describe('transaction boundaries', () => {
-    it('shows them with engine="camunda7"', async () => {
-      await open({ engine: 'camunda7', transactionBoundaries: true })
+    it('shows them with engine="camunda7" and offers them as the Boundaries overlay', async () => {
+      const session = await open({ engine: 'camunda7', transactionBoundaries: true })
 
       expect(bpmnJs.lastModeler().transactionBoundaries.show).toHaveBeenCalledOnce()
+      expect(session.overlay?.label).toBe('Boundaries')
+      expect(session.overlay?.isShown()).toBe(true)
+    })
+
+    it('hides and shows them again through the overlay', async () => {
+      const session = await open({ engine: 'camunda7', transactionBoundaries: true })
+      const { transactionBoundaries } = bpmnJs.lastModeler()
+
+      session.overlay!.setShown(false)
+      expect(transactionBoundaries.hide).toHaveBeenCalledOnce()
+      expect(session.overlay!.isShown()).toBe(false)
+
+      session.overlay!.setShown(true)
+      expect(transactionBoundaries.show).toHaveBeenCalledTimes(2)
     })
 
     it('does not show them unless enabled', async () => {
-      await open({ engine: 'camunda7' })
+      const session = await open({ engine: 'camunda7' })
 
       expect(bpmnJs.lastModeler().transactionBoundaries.show).not.toHaveBeenCalled()
+      expect(session.overlay).toBeUndefined()
     })
 
     it.each([['zeebe' as const], [undefined]])('warns and skips them with engine=%s', async (engine) => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-      await open({ engine, transactionBoundaries: true })
+      const session = await open({ engine, transactionBoundaries: true })
 
       expect(bpmnJs.lastModeler().transactionBoundaries.show).not.toHaveBeenCalled()
+      expect(session.overlay).toBeUndefined()
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('transactionBoundaries requires engine="camunda7"'))
+    })
+  })
+
+  describe('modes', () => {
+    it('offers Model only without a simulation', async () => {
+      const session = await open()
+
+      expect(session.modes).toEqual(['model'])
+      expect(session.mode()).toBe('model')
+    })
+
+    it('offers Simulate with the token simulation and Path with the path simulation', async () => {
+      const pathSimulation = { engine: 'zeebe' as const, onTarget: vi.fn(), onModelChanged: vi.fn() }
+
+      const session = await open({ tokenSimulation: true, pathSimulation })
+
+      expect(session.modes).toEqual(['model', 'simulate', 'path'])
+    })
+
+    it('switches the token simulation on in Simulate, with nothing selected, and off again in Model', async () => {
+      const session = await open({ tokenSimulation: true })
+      const { toggleMode, selection } = bpmnJs.lastModeler()
+
+      session.setMode('simulate')
+      expect(selection.select).toHaveBeenCalledWith(null)
+      expect(toggleMode.toggleMode).toHaveBeenLastCalledWith(true)
+      expect(session.mode()).toBe('simulate')
+
+      session.setMode('model')
+      expect(toggleMode.toggleMode).toHaveBeenLastCalledWith(false)
+      expect(session.mode()).toBe('model')
+    })
+
+    it('ignores a mode it does not offer', async () => {
+      const session = await open()
+
+      session.setMode('simulate')
+
+      expect(session.mode()).toBe('model')
+      expect(bpmnJs.lastModeler().toggleMode.toggleMode).not.toHaveBeenCalled()
+    })
+
+    it('follows the plugin when it switches itself (T on the canvas) and tells the workspace', async () => {
+      const session = await open({ tokenSimulation: true })
+      const changes: string[] = []
+      session.onChange(change => changes.push(change))
+
+      bpmnJs.lastModeler().fire('tokenSimulation.toggleMode', { active: true })
+      expect(session.mode()).toBe('simulate')
+
+      bpmnJs.lastModeler().fire('tokenSimulation.toggleMode', { active: false })
+      expect(session.mode()).toBe('model')
+      expect(changes).toEqual(['mode', 'mode'])
+    })
+
+    it('reports no mode change when the session switched the plugin itself', async () => {
+      const session = await open({ tokenSimulation: true })
+      const changes: string[] = []
+      session.onChange(change => changes.push(change))
+
+      session.setMode('simulate')
+
+      expect(changes).toEqual([])
     })
   })
 
@@ -188,7 +296,7 @@ describe('BpmnModelerSession', () => {
   })
 
   describe('with the path simulation', () => {
-    const pathSimulation = { simulate: vi.fn(() => 'path') }
+    const pathSimulation = { simulate: vi.fn(() => 'path'), clear: vi.fn() }
     let onTarget: ReturnType<typeof vi.fn>
     let onModelChanged: ReturnType<typeof vi.fn>
 
@@ -205,15 +313,57 @@ describe('BpmnModelerSession', () => {
       expect(bpmnJs.lastModeler().options).toMatchObject({ additionalModules: ['path-simulation'], dataSimulation: { engine: 'camunda7' } })
     })
 
-    it('hands its path simulation over once the diagram is open, and takes it back on destroy', async () => {
+    it('hands its path simulation over in Path only', async () => {
       const session = await openWithPath()
+      expect(onTarget).not.toHaveBeenCalled()
+
+      session.setMode('path')
 
       const [target, of] = onTarget.mock.calls[0]
       expect(of).toBe('modeler')
       expect(target.simulate({ orderTotal: 1 })).toBe('path')
+    })
+
+    it('clears the marked path and takes the target back when it leaves Path', async () => {
+      const session = await openWithPath()
+      session.setMode('path')
+      pathSimulation.clear.mockClear()
+
+      session.setMode('model')
+
+      expect(pathSimulation.clear).toHaveBeenCalledOnce()
+      expect(onTarget).toHaveBeenLastCalledWith(null, 'modeler')
+    })
+
+    it('takes the target back on destroy while in Path', async () => {
+      const session = await openWithPath()
+      session.setMode('path')
 
       session.destroy()
+
       expect(onTarget).toHaveBeenLastCalledWith(null, 'modeler')
+    })
+
+    it('leaves Path when the token simulation is switched on with T', async () => {
+      onTarget = vi.fn()
+      bpmnJs.services = { pathSimulation }
+      const session = await open({ tokenSimulation: true, pathSimulation: { engine: 'zeebe', onTarget, onModelChanged: vi.fn() } })
+      session.setMode('path')
+      pathSimulation.clear.mockClear()
+
+      bpmnJs.lastModeler().fire('tokenSimulation.toggleMode', { active: true })
+
+      expect(session.mode()).toBe('simulate')
+      expect(pathSimulation.clear).toHaveBeenCalledOnce()
+      expect(onTarget).toHaveBeenLastCalledWith(null, 'modeler')
+    })
+
+    it('hands nothing over or back outside Path', async () => {
+      const session = await openWithPath()
+
+      session.destroy()
+
+      expect(onTarget).not.toHaveBeenCalled()
     })
 
     it('reports every edit so the path can follow it', async () => {

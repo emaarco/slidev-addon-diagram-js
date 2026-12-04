@@ -8,6 +8,8 @@
     :theme="theme"
     :frame="props.frame"
     :save="props.save"
+    openMode="path"
+    panelMode="path"
   >
     <template #panel="{ inWorkspace }">
       <PathSimulationPanel
@@ -64,7 +66,7 @@ const props = withDefaults(defineProps<{
 
 const theme = new DocumentTheme(() => props.theme).name
 
-// The path is marked on the open workspace while there is one, else on the tile.
+// The path is marked on the open workspace while it is in Path, else on the tile.
 const previewTarget = shallowRef<PathSimulationTarget | null>(null)
 const modelerTarget = shallowRef<PathSimulationTarget | null>(null)
 const pathTarget = computed(() => modelerTarget.value ?? previewTarget.value)

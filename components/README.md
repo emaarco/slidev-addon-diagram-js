@@ -63,7 +63,8 @@ end users should mount it directly.
 ## Open: the workspace
 
 Every interactive tile (`BpmnModeler`, `BpmnTokenSimulation`, `BpmnPathSimulation`, `DmnModeler`, `DmnTable`,
-`TeamTopologiesModeler`, `WardleyMapModeler`, `EventStormingModeler`) has one **Open** button in its top-right corner.
+`DmnSimulate`, `TeamTopologiesModeler`, `WardleyMapModeler`, `EventStormingModeler`) has one **Open** button in its
+top-right corner.
 It opens a window over the slide: a tab with the file name (a dot after an edit), a location field (the file, the
 diagram's name, the selected element), the canvas with the palette top-left and a zoom panel bottom-right (− · % · + ·
 fit), the properties panel on the right where the component has an `engine`, and **Done**. Esc or Done return to the
@@ -71,8 +72,16 @@ slide; edits re-render the tile. While the window is open the keys go to the mod
 
 The row above the canvas also holds:
 
+- **Modes**: a switch when the slide offers more than editing. **Model** edits the diagram; **Simulate** runs the
+  token simulation (BPMN, editing locked while it runs; with `engine` + `scenariosFilePath` the scenarios' data decides
+  the gateways) or evaluates the open decision table (DMN, on every edit); **Path** marks the path the data takes and
+  follows every edit (BPMN). The path controls and a decision's inputs show at the bottom of the canvas in their mode.
+- **Back** (DMN): a DMN file opens on its requirement diagram (a file without one on its table). dmn-js' drill-down
+  icon or the outline opens a decision's table, the arrow returns. Simulate on a diagram with one decision opens it,
+  with several it asks which one.
 - **Outline** (left, ⌘K / Ctrl+K opens it with its filter focused): the diagram's elements grouped by kind — BPMN
-  groups, pools, lanes, events, sub-processes, tasks and gateways; DMN decisions, input data, knowledge sources and business knowledge models;
+  groups, pools, lanes, events, sub-processes, tasks and gateways; DMN decisions (a click opens the table), input data,
+  knowledge sources and business knowledge models, on a table its rules first;
   teams by type and interactions by mode; Wardley components by evolution stage; Event Storming stickies by type. Hover
   rings an element on the canvas, a click selects it and moves it into view, Enter in the filter takes the first match.
 - **Source** (`XML`, `JSON`, `OWM` or `Storm`): the file as text, read-only, with line numbers. It follows every edit
@@ -80,18 +89,21 @@ The row above the canvas also holds:
 - **More** (`⋯`): **Export as PNG** (twice the size, on white) and **Export as SVG** (always light), **Copy** the
   source, and with `save` the File group with Save and Save as….
 
+With `transactionBoundaries` (Camunda 7) a **Boundaries** chip bottom-left hides and shows them.
+
 Esc closes a dialog first, then the More menu, the outline and the source, then the window.
 
-What Open shows: the modelers and `DmnTable` the modeler (`DmnTable` on its table); `BpmnPathSimulation` the BPMN
-modeler with the path and its controls; `BpmnTokenSimulation` the same simulation in the large window
-(`:fullscreen="false"` hides Open). `DmnSimulate` keeps its own Fullscreen button for now; the Explore components have
-no Open.
+Where Open starts: `BpmnTokenSimulation` and `DmnSimulate` in Simulate (`DmnSimulate` on its table with the values
+typed on the tile, the table editable), `BpmnPathSimulation` in Path with its controls, the modelers and `DmnTable` in
+Model (`DmnTable` on its table). `BpmnModeler` offers Simulate with `tokenSimulation` and Path with `pathSimulation`.
+`BpmnTokenSimulation`'s `:fullscreen="false"` hides Open; the Explore components have no Open. Done hands the edits
+back to the tile: `DmnSimulate` then simulates the edited table.
 
 ## Save
 
 Edits in the workspace live in the running presentation until the deck reloads.
-Add `save` to an interactive component (`BpmnModeler`, `BpmnPathSimulation`, `DmnModeler`, `DmnTable`,
-`TeamTopologiesModeler`, `WardleyMapModeler`, `EventStormingModeler`) to keep them:
+Add `save` to an interactive component (`BpmnModeler`, `BpmnTokenSimulation`, `BpmnPathSimulation`, `DmnModeler`,
+`DmnTable`, `DmnSimulate`, `TeamTopologiesModeler`, `WardleyMapModeler`, `EventStormingModeler`) to keep them:
 
 ```vue
 <BpmnModeler bpmnFilePath="/newsletter.bpmn" save />

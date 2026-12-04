@@ -42,8 +42,19 @@ export interface LocationStep {
   readonly label: string
 }
 
-// What changed in a session: the model (an edit), the selection, the open view (a DMN decision) or the zoom.
-export type SessionChange = 'model' | 'selection' | 'view' | 'zoom'
+// What changed in a session: the model (an edit), the selection, the open view (a DMN decision), the zoom, or the mode
+// (the token simulation switched itself, e.g. with `T`).
+export type SessionChange = 'model' | 'selection' | 'view' | 'zoom' | 'mode'
+
+// What the canvas does: edit the model, run the simulation (tokens or a decision), mark the path the data takes.
+export type WorkspaceMode = 'model' | 'simulate' | 'path'
+
+// A layer the workspace can show and hide over the canvas with a chip (the Camunda 7 transaction boundaries).
+export interface CanvasOverlay {
+  readonly label: string
+  isShown(): boolean
+  setShown(shown: boolean): void
+}
 
 export interface ModelerSession {
   // The edited source, or null when the user changed nothing.
@@ -70,6 +81,14 @@ export interface ModelerSession {
   zoomTo(scale: number): void
   // Fits the diagram into the free canvas again.
   fit(): void
+  // The modes the session offers, Model first; without it, Model only.
+  readonly modes?: readonly WorkspaceMode[]
+  mode?(): WorkspaceMode
+  setMode?(mode: WorkspaceMode): void
+  // A view to return to (the DRD of a drilled-into DMN decision) and the way back to it.
+  canGoBack?(): boolean
+  goBack?(): Promise<void>
+  readonly overlay?: CanvasOverlay
   resized?(): void
   destroy(): void
 }

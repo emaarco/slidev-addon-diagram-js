@@ -3,8 +3,7 @@ import type { LiveNotation, LiveViewer, ModelerContainers, ModelerNotation, Mode
 import { BpmnLiveViewer } from './BpmnLiveViewer'
 import { type BpmnModelerOptions, BpmnModelerSession } from './BpmnModelerSession'
 import { BpmnPathSimulationNotation } from './BpmnPathSimulationNotation'
-import { BpmnSimulationViewer } from './BpmnSimulationViewer'
-import { tokenSimulationViewerModules } from './tokenSimulationViewerModules'
+import { BpmnTokenSimulationNotation } from './BpmnTokenSimulationNotation'
 
 // The diagram bpmn-js' Modeler#createDiagram() starts from.
 const BLANK_BPMN = `<?xml version="1.0" encoding="UTF-8"?>
@@ -50,7 +49,8 @@ export class BpmnModelerNotation implements LiveNotation, ModelerNotation {
       }).createViewer(container)
     }
     if (!this.options.tokenSimulation) return new BpmnLiveViewer(container, { bpmnRenderer }, this.options.maxScale)
-    return new BpmnSimulationViewer(container, { additionalModules: tokenSimulationViewerModules, bpmnRenderer }, this.options.maxScale)
+    const { maxScale, dataSimulation } = this.options
+    return new BpmnTokenSimulationNotation({ maxScale, dataSimulation, theme: this.theme }).createViewer(container)
   }
 
   openModeler(source: string, containers: ModelerContainers): Promise<ModelerSession> {

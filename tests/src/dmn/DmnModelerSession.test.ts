@@ -20,6 +20,9 @@ vi.mock('../../../src/dmn/engines/camunda', () => ({
   camundaEngine: { drdModules: ['CAMUNDA_MODULE'], moddleExtensions: { camunda: { name: 'Camunda' } } },
 }))
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { DecisionData } from '../../../src/dmn/DecisionData'
 import { DmnModelerSession } from '../../../src/dmn/DmnModelerSession'
 import { DiagramTheme } from '../../../src/shared/lib/DiagramTheme'
 
@@ -53,8 +56,8 @@ describe('DmnModelerSession', () => {
     return { get: (name: string) => services[name] }
   }
 
-  function fireOnViewer(event: string) {
-    viewerListeners.get(event)?.forEach(listener => listener())
+  function fireOnViewer(event: string, payload?: unknown) {
+    viewerListeners.get(event)?.forEach(listener => (listener as (payload?: unknown) => void)(payload))
   }
 
   beforeEach(() => {
@@ -71,7 +74,7 @@ describe('DmnModelerSession', () => {
     modeler.getActiveViewer.mockReturnValue(viewerOf('drd'))
     modeler.getActiveView.mockReturnValue(DRD_VIEW)
     modeler.getViews.mockReturnValue([DRD_VIEW, TABLE_VIEW, OTHER_TABLE_VIEW])
-    modeler.getDefinitions.mockReturnValue({ id: 'Definitions_1', name: 'Dinner' })
+    modeler.getDefinitions.mockReturnValue({ id: 'Definitions_1', name: 'Dinner', dmnDI: {} })
     modeler.open.mockResolvedValue(undefined)
     modeler.on.mockImplementation((event: string, listener: () => void) => { if (event === 'views.changed') viewChanged = listener })
     MockDmnModeler.mockImplementation(function () { return modeler })
@@ -199,6 +202,40 @@ describe('DmnModelerSession', () => {
     expect(modeler.open).not.toHaveBeenCalled()
   })
 
+  it('opens a file without a diagram (no DMNDI) on its first table', async () => {
+    modeler.getDefinitions.mockReturnValue({ id: 'Definitions_1' })
+
+    const session = await DmnModelerSession.open('<xml/>', { canvas })
+
+    expect(modeler.open).toHaveBeenCalledWith(TABLE_VIEW)
+    modeler.getActiveView.mockReturnValue(TABLE_VIEW)
+    expect(session.canGoBack()).toBe(false)
+  })
+
+  describe('drill-down', () => {
+    beforeEach(() => {
+      modeler.open.mockImplementation(async (view: unknown) => { modeler.getActiveView.mockReturnValue(view) })
+    })
+
+    it('offers the way back from a table to the DRD, not on the DRD itself', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas })
+      expect(session.canGoBack()).toBe(false)
+
+      modeler.getActiveView.mockReturnValue(TABLE_VIEW)
+      expect(session.canGoBack()).toBe(true)
+    })
+
+    it('goes back to the DRD with the decision it came from selected', async () => {
+      drdElements = [{ id: 'Dish' }]
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { opensTable: true })
+
+      await session.goBack()
+
+      expect(modeler.open).toHaveBeenLastCalledWith(DRD_VIEW)
+      expect(select).toHaveBeenCalledWith(drdElements[0])
+    })
+  })
+
   it('locates the definitions and the selection on the DRD, the decision on its table', async () => {
     const session = await DmnModelerSession.open('<xml/>', { canvas })
 
@@ -236,10 +273,168 @@ describe('DmnModelerSession', () => {
     expect(changes).toEqual(['model', 'view', 'model'])
   })
 
+  describe('Simulate', () => {
+    const EXAMPLE_XML = readFileSync(resolve(process.cwd(), 'public/example.dmn'), 'utf-8')
+    const DISH_TABLE = { type: 'decisionTable', element: { id: 'Decision_Dish', name: 'Dish' } }
+    const nextFrame = () => new Promise(resolve => setTimeout(resolve, 0))
+    let data: DecisionData
+
+    // The rows dmn-js renders for the three rules of the example's table.
+    function renderRows() {
+      canvas.innerHTML = '<div class="dmn-decision-table-container"><table><tbody><tr></tr><tr></tr><tr></tr></tbody></table></div>'
+    }
+
+    function rowClasses() {
+      return [...canvas.querySelectorAll('tbody tr')].map(row => row.className)
+    }
+
+    beforeEach(() => {
+      data = new DecisionData()
+      modeler.saveXML.mockResolvedValue({ xml: EXAMPLE_XML })
+      modeler.getViews.mockReturnValue([DRD_VIEW, DISH_TABLE])
+      modeler.open.mockImplementation(async (view: unknown) => { modeler.getActiveView.mockReturnValue(view); viewChanged() })
+    })
+
+    it('offers Model and Simulate with the tile\'s data, Model only without', async () => {
+      expect((await DmnModelerSession.open('<xml/>', { canvas })).modes).toBeUndefined()
+      expect((await DmnModelerSession.open('<xml/>', { canvas }, { data })).modes).toEqual(['model', 'simulate'])
+    })
+
+    it('simulates the open table over the shared values and marks the matched rule', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
+      renderRows()
+
+      session.setMode('simulate')
+      await nextFrame()
+      data.update('Season', 'Fall')
+      data.update('Number of Guests', 4)
+      await nextFrame()
+
+      expect(data.workspace.simulation.value?.inputs.map(input => input.label)).toEqual(['Season', 'Number of Guests'])
+      expect(data.workspace.run.value).toMatchObject({ result: { reportedRuleIndices: [0] } })
+      expect(rowClasses()).toEqual(['sim-match', '', ''])
+    })
+
+    it('evaluates the edited table after every edit', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
+      session.setMode('simulate')
+      data.update('Season', 'Fall')
+      data.update('Number of Guests', 4)
+      await nextFrame()
+
+      modeler.saveXML.mockResolvedValue({ xml: EXAMPLE_XML.replace('"Spareribs"', '"Goulash"') })
+      fireOnViewer('commandStack.changed')
+      await nextFrame()
+
+      expect(data.workspace.run.value).toMatchObject({ result: { outputs: [{ Dish: 'Goulash' }] } })
+    })
+
+    it('says why a decision that no longer has a table cannot be simulated', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
+      session.setMode('simulate')
+      await nextFrame()
+
+      const start = EXAMPLE_XML.indexOf('<decisionTable')
+      const end = EXAMPLE_XML.indexOf('</decisionTable>') + '</decisionTable>'.length
+      modeler.saveXML.mockResolvedValue({ xml: `${EXAMPLE_XML.slice(0, start)}<literalExpression><text>"Stew"</text></literalExpression>${EXAMPLE_XML.slice(end)}` })
+      fireOnViewer('commandStack.changed')
+      await nextFrame()
+
+      expect(data.workspace.simulation.value).toBeNull()
+      expect(data.workspace.error.value).toEqual(expect.any(String))
+    })
+
+    it('drills into the only table of a DRD', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data })
+
+      session.setMode('simulate')
+      await nextFrame()
+
+      expect(modeler.open).toHaveBeenLastCalledWith(DISH_TABLE)
+    })
+
+    it('asks to pick one of several decisions on a DRD, and opens the picked one', async () => {
+      modeler.getViews.mockReturnValue([DRD_VIEW, TABLE_VIEW, OTHER_TABLE_VIEW])
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data })
+
+      session.setMode('simulate')
+      await nextFrame()
+
+      expect(data.workspace.choices.value).toEqual([{ id: 'Dish', name: 'Dish' }, { id: 'Beverages', name: 'Beverages' }])
+      data.workspace.pick('Beverages')
+      await nextFrame()
+      expect(modeler.open).toHaveBeenLastCalledWith(OTHER_TABLE_VIEW)
+    })
+
+    it('stays on the DRD when the arrow goes back in Simulate, and asks to pick the decision again', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
+      session.setMode('simulate')
+      await nextFrame()
+      modeler.open.mockClear()
+
+      await session.goBack()
+      await nextFrame()
+
+      expect(modeler.open).toHaveBeenCalledOnce()
+      expect(modeler.open).toHaveBeenCalledWith(DRD_VIEW)
+      expect(data.workspace.choices.value).toEqual([{ id: 'Decision_Dish', name: 'Dish' }])
+    })
+
+    it('opens the decision clicked on the DRD in Simulate, not one only selected', async () => {
+      modeler.getViews.mockReturnValue([DRD_VIEW, DISH_TABLE, OTHER_TABLE_VIEW])
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data })
+      session.setMode('simulate')
+      await nextFrame()
+
+      fireOnViewer('selection.changed', { newSelection: [{ id: 'Decision_Dish' }] })
+      await nextFrame()
+      expect(modeler.open).not.toHaveBeenCalled()
+
+      fireOnViewer('element.click', { element: { id: 'Decision_Dish' } })
+      await nextFrame()
+      expect(modeler.open).toHaveBeenCalledWith(DISH_TABLE)
+    })
+
+    it('says so on a DRD without a decision table', async () => {
+      modeler.getViews.mockReturnValue([DRD_VIEW])
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data })
+
+      session.setMode('simulate')
+      await nextFrame()
+
+      expect(data.workspace.error.value).toBe('this diagram has no decision table')
+    })
+
+    it('clears the simulation and the marks in Model', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
+      renderRows()
+      session.setMode('simulate')
+      data.update('Season', 'Fall')
+      await nextFrame()
+
+      session.setMode('model')
+      await nextFrame()
+
+      expect(data.workspace.simulation.value).toBeNull()
+      expect(rowClasses()).toEqual(['', '', ''])
+    })
+
+    it('lets go of the workspace\'s simulation when destroyed', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
+      session.setMode('simulate')
+      await nextFrame()
+
+      session.destroy()
+
+      expect(data.workspace.simulation.value).toBeNull()
+    })
+  })
+
   describe('outline', () => {
     const DEFINITIONS = {
       id: 'Definitions_1',
       name: 'Dinner',
+      dmnDI: {},
       drgElement: [
         { id: 'Dish', name: 'Dish', $type: 'dmn:Decision' },
         { id: 'Season', name: 'Season', $type: 'dmn:InputData' },
@@ -263,6 +458,34 @@ describe('DmnModelerSession', () => {
         { id: 'Season', label: 'Season', group: 'Input data' },
         { id: 'Cookbook', label: 'Cookbook', group: 'Knowledge sources' },
       ])
+    })
+
+    it('lists the rules of an open table first', async () => {
+      modeler.getDefinitions.mockReturnValue({
+        ...DEFINITIONS,
+        drgElement: [{ id: 'Dish', name: 'Dish', $type: 'dmn:Decision', decisionLogic: { $type: 'dmn:DecisionTable', rule: [{ id: 'Rule_a' }, { id: 'Rule_b' }] } }],
+      })
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { opensTable: true })
+
+      expect(session.outline()).toEqual([
+        { id: 'Rule_a', label: 'Rule 1', group: 'Rules' },
+        { id: 'Rule_b', label: 'Rule 2', group: 'Rules' },
+        { id: 'Dish', label: 'Dish', group: 'Decisions' },
+      ])
+    })
+
+    it('opens a rule\'s table and puts the rule in the location', async () => {
+      modeler.getDefinitions.mockReturnValue({
+        ...DEFINITIONS,
+        drgElement: [{ id: 'Dish', name: 'Dish', $type: 'dmn:Decision', decisionLogic: { $type: 'dmn:DecisionTable', rule: [{ id: 'Rule_a' }, { id: 'Rule_b' }] } }],
+      })
+      const session = await DmnModelerSession.open('<xml/>', { canvas })
+
+      await session.reveal('Rule_b')
+
+      expect(modeler.open).toHaveBeenLastCalledWith(TABLE_VIEW)
+      expect(session.location()).toEqual([{ id: 'Dish', label: 'Dish' }, { id: 'Rule_b', label: 'Rule 2' }])
+      expect(session.currentId()).toBe('Rule_b')
     })
 
     it('selects and scrolls to an element on the DRD, clear of the islands on the left', async () => {
@@ -292,12 +515,14 @@ describe('DmnModelerSession', () => {
       expect(select).toHaveBeenCalledWith(drdElements[0])
     })
 
-    it('opens the table of a decision the DRD does not draw', async () => {
+    it('drills into a decision\'s table from the DRD', async () => {
+      drdElements = [{ id: 'Dish' }]
       const session = await DmnModelerSession.open('<xml/>', { canvas })
 
       await session.reveal('Dish')
 
       expect(modeler.open).toHaveBeenCalledWith(TABLE_VIEW)
+      expect(select).not.toHaveBeenCalled()
     })
 
     it('rings the hovered element on the DRD only', async () => {

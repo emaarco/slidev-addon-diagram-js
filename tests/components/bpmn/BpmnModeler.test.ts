@@ -67,6 +67,12 @@ async function click(title: string) {
   await settle()
 }
 
+async function switchMode(label: string) {
+  const mode = [...document.body.querySelectorAll<HTMLButtonElement>('.workspace-modes button')].find(button => button.textContent === label)
+  mode!.click()
+  await settle()
+}
+
 async function mountAndRender(props?: Record<string, unknown>) {
   const wrapper = mountModeler(props)
   await settle()
@@ -234,10 +240,23 @@ describe('BpmnModeler.vue', () => {
       expect(wrapper.find('.diagram-modeler-preview + .bpmn-path-controls input[name="orderTotal"]').exists()).toBe(true)
     })
 
-    it('takes the controls and the values into the workspace and follows every edit', async () => {
+    it('opens in Model with the controls hidden and the modeler unmarked', async () => {
       await mountWithPath()
+      const simulations = pathSimulation.simulate.mock.calls.length
 
       await click(OPEN)
+
+      const dock = document.body.querySelector<HTMLElement>('.workspace-panel-dock')!
+      expect(dock.style.display).toBe('none')
+      expect(pathSimulation.simulate).toHaveBeenCalledTimes(simulations)
+    })
+
+    it('takes the controls and the values into Path, follows every edit and clears the path back in Model', async () => {
+      await mountWithPath()
+      await click(OPEN)
+
+      await switchMode('Path')
+      expect(document.body.querySelector<HTMLElement>('.workspace-panel-dock')!.style.display).toBe('')
       expect(document.body.querySelector('.workspace-panel-host input[name="orderTotal"]')).not.toBeNull()
       expect(bpmnJs.lastModeler().options.additionalModules).toContain('path-simulation')
       const simulations = pathSimulation.simulate.mock.calls.length
@@ -247,6 +266,10 @@ describe('BpmnModeler.vue', () => {
 
       expect(pathSimulation.simulate).toHaveBeenCalledTimes(simulations + 1)
       expect(pathSimulation.simulate).toHaveBeenLastCalledWith({ orderTotal: 1290 })
+
+      pathSimulation.clear.mockClear()
+      await switchMode('Model')
+      expect(pathSimulation.clear).toHaveBeenCalledOnce()
     })
 
     it('gives a variable an edit adds a control, even next to a listed controls', async () => {
@@ -254,6 +277,7 @@ describe('BpmnModeler.vue', () => {
       mockFetchSuccess()
       await mountAndRender({ bpmnFilePath: 'test.bpmn', pathSimulation: true, controls: ['creditworthy'], variables: { orderTotal: 1290 } })
       await click(OPEN)
+      await switchMode('Path')
       const labels = () => [...document.body.querySelectorAll('.workspace-panel-host .bpmn-path-label')].map(label => label.textContent)
       expect(labels()).toEqual([])
 
@@ -388,7 +412,10 @@ describe('BpmnModeler.vue', () => {
 
       await click(OPEN)
 
-      expect(bpmnJs.lastModeler().options.additionalModules).toEqual(['token-simulation-modeler'])
+      expect(bpmnJs.lastModeler().options.additionalModules).toEqual(['token-simulation-modeler', expect.objectContaining({ coloredScopes: expect.any(Array) })])
+      expect(bpmnJs.lastModeler().toggleMode.toggleMode).not.toHaveBeenCalled()
+      const modes = [...document.body.querySelectorAll('.workspace-modes button')]
+      expect(modes.map(mode => [mode.textContent, mode.getAttribute('aria-pressed')])).toEqual([['Model', 'true'], ['Simulate', 'false']])
     })
 
     it('shows transaction boundaries with transactionBoundaries and engine="camunda7"', async () => {

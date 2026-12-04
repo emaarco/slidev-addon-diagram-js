@@ -6,7 +6,7 @@ import { nextTick } from 'vue'
 
 enableAutoUnmount(afterEach)
 
-const { MockDmnViewer, viewer, slideEnterCallbacks } = vi.hoisted(() => ({
+const { MockDmnViewer, viewer, MockDmnModeler, modeler, slideEnterCallbacks } = vi.hoisted(() => ({
   MockDmnViewer: vi.fn(),
   viewer: {
     importXML: vi.fn(),
@@ -14,10 +14,23 @@ const { MockDmnViewer, viewer, slideEnterCallbacks } = vi.hoisted(() => ({
     open: vi.fn(),
     destroy: vi.fn(),
   },
+  MockDmnModeler: vi.fn(),
+  modeler: {
+    importXML: vi.fn(),
+    saveXML: vi.fn(),
+    getActiveViewer: vi.fn(),
+    getActiveView: vi.fn(),
+    getViews: vi.fn(),
+    getDefinitions: vi.fn(),
+    open: vi.fn(),
+    on: vi.fn(),
+    destroy: vi.fn(),
+  },
   slideEnterCallbacks: [] as Array<() => Promise<void> | void>,
 }))
 
 vi.mock('dmn-js/lib/Viewer', () => ({ default: MockDmnViewer }))
+vi.mock('dmn-js/lib/Modeler', () => ({ default: MockDmnModeler }))
 vi.mock('@slidev/client', () => ({
   onSlideEnter: (callback: () => void) => { slideEnterCallbacks.push(callback) },
 }))
@@ -50,13 +63,13 @@ function renderFakeDecisionTable(container: HTMLElement) {
 }
 
 function giveTableSize(wrapper: VueWrapper) {
-  const element = wrapper.find('div.dmn-table-wrapper').element
+  const element = wrapper.find('.live-diagram-canvas').element
   Object.defineProperty(element, 'clientWidth', { value: 800, configurable: true })
   Object.defineProperty(element, 'clientHeight', { value: 400, configurable: true })
 }
 
 function mountSimulate(props: Record<string, unknown> = {}) {
-  const wrapper = mount(DmnSimulate, { props: { dmnFilePath: 'example.dmn', ...props } })
+  const wrapper = mount(DmnSimulate, { attachTo: document.body, props: { dmnFilePath: 'example.dmn', ...props } })
   giveTableSize(wrapper)
   return wrapper
 }
@@ -89,8 +102,32 @@ function ruleRowClasses(wrapper: VueWrapper): string[][] {
   return wrapper.findAll('tbody tr').map(row => row.classes())
 }
 
-function fullscreenOverlay() {
-  return document.body.querySelector('.dmn-simulate--fullscreen')
+function workspace() {
+  return document.body.querySelector('.diagram-workspace')
+}
+
+async function openWorkspace() {
+  document.body.querySelector<HTMLButtonElement>('.dmn-simulate button[title="Open"]')!.click()
+  await settle()
+}
+
+// The workspace's dmn-js modeler, open on the example's table; its viewer fires the edits.
+let tableEdited: () => void = () => {}
+function mockModeler() {
+  modeler.importXML.mockResolvedValue(undefined)
+  modeler.saveXML.mockResolvedValue({ xml: exampleXml })
+  modeler.getViews.mockReturnValue([{ type: 'drd', element: { id: 'Definitions' } }, TABLE_VIEW])
+  modeler.getActiveView.mockReturnValue(TABLE_VIEW)
+  modeler.getDefinitions.mockReturnValue({ id: 'Definitions', dmnDI: {} })
+  modeler.getActiveViewer.mockReturnValue({
+    get: (name: string) => (name === 'eventBus'
+      ? { on: (event: string, listener: () => void) => { if (event === 'commandStack.changed') tableEdited = listener } }
+      : undefined),
+  })
+  MockDmnModeler.mockImplementation(function ({ container }: { container: HTMLElement }) {
+    renderFakeDecisionTable(container)
+    return modeler
+  })
 }
 
 describe('DmnSimulate.vue', () => {
@@ -109,7 +146,7 @@ describe('DmnSimulate.vue', () => {
     vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise(() => {})))
     const wrapper = mountSimulate()
 
-    expect(wrapper.text()).toContain('Loading DMN decision table...')
+    expect(wrapper.text()).toContain('Loading DMN diagram...')
     expect(wrapper.find('form').exists()).toBe(false)
   })
 
@@ -118,7 +155,7 @@ describe('DmnSimulate.vue', () => {
     const wrapper = mountSimulate()
     await settle()
 
-    expect(MockDmnViewer).toHaveBeenCalledWith({ container: wrapper.find('div.dmn-table-wrapper').element, drd: { drdRenderer: {} } })
+    expect(MockDmnViewer).toHaveBeenCalledWith({ container: wrapper.find('.live-diagram-canvas').element, drd: { drdRenderer: {} } })
     expect(viewer.importXML).toHaveBeenCalledWith(exampleXml)
     expect(viewer.open).toHaveBeenCalledWith(TABLE_VIEW)
     expect(wrapper.findAll('tbody tr')).toHaveLength(EXAMPLE_RULE_COUNT)
@@ -304,7 +341,7 @@ describe('DmnSimulate.vue', () => {
     const element = wrapper.find('div.dmn-table-wrapper').element as HTMLElement
 
     expect(element.style.getPropertyValue('--dmn-table-font-size')).toBe('14px')
-    expect(element.style.height).toBe('300px')
+    expect(wrapper.find<HTMLElement>('.diagram-modeler-preview').element.style.height).toBe('300px')
   })
 
   it('hides the "View DRD" button and annotations by default', () => {
@@ -352,84 +389,106 @@ describe('DmnSimulate.vue', () => {
     expect(mountSimulate({ theme: 'dark' }).find('.dmn-simulate').classes()).toContain('dmn-theme-dark')
   })
 
-  it('keeps the dark theme in fullscreen', async () => {
-    mockFetch()
-    const wrapper = mountSimulate({ theme: 'dark' })
-    await settle()
+  describe('Open', () => {
+    beforeEach(mockModeler)
 
-    await wrapper.find('button.sim-fullscreen').trigger('click')
+    it('offers Open on the tile instead of a fullscreen of its own', async () => {
+      mockFetch()
+      const wrapper = mountSimulate()
+      await settle()
 
-    expect(fullscreenOverlay()!.classList).toContain('dmn-theme-dark')
-    // Teleported out of the tile, the form is a roles scope of its own, dark with the tile.
-    expect(fullscreenOverlay()!.classList).toContain('dj-scope')
-    expect(fullscreenOverlay()!.classList).toContain('diagram-theme-dark')
+      expect(wrapper.find('button.sim-fullscreen').exists()).toBe(false)
+      expect(wrapper.find('button[title="Open"]').exists()).toBe(true)
+    })
+
+    it('opens the dmn-js editor on the same table in Simulate, with the tile\'s values', async () => {
+      mockFetch()
+      const wrapper = mountSimulate({ decisionId: 'Decision_Dish' })
+      await settle()
+      await simulate(wrapper, 'Fall', '8')
+
+      await openWorkspace()
+
+      expect(MockDmnModeler).toHaveBeenCalledOnce()
+      expect(modeler.importXML).toHaveBeenCalledWith(exampleXml)
+      const modes = [...document.body.querySelectorAll('.workspace-modes button')]
+      expect(modes.map(mode => [mode.textContent, mode.getAttribute('aria-pressed')])).toEqual([['Model', 'false'], ['Simulate', 'true']])
+      const panel = document.body.querySelector('.diagram-workspace .decision-workspace-panel')!
+      expect([...panel.querySelectorAll<HTMLInputElement>('.sim-field input')].map(input => input.value)).toEqual(['Fall', '8'])
+      expect(panel.querySelector('.sim-result')!.textContent).toContain('Dish = Spareribs')
+      expect([...workspace()!.querySelectorAll('tbody tr')].map(row => row.className)).toEqual(['sim-match', '', ''])
+    })
+
+    it('evaluates every edit of the table at once', async () => {
+      mockFetch()
+      const wrapper = mountSimulate()
+      await settle()
+      await fillInputs(wrapper, 'Fall', '8')
+      await openWorkspace()
+
+      modeler.saveXML.mockResolvedValue({ xml: exampleXml.replace('"Spareribs"', '"Goulash"') })
+      tableEdited()
+      await settle()
+
+      expect(workspace()!.querySelector('.sim-result')!.textContent).toContain('Dish = Goulash')
+    })
+
+    it('hands the edited table back to the tile on Done, which simulates it', async () => {
+      mockFetch()
+      const wrapper = mountSimulate()
+      await settle()
+      await simulate(wrapper, 'Fall', '8')
+      await openWorkspace()
+      const editedXml = exampleXml.replace('"Spareribs"', '"Goulash"')
+      modeler.saveXML.mockResolvedValue({ xml: editedXml })
+      tableEdited()
+      await settle()
+
+      document.body.querySelector<HTMLButtonElement>('button[title="Back to the slide (Esc)"]')!.click()
+      await settle()
+
+      expect(workspace()).toBeNull()
+      expect(viewer.importXML).toHaveBeenLastCalledWith(editedXml)
+      expect(wrapper.find('.sim-result').text()).toContain('Dish = Goulash')
+    })
+
+    it('takes a value changed in the workspace back to the tile, without the old result', async () => {
+      mockFetch()
+      const wrapper = mountSimulate()
+      await settle()
+      await simulate(wrapper, 'Fall', '8')
+      await openWorkspace()
+
+      const season = document.body.querySelector<HTMLInputElement>('.decision-workspace-panel .sim-field input[type="text"]')!
+      season.value = 'Winter'
+      season.dispatchEvent(new Event('input'))
+      document.body.querySelector<HTMLButtonElement>('button[title="Back to the slide (Esc)"]')!.click()
+      await settle()
+
+      expect((wrapper.find('.sim-field input[type="text"]').element as HTMLInputElement).value).toBe('Winter')
+      expect(wrapper.find('.sim-result').exists()).toBe(false)
+    })
+
+    it('puts the workspace on the dark table theme with theme="dark"', async () => {
+      mockFetch()
+      mountSimulate({ theme: 'dark' })
+      await settle()
+
+      await openWorkspace()
+
+      expect(workspace()!.classList).toContain('dmn-theme-dark')
+      expect(workspace()!.classList).toContain('diagram-theme-dark')
+    })
   })
 
-  it('moves the simulation to a fullscreen overlay and back', async () => {
+  it('destroys the viewer on unmount', async () => {
     mockFetch()
-    const wrapper = mountSimulate({ fullscreenFontSize: '20px' })
-    await settle()
-
-    await wrapper.find('button.sim-fullscreen').trigger('click')
-
-    const overlay = fullscreenOverlay()!
-    expect(overlay.parentElement).toBe(document.body)
-    expect(overlay.querySelector<HTMLElement>('.dmn-table-wrapper')!.style.getPropertyValue('--dmn-table-font-size')).toBe('20px')
-    expect(wrapper.find('.dmn-simulate').exists()).toBe(false)
-
-    overlay.querySelector<HTMLButtonElement>('button.sim-fullscreen')!.click()
-    await flushPromises()
-
-    expect(fullscreenOverlay()).toBeNull()
-    expect(wrapper.find('.dmn-simulate').exists()).toBe(true)
-  })
-
-  it('keeps the same viewer when switching to fullscreen', async () => {
-    mockFetch()
-    const wrapper = mountSimulate()
-    await settle()
-
-    await wrapper.find('button.sim-fullscreen').trigger('click')
-    await settle()
-
-    expect(MockDmnViewer).toHaveBeenCalledOnce()
-    expect(fullscreenOverlay()!.querySelectorAll('tbody tr')).toHaveLength(EXAMPLE_RULE_COUNT)
-  })
-
-  it('leaves fullscreen on Escape', async () => {
-    mockFetch()
-    const wrapper = mountSimulate()
-    await settle()
-    await wrapper.find('button.sim-fullscreen').trigger('click')
-
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    await flushPromises()
-
-    expect(fullscreenOverlay()).toBeNull()
-  })
-
-  it('ignores other keys while fullscreen', async () => {
-    mockFetch()
-    const wrapper = mountSimulate()
-    await settle()
-    await wrapper.find('button.sim-fullscreen').trigger('click')
-
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
-    await flushPromises()
-
-    expect(fullscreenOverlay()).not.toBeNull()
-  })
-
-  it('destroys the viewer and stops listening for Escape on unmount', async () => {
-    mockFetch()
-    const removeListener = vi.spyOn(window, 'removeEventListener')
     const wrapper = mountSimulate()
     await settle()
 
     wrapper.unmount()
 
     expect(viewer.destroy).toHaveBeenCalledOnce()
-    expect(removeListener).toHaveBeenCalledWith('keydown', expect.any(Function))
   })
 
   it('drops its card with frame="none"', async () => {

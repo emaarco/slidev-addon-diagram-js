@@ -48,7 +48,7 @@ export const bpmnJs = {
 export type FakeBpmnDiagram = ReturnType<typeof createFakeBpmnDiagram>
 
 function createFakeBpmnDiagram(options: Record<string, any>) {
-  const listeners = new Map<string, Array<() => void>>()
+  const listeners = new Map<string, Array<(payload?: unknown) => void>>()
   const markers = new Map<string, Set<string>>()
   const canvas = {
     resized: vi.fn(),
@@ -60,19 +60,25 @@ function createFakeBpmnDiagram(options: Record<string, any>) {
     // The ids that carry `marker`, sorted.
     marked: (marker: string): string[] => [...(markers.get(marker) ?? [])].sort(),
   }
-  const transactionBoundaries = { show: vi.fn() }
+  const transactionBoundaries = { show: vi.fn(), hide: vi.fn() }
   const eventBus = {
-    on: vi.fn((event: string, listener: () => void) => {
+    on: vi.fn((event: string, listener: (payload?: unknown) => void) => {
       listeners.set(event, [...(listeners.get(event) ?? []), listener])
     }),
   }
-  const selection = { get: vi.fn(() => []) }
-  const services: Record<string, unknown> = { canvas, eventBus, selection, transactionBoundaries, ...bpmnJs.services }
+  const selection = { get: vi.fn(() => []), select: vi.fn() }
+  // The token simulation's switch: like the plugin, it tells the event bus.
+  const toggleMode = {
+    toggleMode: vi.fn((active: boolean) => listeners.get('tokenSimulation.toggleMode')?.forEach(listener => listener({ active }))),
+  }
+  const services: Record<string, unknown> = { canvas, eventBus, selection, transactionBoundaries, toggleMode, ...bpmnJs.services }
 
   return {
     options,
     canvas,
     transactionBoundaries,
+    toggleMode,
+    selection,
     importXML: vi.fn(async (_xml: string) => {
       if (bpmnJs.importError) throw bpmnJs.importError
       return { warnings: [] }
@@ -80,8 +86,8 @@ function createFakeBpmnDiagram(options: Record<string, any>) {
     saveXML: vi.fn(async (_options?: object) => ({ xml: bpmnJs.savedXml })),
     destroy: vi.fn(),
     get: vi.fn((service: string) => services[service]),
-    fire(event: string): void {
-      listeners.get(event)?.forEach(listener => listener())
+    fire(event: string, payload?: unknown): void {
+      listeners.get(event)?.forEach(listener => listener(payload))
     },
     fittedViewbox(): Record<string, number> | undefined {
       const setterCalls = canvas.viewbox.mock.calls.filter(([box]) => box !== undefined)

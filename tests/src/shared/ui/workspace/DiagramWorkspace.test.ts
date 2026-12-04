@@ -255,6 +255,113 @@ describe('DiagramWorkspace.vue', () => {
     })
   })
 
+  describe('modes', () => {
+    const modeButtons = () => [...document.body.querySelectorAll<HTMLButtonElement>('.workspace-modes button')]
+    const pressedMode = () => modeButtons().find(mode => mode.getAttribute('aria-pressed') === 'true')?.textContent
+
+    function withModes(...modes: ('model' | 'simulate' | 'path')[]) {
+      let current = 'model'
+      session.modes = modes
+      session.mode = vi.fn(() => current)
+      session.setMode = vi.fn((mode: string) => { current = mode })
+    }
+
+    it('shows no switch with Model only', async () => {
+      await openWorkspace()
+
+      expect(modeButtons()).toHaveLength(0)
+    })
+
+    it('opens in the slide\'s mode when the session offers it, else in Model', async () => {
+      withModes('model', 'path')
+      await openWorkspace({ openMode: 'path' })
+      expect(session.setMode).toHaveBeenCalledWith('path')
+      expect(modeButtons().map(mode => mode.textContent)).toEqual(['Model', 'Path'])
+      expect(pressedMode()).toBe('Path')
+      wrapper.unmount()
+
+      withModes('model', 'path')
+      await openWorkspace({ openMode: 'simulate' })
+      expect(session.setMode).toHaveBeenCalledWith('model')
+      expect(pressedMode()).toBe('Model')
+    })
+
+    it('switches the mode and leaves the source view for a simulation', async () => {
+      withModes('model', 'simulate')
+      await openWorkspace()
+      button('Storm source')!.click()
+      await flushPromises()
+
+      modeButtons()[1].click()
+      await flushPromises()
+
+      expect(session.setMode).toHaveBeenLastCalledWith('simulate')
+      expect(pressedMode()).toBe('Simulate')
+      expect(document.body.querySelector('.workspace-source')).toBeNull()
+    })
+
+    it('follows a mode the session switched itself', async () => {
+      withModes('model', 'simulate')
+      await openWorkspace()
+
+      session.setMode!('simulate')
+      fire('mode')
+      await flushPromises()
+
+      expect(pressedMode()).toBe('Simulate')
+    })
+
+    it('shows the panel only in the mode it belongs to', async () => {
+      withModes('model', 'path')
+      wrapper = mount(DiagramWorkspace, {
+        attachTo: document.body,
+        props: { open: true, notation, source: SOURCE, file: new DiagramFile('/board.storm', 'storm'), hasPanel: true, panelMode: 'path' },
+        slots: { panel: '<p class="the-panel">controls</p>' },
+      })
+      await flushPromises()
+      const dock = () => document.body.querySelector<HTMLElement>('.workspace-panel-dock')!
+
+      expect(dock().style.display).toBe('none')
+      modeButtons()[1].click()
+      await flushPromises()
+      expect(dock().style.display).toBe('')
+      expect(dock().querySelector('.the-panel')).not.toBeNull()
+    })
+  })
+
+  it('goes back where the session can, and only then offers it', async () => {
+    let drilledIn = false
+    session.canGoBack = vi.fn(() => drilledIn)
+    session.goBack = vi.fn(async () => { drilledIn = false })
+    const back = () => document.body.querySelector<HTMLButtonElement>('.diagram-workspace button[title="Back"]')
+    await openWorkspace()
+    expect(back()).toBeNull()
+
+    drilledIn = true
+    fire('view')
+    await flushPromises()
+    back()!.click()
+    await flushPromises()
+
+    expect(session.goBack).toHaveBeenCalledOnce()
+    expect(back()).toBeNull()
+  })
+
+  it('hides and shows the session\'s overlay with its chip', async () => {
+    let shown = true
+    session.overlay = { label: 'Boundaries', isShown: () => shown, setShown: vi.fn((show: boolean) => { shown = show }) }
+    await openWorkspace()
+    const chip = () => document.body.querySelector<HTMLButtonElement>('.workspace-chip')!
+
+    expect(chip().textContent).toBe('Boundaries')
+    expect(chip().getAttribute('aria-pressed')).toBe('true')
+    chip().click()
+    await flushPromises()
+
+    expect(session.overlay.setShown).toHaveBeenCalledWith(false)
+    expect(chip().getAttribute('aria-pressed')).toBe('false')
+  })
+
   it('keeps the left edge free for the palette', async () => {
     await openWorkspace()
 

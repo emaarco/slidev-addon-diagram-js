@@ -302,6 +302,21 @@ describe('DmnTable.vue', () => {
       expect(modeler.open).toHaveBeenCalledWith(TABLE_VIEW)
     })
 
+    it('opens in Model with Simulate next to it, and shows the decision\'s inputs only in Simulate', async () => {
+      await open()
+      const dock = () => document.body.querySelector<HTMLElement>('.workspace-panel-dock')!
+      const modes = () => [...document.body.querySelectorAll<HTMLButtonElement>('.workspace-modes button')]
+
+      expect(modes().map(mode => [mode.textContent, mode.getAttribute('aria-pressed')])).toEqual([['Model', 'true'], ['Simulate', 'false']])
+      expect(dock().style.display).toBe('none')
+
+      modes()[1].click()
+      await settle()
+
+      expect(dock().style.display).toBe('')
+      expect(dock().querySelector('.decision-workspace-panel')).not.toBeNull()
+    })
+
     it('puts the workspace on the dark table theme with theme="dark"', async () => {
       await open({ theme: 'dark' })
 

@@ -25,19 +25,22 @@ describe('DecisionSimulation', () => {
     expect(() => new DecisionSimulation(exampleXml, 'Unknown_Decision')).toThrow('Unknown_Decision')
   })
 
-  it('starts with one empty value per input', () => {
-    expect(new DecisionSimulation(exampleXml).emptyValues()).toEqual(['', ''])
+  it('keys an input by its variable, else by its label', () => {
+    const [season] = new DecisionSimulation(exampleXml).inputs
+
+    expect(DecisionSimulation.keyOf(season)).toBe('Season')
+    expect(DecisionSimulation.keyOf({ ...season, expression: '', label: 'Time of year' })).toBe('Time of year')
   })
 
   it('evaluates an empty input as no value: a catch-all entry matches it, a concrete test does not', () => {
     const catchAllSeasonXml = exampleXml.replace('<text>"Spring"</text>', '<text></text>')
 
-    expect(new DecisionSimulation(catchAllSeasonXml).evaluate(['', 6]).outputs).toEqual([{ Dish: 'Stew' }])
-    expect(new DecisionSimulation(exampleXml).evaluate(['', 6]).matchedRuleIndices).toEqual([])
+    expect(new DecisionSimulation(catchAllSeasonXml).evaluate({ 'Number of Guests': 6 }).outputs).toEqual([{ Dish: 'Stew' }])
+    expect(new DecisionSimulation(exampleXml).evaluate({ Season: '', 'Number of Guests': 6 }).matchedRuleIndices).toEqual([])
   })
 
   it('evaluates the matching rule and its output', () => {
-    const result = new DecisionSimulation(exampleXml).evaluate(['Fall', '8'])
+    const result = new DecisionSimulation(exampleXml).evaluate({ Season: 'Fall', 'Number of Guests': '8' })
 
     expect(result.matchedRuleIndices).toEqual([0])
     expect(result.reportedRuleIndices).toEqual([0])
@@ -45,7 +48,7 @@ describe('DecisionSimulation', () => {
   })
 
   it('reports no rule when nothing matches', () => {
-    const result = new DecisionSimulation(exampleXml).evaluate(['Summer', 3])
+    const result = new DecisionSimulation(exampleXml).evaluate({ Season: 'Summer', 'Number of Guests': 3 })
 
     expect(result.matchedRuleIndices).toEqual([])
     expect(result.reportedRuleIndices).toEqual([])
@@ -53,7 +56,7 @@ describe('DecisionSimulation', () => {
   })
 
   it('separates the reported rule from the other matches under the FIRST hit policy', () => {
-    const result = new DecisionSimulation(firstHitPolicyXml).evaluate([600])
+    const result = new DecisionSimulation(firstHitPolicyXml).evaluate({ OrderTotal: 600 })
 
     expect(result.matchedRuleIndices).toEqual([0, 1, 2])
     expect(result.reportedRuleIndices).toEqual([0])
