@@ -21,7 +21,9 @@ const emit = defineEmits<{ (e: 'click', ev: MouseEvent): void }>()
    out while the tile is hovered or the button has the focus. The tile is a .dj-scope, so the roles follow the theme.
    Collapsed it is a 22px square: 1 + 5 + a 10px icon + 5 + 1, the icon centred on whole pixels. Open, the right side
    gets 1px more than the left, where the icon's corners stay empty, and a 3px gap: it reads as even spacing. */
-.diagram-toolbar-button {
+/* Inside its .dj-scope (a tile or the workspace): one class more than the deck's button reset (Slidev's
+   `button, [type="button"] { background-color: transparent }`, loaded after this sheet), so the button keeps its surface. */
+.dj-scope .diagram-toolbar-button {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -68,7 +70,7 @@ const emit = defineEmits<{ (e: 'click', ev: MouseEvent): void }>()
   opacity: 1;
 }
 
-.diagram-toolbar-button:hover {
+.dj-scope .diagram-toolbar-button:hover {
   background: var(--dj-hover);
 }
 
