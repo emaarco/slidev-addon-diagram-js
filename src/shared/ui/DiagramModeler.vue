@@ -36,7 +36,7 @@
         @click="openWorkspace"
       >
         <template #icon>
-          <WorkspaceIcon class="diagram-modeler-open-icon" name="maximize-2" :size="11" />
+          <WorkspaceIcon class="diagram-modeler-open-icon" name="maximize-2" :size="10" />
         </template>
         <template v-if="isUnsaved" #after>
           <span class="diagram-modeler-unsaved-dot" aria-label="unsaved changes"></span>
