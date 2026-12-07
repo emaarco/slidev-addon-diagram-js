@@ -7,7 +7,7 @@
     :aria-pressed="isActive"
     :title="switchTitle"
     :aria-label="isActive ? 'Stop simulating' : 'Simulate'"
-    @click="toggle"
+    @click="props.simulation.toggle()"
   >
     <WorkspaceIcon :name="isActive ? 'square' : 'play'" :size="iconSize" />{{ isActive ? 'Stop' : 'Simulate' }}
   </button>
@@ -16,15 +16,15 @@
     <button
       type="button"
       class="token-simulation-play"
-      :title="playTitle"
-      :aria-label="playTitle"
+      :title="withKey(playLabel, playKey)"
+      :aria-label="playLabel"
       @click="props.simulation.playPause()"
     >
       <WorkspaceIcon :name="isPlaying ? 'pause' : 'play'" :size="iconSize" />
     </button>
     <button
       type="button"
-      title="Reset"
+      :title="withKey('Reset', 'R')"
       aria-label="Reset"
       :disabled="!props.simulation.canReset.value"
       @click="props.simulation.reset()"
@@ -39,29 +39,53 @@
       @click="props.simulation.cycleSpeed()"
     >{{ speedLabel }}</button>
     <span class="token-simulation-divider"></span>
-    <button type="button" title="Log" aria-label="Log" :aria-pressed="isLogOpen" @click="isLogOpen = !isLogOpen">
+    <button
+      type="button"
+      :title="withKey('Log', 'L')"
+      aria-label="Log"
+      :aria-pressed="openPanel === 'log'"
+      @click="props.simulation.togglePanel('log')"
+    >
       <WorkspaceIcon name="scroll-text" :size="iconSize" />
+    </button>
+    <button
+      v-if="props.simulation.hasVariables.value"
+      type="button"
+      title="Variables"
+      aria-label="Variables"
+      :aria-pressed="openPanel === 'variables'"
+      @click="props.simulation.togglePanel('variables')"
+    >
+      <WorkspaceIcon name="braces" :size="iconSize" />
     </button>
   </div>
 
   <span v-if="isActive" class="token-simulation-frame" :class="[placementClass, { 'is-paused': props.simulation.paused.value }]" aria-hidden="true"></span>
   <TokenSimulationLog
-    v-if="isActive && isLogOpen"
+    v-if="isActive && openPanel === 'log'"
     :trail="props.simulation.trail.value"
     :placement="props.placement"
-    @close="isLogOpen = false"
+    @close="props.simulation.closePanel()"
+  />
+  <TokenSimulationVariables
+    v-else-if="isActive && openPanel === 'variables'"
+    :simulation="props.simulation"
+    :placement="props.placement"
+    @close="props.simulation.closePanel()"
   />
 </template>
 
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
 import { PillRoom } from '../../shared/lib/PillRoom'
+import { isTyping } from '../../shared/lib/utils/isTyping'
 import WorkspaceIcon from '../../shared/ui/workspace/WorkspaceIcon.vue'
 import type { TokenSimulation } from '../TokenSimulation'
 import TokenSimulationLog from './TokenSimulationLog.vue'
+import TokenSimulationVariables from './TokenSimulationVariables.vue'
 
 // The token simulation's part of the bottom-left row: Simulate / Stop, and while it is on its controls (▶/❚❚, reset,
-// speed, the log) and a frame around the view. The plugin's own chrome is hidden (bpmn.css).
+// speed, the log, with data the variables) and a frame around the view. The plugin's own chrome is hidden (bpmn.css).
 const props = withDefaults(defineProps<{
   simulation: TokenSimulation
   placement?: 'tile' | 'workspace'
@@ -70,41 +94,37 @@ const props = withDefaults(defineProps<{
 })
 
 const switchRef = ref<HTMLButtonElement | null>(null)
-const isLogOpen = ref(false)
 const isActive = computed(() => props.simulation.active.value)
+const openPanel = computed(() => props.simulation.panel.value)
 const isPlaying = computed(() => props.simulation.running.value && !props.simulation.paused.value)
 const placementClass = computed(() => `token-simulation--${props.placement}`)
 const iconSize = computed(() => (props.placement === 'tile' ? 10 : 14))
 const speedLabel = computed(() => `${props.simulation.speed.value === 0.5 ? '½' : props.simulation.speed.value}×`)
-// `T` switches the simulation where the modeler takes keys: in the workspace.
-const switchTitle = computed(() => {
-  const title = isActive.value ? 'Stop simulating' : 'Simulate'
-  return props.placement === 'workspace' ? `${title} (T)` : title
-})
-const playTitle = computed(() => {
+// The keys work where the modeler takes them: in the workspace, on the focused canvas.
+function withKey(title: string, key: string | null): string {
+  return props.placement === 'workspace' && key ? `${title} (${key})` : title
+}
+const switchTitle = computed(() => withKey(isActive.value ? 'Stop simulating' : 'Simulate', 'T'))
+const playLabel = computed(() => {
   if (!props.simulation.running.value) return 'Start at the start event'
   return props.simulation.paused.value ? 'Resume' : 'Pause'
 })
-
-// Stop also closes the log; the plugin switching off and on by itself (a data simulation restarting) keeps it.
-function toggle(): void {
-  if (isActive.value) isLogOpen.value = false
-  props.simulation.toggle()
-}
+// Space pauses and resumes a run; it does not start one.
+const playKey = computed(() => (props.simulation.running.value ? 'Space' : null))
 
 // On a tile the button takes its room at the bottom, so the diagram fits above it even without a data pill.
 const pillRoom = props.placement === 'tile' ? inject(PillRoom.key, null) : null
 let measuredButton: HTMLButtonElement | null = null
 let resizeObserver: ResizeObserver | null = null
 
-// In the workspace Esc closes the log before the window; a dialog over the window (Save as) and the data pill's open
-// drawer in the same row take it first.
-function closeLogOnEscape(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || !isLogOpen.value || !isActive.value) return
+// In the workspace Esc closes the open panel before the window; a dialog over the window (Save as) and the data pill's
+// open drawer in the same row take it first, and it does nothing while typing (the Variables' JSON editor).
+function closePanelOnEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || !openPanel.value || !isActive.value || isTyping(event)) return
   const dialog = (event.target as Element | null)?.closest?.('[role="dialog"]')
   if (dialog && switchRef.value && !dialog.contains(switchRef.value)) return
   if (switchRef.value?.parentElement?.querySelector('.data-pill-drawer')) return
-  isLogOpen.value = false
+  props.simulation.closePanel()
   event.stopImmediatePropagation()
 }
 
@@ -119,13 +139,13 @@ onMounted(() => {
       resizeObserver.observe(button)
     }
   }
-  if (props.placement === 'workspace') document.addEventListener('keydown', closeLogOnEscape, true)
+  if (props.placement === 'workspace') document.addEventListener('keydown', closePanelOnEscape, true)
 })
 
 onUnmounted(() => {
   resizeObserver?.disconnect()
   if (measuredButton) pillRoom?.release(measuredButton)
-  document.removeEventListener('keydown', closeLogOnEscape, true)
+  document.removeEventListener('keydown', closePanelOnEscape, true)
 })
 </script>
 

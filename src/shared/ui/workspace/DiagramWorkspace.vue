@@ -262,6 +262,7 @@ import type { LocationStep, ModelerNotation, ModelerSession, OutlineEntry, Sessi
 import { PageStylesheet } from '../../lib/PageStylesheet'
 import { ToastStack } from '../../lib/ToastStack'
 import { changedAgo } from '../../lib/utils/changedAgo'
+import { isTyping } from '../../lib/utils/isTyping'
 import { zoomShortcutOf } from '../../lib/utils/zoomShortcut'
 import SaveAsDialog from './SaveAsDialog.vue'
 import WorkspaceDialog from './WorkspaceDialog.vue'
@@ -699,11 +700,6 @@ function close(): void {
   saving?.stopAskingWhere()
 }
 
-function isTyping(target: EventTarget | null): boolean {
-  const element = target as HTMLElement | null
-  return !!element && (element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName))
-}
-
 // An Esc the modeler still needs: a drag, lasso or connection to cancel (diagram-js cancels it on keyup), an open
 // popup menu.
 function modelerUsesEscape(): boolean {
@@ -734,7 +730,7 @@ function onKeyDown(event: KeyboardEvent): void {
   if (isMoreOpen.value) isMoreOpen.value = false
   else if (isOutlineOpen.value) closeOutline()
   else if (view.value === 'source') view.value = 'visual'
-  else if (!isTyping(event.target)) void done()
+  else if (!isTyping(event)) void done()
 }
 
 // The zoom keys act once, on the panel's steps: this capture listener runs before diagram-js, which knows ⌘+, ⌘− and ⌘0
@@ -743,7 +739,7 @@ function onKeyDown(event: KeyboardEvent): void {
 // the source view), the keys stay the browser's; ⇧1 then types `!`.
 function onZoomKey(event: KeyboardEvent): void {
   const shortcut = zoomShortcutOf(event)
-  if (!shortcut || isDialogOpen.value || isTyping(event.target)) return
+  if (!shortcut || isDialogOpen.value || isTyping(event)) return
   event.stopPropagation()
   if (!isZoomPanelShown.value) return
   event.preventDefault()

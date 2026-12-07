@@ -95,8 +95,8 @@ The row above the canvas also holds:
 With `transactionBoundaries` (Camunda 7) a **Boundaries** chip bottom-left, before Simulate and the data pill, hides
 and shows them.
 
-Esc closes a dialog first, then the data pill's drawer, the simulation log, the More menu, the outline and the source,
-then the window.
+Esc closes a dialog first, then the data pill's drawer, the simulation's log or Variables panel, the More menu, the
+outline and the source, then the window.
 
 Where Open starts: `BpmnTokenSimulation` in Model with the token simulation switched on, `DmnSimulate` in Simulate (on
 its table with the values typed on the tile, the table editable), `BpmnPathSimulation` in Path with its data, the
@@ -114,9 +114,13 @@ on (`T` on the workspace canvas switches too; Stop resets the run). While it is 
 (muted while paused), editing is locked in the workspace, and a toolbar sits right of the button: ▶ starts a run at the
 process's start event (with the data pill's scenario and values when there is data), then pauses and resumes it; ↺
 resets it; `½×` · `1×` · `2×` sets the speed; the log button opens the **simulation log**, a panel docked right in the
-view with one row per element a token enters (the newest marked) in the colour of its instance. The plugin's own
-toggle, palette, speed bar and log are hidden; its ▶ on a start event or a waiting event and its gateway choices (where
-no data decides) stay on the diagram; its `L` key toggles nothing visible.
+view with one row per element a token enters (the newest marked) in the colour of its instance. With data (`engine` +
+`scenariosFilePath`, or `pathSimulation` on `BpmnModeler tokenSimulation`) and not on "No data", the `{ }` button next to it opens the
+data simulation's **Variables** in the same place: the run's variables, its issues, and Edit to change them as JSON. One
+panel shows at a time; the Stop button closes it. In the workspace the keys work on the focused canvas and the titles name them:
+`T` Simulate / Stop, Space pause and resume, `R` reset, `L` the log. The plugin's own toggle, palette, speed bar and
+log are hidden; its ▶ on a start event or a waiting event and its gateway choices (where no data decides) stay on the
+diagram.
 
 ## The data pill
 

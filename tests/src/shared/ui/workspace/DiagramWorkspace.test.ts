@@ -502,6 +502,21 @@ describe('DiagramWorkspace.vue', () => {
       expect(session.fit).not.toHaveBeenCalled()
     })
 
+    it('sees a text field inside a shadow root (the data simulation\'s variables) as typing', async () => {
+      await openWorkspace()
+      const host = document.createElement('div')
+      document.body.querySelector('.workspace-canvas')!.appendChild(host)
+      const editor = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('textarea'))
+
+      const typed = press('!', { code: 'Digit1', shiftKey: true, composed: true }, editor)
+      press('Escape', { composed: true }, editor)
+      await flushPromises()
+
+      expect(typed.defaultPrevented).toBe(false)
+      expect(session.fit).not.toHaveBeenCalled()
+      expect(wrapper.emitted('done')).toBeUndefined()
+    })
+
     it('leaves the zoom keys to the browser over the source', async () => {
       await openWorkspace()
 

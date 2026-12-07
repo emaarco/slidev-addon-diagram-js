@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
-import type { TokenSimulation, TrailStep } from '../../../../src/bpmn/TokenSimulation'
+import type { SimulationPanel, TokenSimulation, TrailStep } from '../../../../src/bpmn/TokenSimulation'
 import TokenSimulationControls from '../../../../src/bpmn/ui/TokenSimulationControls.vue'
 import { PillRoom } from '../../../../src/shared/lib/PillRoom'
 
@@ -16,12 +16,18 @@ function fakeSimulation() {
     speed: ref(1),
     canReset: ref(false),
     trail: ref<readonly TrailStep[]>([]),
+    panel: ref<SimulationPanel | null>(null),
+    hasVariables: ref(false),
   }
   const commands = {
     toggle: vi.fn(() => { state.active.value = !state.active.value }),
     playPause: vi.fn(),
     reset: vi.fn(),
     cycleSpeed: vi.fn(),
+    togglePanel: vi.fn((panel: SimulationPanel) => { state.panel.value = state.panel.value === panel ? null : panel }),
+    closePanel: vi.fn(() => { state.panel.value = null }),
+    showVariablesIn: vi.fn((container: HTMLElement) => container.append(Object.assign(document.createElement('p'), { textContent: 'Process data' }))),
+    hideVariables: vi.fn(),
   }
   return { ...state, ...commands, simulation: { ...state, ...commands } as unknown as TokenSimulation }
 }
@@ -115,12 +121,53 @@ describe('TokenSimulationControls.vue', () => {
     expect(rows[1].classes()).toContain('is-current')
     expect(rows[1].find('path').exists()).toBe(true)
 
-    await wrapper.find('.token-simulation-log-close').trigger('click')
+    await wrapper.find('.token-simulation-panel-close').trigger('click')
+    expect(fake.closePanel).toHaveBeenCalledOnce()
     expect(wrapper.find('.token-simulation-log').exists()).toBe(false)
     expect(log.attributes('aria-pressed')).toBe('false')
   })
 
-  it('keeps the log while the simulation restarts by itself, and closes it on Stop', async () => {
+  it('offers the variables only with the data simulation, in the log\'s place', async () => {
+    const { fake, wrapper } = mountControls()
+    fake.active.value = true
+    await nextTick()
+    const variables = () => wrapper.find('button[aria-label="Variables"]')
+    expect(variables().exists()).toBe(false)
+
+    fake.hasVariables.value = true
+    await nextTick()
+    expect(variables().attributes()).toMatchObject({ 'title': 'Variables', 'aria-pressed': 'false' })
+    await wrapper.find('button[aria-label="Log"]').trigger('click')
+    await variables().trigger('click')
+
+    expect(variables().attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('button[aria-label="Log"]').attributes('aria-pressed')).toBe('false')
+    expect(wrapper.find('.token-simulation-log').exists()).toBe(false)
+    const body = wrapper.find('.token-simulation-variables .token-simulation-variables-body')
+    expect(wrapper.find('.token-simulation-panel-title').text()).toBe('Variables')
+    expect(fake.showVariablesIn).toHaveBeenCalledWith(body.element)
+    expect(body.text()).toBe('Process data')
+
+    await variables().trigger('click')
+    expect(wrapper.find('.token-simulation-variables').exists()).toBe(false)
+    expect(fake.hideVariables).toHaveBeenCalledOnce()
+  })
+
+  it('gives the variables back when the simulation is switched off', async () => {
+    const { fake, wrapper } = mountControls()
+    fake.active.value = true
+    fake.hasVariables.value = true
+    await nextTick()
+    await wrapper.find('button[aria-label="Variables"]').trigger('click')
+
+    fake.active.value = false
+    await nextTick()
+
+    expect(wrapper.find('.token-simulation-variables').exists()).toBe(false)
+    expect(fake.hideVariables).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the log while the simulation restarts by itself', async () => {
     const { fake, wrapper } = mountControls()
     fake.active.value = true
     await nextTick()
@@ -131,16 +178,20 @@ describe('TokenSimulationControls.vue', () => {
     fake.active.value = true
     await nextTick()
     expect(wrapper.find('.token-simulation-log').exists()).toBe(true)
-
-    await wrapper.find('.token-simulation-switch').trigger('click')
-    await wrapper.find('.token-simulation-switch').trigger('click')
-    expect(wrapper.find('.token-simulation-log').exists()).toBe(false)
   })
 
-  it('names T in the workspace, where the modeler takes the key', () => {
-    const { wrapper } = mountControls('workspace')
+  it('names the keys in the workspace, where the modeler takes them, and not on a tile', async () => {
+    const titles = async (placement: 'tile' | 'workspace') => {
+      const { fake, wrapper } = mountControls(placement)
+      fake.active.value = true
+      fake.running.value = true
+      await nextTick()
+      return ['.token-simulation-switch', '.token-simulation-play', 'button[aria-label="Reset"]', 'button[aria-label="Log"]']
+        .map(selector => wrapper.find(selector).attributes('title'))
+    }
 
-    expect(wrapper.find('.token-simulation-switch').attributes('title')).toBe('Simulate (T)')
+    expect(await titles('workspace')).toEqual(['Stop simulating (T)', 'Pause (Space)', 'Reset (R)', 'Log (L)'])
+    expect(await titles('tile')).toEqual(['Stop simulating', 'Pause', 'Reset', 'Log'])
   })
 
   it('leaves Esc to the data pill\'s open drawer in the same row', async () => {
@@ -157,6 +208,36 @@ describe('TokenSimulationControls.vue', () => {
 
     expect(wrapper.find('.token-simulation-log').exists()).toBe(true)
     drawer.remove()
+  })
+
+  it('closes the variables with Esc in the workspace', async () => {
+    const { fake, wrapper } = mountControls('workspace')
+    fake.active.value = true
+    fake.hasVariables.value = true
+    await nextTick()
+    await wrapper.find('button[aria-label="Variables"]').trigger('click')
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+
+    expect(wrapper.find('.token-simulation-variables').exists()).toBe(false)
+  })
+
+  it('leaves Esc to a text field while typing, also inside a shadow root', async () => {
+    const { fake, wrapper } = mountControls('workspace')
+    fake.active.value = true
+    fake.hasVariables.value = true
+    await nextTick()
+    await wrapper.find('button[aria-label="Variables"]').trigger('click')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const editor = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('textarea'))
+
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    await nextTick()
+
+    expect(wrapper.find('.token-simulation-variables').exists()).toBe(true)
+    host.remove()
   })
 
   it('closes the log with Esc in the workspace before anything else takes the key', async () => {
