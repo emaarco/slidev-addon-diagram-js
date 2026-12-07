@@ -26,6 +26,35 @@
 
 * deploy live demo to GitHub Pages ([#27](https://github.com/emaarco/slidev-addon-bpmn/issues/27)) ([31b93b5](https://github.com/emaarco/slidev-addon-bpmn/commit/31b93b5a2af1899027dff55001e8b58e93099156))
 
+## [2.19.0](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.18.0...v2.19.0) (2026-12-07)
+
+
+### Features
+
+* add an outline, a source view and a More menu with export and Save as to the workspace ([#243](https://github.com/emaarco/slidev-addon-diagram-js/issues/243)) ([5b17169](https://github.com/emaarco/slidev-addon-diagram-js/commit/5b1716964164e6d5cae67031a152922df4d883fc)), closes [#237](https://github.com/emaarco/slidev-addon-diagram-js/issues/237)
+* carry DRD values between tile and workspace on dmn-js-simulation 0.9 ([#258](https://github.com/emaarco/slidev-addon-diagram-js/issues/258)) ([3381c40](https://github.com/emaarco/slidev-addon-diagram-js/commit/3381c4061d8dced56703d93c8b4ca0ba8b76cb31))
+* control the token simulation from a Simulate button, its own toolbar and a log panel ([#253](https://github.com/emaarco/slidev-addon-diagram-js/issues/253)) ([cf36ccd](https://github.com/emaarco/slidev-addon-diagram-js/commit/cf36ccd3c671952cace64f6f3b7c173cf5e34859))
+* fit DMN decision tables in dmn-js' own look to the tile, Open in their head row, zoomable in the workspace ([#256](https://github.com/emaarco/slidev-addon-diagram-js/issues/256)) ([3f46fbf](https://github.com/emaarco/slidev-addon-diagram-js/commit/3f46fbf24ad07d34863c7b772bd5edcac5737834))
+* group the zoom panel with the bpmn.io mark, add zoom keys and put the DRD name box beside the palette ([#252](https://github.com/emaarco/slidev-addon-diagram-js/issues/252)) ([e193490](https://github.com/emaarco/slidev-addon-diagram-js/commit/e1934900bc6f65e40554b020862e2cc128b96cbe))
+* move the BPMN data controls into a data pill on the tile and in the workspace ([#246](https://github.com/emaarco/slidev-addon-diagram-js/issues/246)) ([7b9ea81](https://github.com/emaarco/slidev-addon-diagram-js/commit/7b9ea815db5f05fc4637f00227711e3be1d30d4c))
+* open every interactive tile in a workspace window, with Save next to Done ([#242](https://github.com/emaarco/slidev-addon-diagram-js/issues/242)) ([0f55b2e](https://github.com/emaarco/slidev-addon-diagram-js/commit/0f55b2e3cc6a5a39476df52f1a4f9c0efcfbba2e)), closes [#237](https://github.com/emaarco/slidev-addon-diagram-js/issues/237)
+* open the data simulation's variables from the token simulation's controls ([#254](https://github.com/emaarco/slidev-addon-diagram-js/issues/254)) ([88b3ddc](https://github.com/emaarco/slidev-addon-diagram-js/commit/88b3ddcccf5fb6eac11af29fc673f28ffa57bcd4))
+* put DmnSimulate's inputs in a value row under the table header and a decision's inputs in the data pill ([#247](https://github.com/emaarco/slidev-addon-diagram-js/issues/247)) ([8522374](https://github.com/emaarco/slidev-addon-diagram-js/commit/852237484a90c633b52ea989e90eaca0b1824e39))
+* save edited and new diagrams with the save prop ([#234](https://github.com/emaarco/slidev-addon-diagram-js/issues/234)) ([8915326](https://github.com/emaarco/slidev-addon-diagram-js/commit/8915326bee3476c10ce33f3762a9fbbaff2ed536)), closes [#120](https://github.com/emaarco/slidev-addon-diagram-js/issues/120)
+* simulate DMN decisions with @emaarco/dmn-js-simulation's own UI beside a shared Simulate button ([#255](https://github.com/emaarco/slidev-addon-diagram-js/issues/255)) ([ba77028](https://github.com/emaarco/slidev-addon-diagram-js/commit/ba77028298349660b768579ad1eedb5c14e73e5f))
+* switch between Model, Simulate and Path in the workspace, drill into DMN decisions and open DmnSimulate's table there ([#244](https://github.com/emaarco/slidev-addon-diagram-js/issues/244)) ([4bc8ae5](https://github.com/emaarco/slidev-addon-diagram-js/commit/4bc8ae55aaf0b73056e4cfcee5615d57486956c5))
+* theme the tile and the fullscreen modeler through neutral variables ([#241](https://github.com/emaarco/slidev-addon-diagram-js/issues/241)) ([306f737](https://github.com/emaarco/slidev-addon-diagram-js/commit/306f7375a0535652ba5c70b7c836179ed1d71981)), closes [#236](https://github.com/emaarco/slidev-addon-diagram-js/issues/236)
+
+
+### Bug Fixes
+
+* centre the Open button's label on its icon and even out its padding ([#249](https://github.com/emaarco/slidev-addon-diagram-js/issues/249)) ([d1f4a23](https://github.com/emaarco/slidev-addon-diagram-js/commit/d1f4a23a8a525babd90be338b94c66842d76638b))
+* drop the browser focus ring from a tile's diagram canvas ([#259](https://github.com/emaarco/slidev-addon-diagram-js/issues/259)) ([0dffce4](https://github.com/emaarco/slidev-addon-diagram-js/commit/0dffce454109ae752853105c53acd7e47fc925f4))
+* fit the diagram above the data pill on a tile and keep the bpmn.io watermark off a decision table's rules ([#248](https://github.com/emaarco/slidev-addon-diagram-js/issues/248)) ([37bfa1c](https://github.com/emaarco/slidev-addon-diagram-js/commit/37bfa1cadb176e35166b38ab1e8ce3afbf2a8d67))
+* give a decision table's inputs and outputs the width and keep empty annotations narrow ([#257](https://github.com/emaarco/slidev-addon-diagram-js/issues/257)) ([c2eaf43](https://github.com/emaarco/slidev-addon-diagram-js/commit/c2eaf4321540f52511e48c9fcdd662fcc436722a))
+* keep a frameless DRD clear of its definitions box ([#240](https://github.com/emaarco/slidev-addon-diagram-js/issues/240)) ([817c3dc](https://github.com/emaarco/slidev-addon-diagram-js/commit/817c3dc35d80c6120c5f8941022ee73b8fe3c150)), closes [#236](https://github.com/emaarco/slidev-addon-diagram-js/issues/236)
+* keep the Open button's surface against a deck's button reset ([#250](https://github.com/emaarco/slidev-addon-diagram-js/issues/250)) ([d09d9c9](https://github.com/emaarco/slidev-addon-diagram-js/commit/d09d9c931ce1bca268a7e4e89965af7c83f944c7))
+
 ## [2.18.0](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.17.0...v2.18.0) (2026-12-03)
 
 
