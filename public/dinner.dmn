@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" id="Definitions_Dinner" name="Dinner" namespace="http://camunda.org/schema/1.0/dmn">
   <decision id="Decision_Dish" name="Dish">
+    <variable id="Variable_Dish" name="desiredDish" typeRef="string" />
     <informationRequirement id="InformationRequirement_Season">
       <requiredInput href="#InputData_Season" />
     </informationRequirement>
@@ -102,9 +103,15 @@
       </rule>
     </decisionTable>
   </decision>
-  <inputData id="InputData_Season" name="Season" />
-  <inputData id="InputData_Guests" name="Number of Guests" />
-  <inputData id="InputData_Children" name="Guests with children" />
+  <inputData id="InputData_Season" name="Season">
+    <variable id="Variable_Season" name="season" typeRef="string" />
+  </inputData>
+  <inputData id="InputData_Guests" name="Number of Guests">
+    <variable id="Variable_Guests" name="guestCount" typeRef="integer" />
+  </inputData>
+  <inputData id="InputData_Children" name="Guests with children">
+    <variable id="Variable_Children" name="guestsWithChildren" typeRef="boolean" />
+  </inputData>
   <dmndi:DMNDI>
     <dmndi:DMNDiagram id="DMNDiagram_Dinner">
       <dmndi:DMNShape id="DMNShape_Beverages" dmnElementRef="Decision_Beverages">

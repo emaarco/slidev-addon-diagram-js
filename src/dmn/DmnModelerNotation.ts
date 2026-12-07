@@ -26,8 +26,9 @@ export class DmnModelerNotation implements LiveNotation, ModelerNotation {
     this.hasPropertiesPanel = !!options.engine
   }
 
+  // The tile's DRD, with the tile's simulation.
   async createViewer(container: HTMLElement): Promise<LiveViewer> {
-    return new DrdLiveViewer(container, this.theme)
+    return new DrdLiveViewer(container, this.theme, this.options.simulations?.tile)
   }
 
   openModeler(source: string, containers: ModelerContainers): Promise<ModelerSession> {

@@ -1,6 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
 enableAutoUnmount(afterEach)
@@ -16,6 +14,8 @@ const { MockDmnViewer, viewer, viewerCanvas, MockDmnModeler, modeler, modelerCan
       getViews: vi.fn(),
       open: vi.fn(),
       getActiveViewer: vi.fn(),
+      on: vi.fn(),
+      off: vi.fn(),
       destroy: vi.fn(),
     },
     MockDmnModeler: vi.fn(),
@@ -29,6 +29,7 @@ const { MockDmnViewer, viewer, viewerCanvas, MockDmnModeler, modeler, modelerCan
       getDefinitions: vi.fn(),
       open: vi.fn(),
       on: vi.fn(),
+      off: vi.fn(),
       destroy: vi.fn(),
     },
   }
@@ -41,6 +42,7 @@ vi.mock('../../../src/dmn/engines/camunda', () => ({
 }))
 vi.mock('@slidev/client', () => ({ onSlideEnter: vi.fn() }))
 
+import DmnSimulationModule from '@emaarco/dmn-js-simulation'
 import DmnModeler from '../../../components/dmn/DmnModeler.vue'
 
 const DRD_VIEW = { type: 'drd' }
@@ -101,17 +103,35 @@ function modelerOptions(): any {
   return MockDmnModeler.mock.calls[0][0]
 }
 
+// The tile's DRD view: its canvas and the library's service, which announces a toggle on the view's bus.
+const drdSimulation = { active: false, available: true }
+const drdListeners = new Map<string, (event: unknown) => void>()
+const drdServices: Record<string, unknown> = {
+  get canvas() { return viewerCanvas },
+  eventBus: { on: (event: string, listener: (event: unknown) => void) => drdListeners.set(event, listener), off: vi.fn() },
+  dmnSimulation: {
+    toggle: vi.fn(() => {
+      drdSimulation.active = !drdSimulation.active
+      drdListeners.get('dmnSimulation.toggle')?.({ active: drdSimulation.active })
+    }),
+    isActive: () => drdSimulation.active,
+    isAvailable: () => drdSimulation.available,
+  },
+}
+
 describe('DmnModeler.vue', () => {
   beforeEach(() => {
     viewer.importXML.mockResolvedValue(undefined)
     viewer.open.mockResolvedValue(undefined)
     viewer.getViews.mockReturnValue([DRD_VIEW])
-    viewer.getActiveViewer.mockReturnValue({ get: (name: string) => (name === 'canvas' ? viewerCanvas : undefined) })
+    drdSimulation.active = false
+    drdSimulation.available = true
+    viewer.getActiveViewer.mockReturnValue({ get: (name: string) => drdServices[name] ?? null })
     MockDmnViewer.mockImplementation(function () { return viewer })
 
     modeler.importXML.mockResolvedValue(undefined)
     modeler.saveXML.mockResolvedValue({ xml: ORIGINAL_XML })
-    const modelerServices: Record<string, unknown> = { canvas: modelerCanvas, eventBus: { on: vi.fn() }, selection: { get: () => [] } }
+    const modelerServices: Record<string, unknown> = { canvas: modelerCanvas, eventBus: { on: vi.fn(), off: vi.fn() }, selection: { get: () => [] } }
     modeler.getActiveViewer.mockReturnValue({ get: (name: string) => modelerServices[name] })
     modeler.getActiveView.mockReturnValue({ type: 'drd', element: { id: 'Definitions_1' } })
     modeler.getViews.mockReturnValue([DRD_VIEW])
@@ -135,7 +155,7 @@ describe('DmnModeler.vue', () => {
     const wrapper = mountModeler()
     await settle()
 
-    expect(MockDmnViewer).toHaveBeenCalledWith({ container: wrapper.find('.live-diagram-canvas').element, drd: { drdRenderer: {} } })
+    expect(MockDmnViewer).toHaveBeenCalledWith(expect.objectContaining({ container: wrapper.find('.live-diagram-canvas').element, drd: expect.objectContaining({ drdRenderer: {} }) }))
     expect(viewer.importXML).toHaveBeenCalledWith(ORIGINAL_XML)
     expect(viewer.open).toHaveBeenCalledWith(DRD_VIEW)
     expect(wrapper.find('button[title="Open"]').exists()).toBe(true)
@@ -208,45 +228,49 @@ describe('DmnModeler.vue', () => {
 
     const canvas = document.body.querySelector('.diagram-workspace .workspace-canvas')
     expect(canvas).not.toBeNull()
-    expect(modelerOptions()).toEqual({ container: canvas, drd: { drdRenderer: {} } })
+    expect(modelerOptions()).toMatchObject({ container: canvas, drd: { drdRenderer: {} } })
     expect(modeler.importXML).toHaveBeenCalledWith(ORIGINAL_XML)
     expect(bodyButton('Properties')).toBeUndefined()
     expect([...document.body.querySelectorAll('.workspace-location-step')].map(step => step.textContent)).toEqual(['test.dmn', 'Dinner'])
   })
 
-  it('asks in the data pill which decision to simulate on a DRD with several, and simulates the picked one', async () => {
-    const dinnerXml = readFileSync(resolve(process.cwd(), 'public/dinner.dmn'), 'utf-8')
-    const tables = [
-      { type: 'decisionTable', element: { id: 'Decision_Dish', name: 'Dish' } },
-      { type: 'decisionTable', element: { id: 'Decision_Beverages', name: 'Beverages' } },
-    ]
-    let activeView: unknown = DRD_VIEW
-    modeler.getViews.mockReturnValue([DRD_VIEW, ...tables])
-    modeler.getActiveView.mockImplementation(() => activeView)
-    modeler.saveXML.mockResolvedValue({ xml: dinnerXml })
-    // A file with a DRD opens on it.
-    modeler.getDefinitions.mockReturnValue({ id: 'Definitions_1', name: 'Dinner', dmnDI: {} })
-    modeler.open.mockImplementation(async (view: unknown) => {
-      activeView = view
-      modeler.on.mock.calls.filter(([event]) => event === 'views.changed').forEach(([, listener]) => listener())
-    })
-    mockFetchSuccess(dinnerXml)
+  it('simulates the tile\'s DRD: Simulate first in its bottom-left row, the library on the DRD view', async () => {
+    mockFetchSuccess()
     const wrapper = mountModeler()
     await settle()
+
+    expect(MockDmnViewer.mock.lastCall![0].drd.additionalModules).toEqual([DmnSimulationModule.decisionRequirementsDiagram])
+    expect(MockDmnViewer.mock.lastCall![0].common.dmnSimulation).toMatchObject({ active: false, badgeLabel: 'named', badgeAlign: 'center' })
+    const simulate = wrapper.find('.diagram-modeler-bottom-left .simulation-switch')
+    expect(simulate.text()).toBe('Simulate')
+
+    await simulate.trigger('click')
+
+    expect(wrapper.find('.simulation-switch').text()).toBe('Stop')
+    expect(wrapper.find('.decision-simulation-inputs .decision-simulation-inputs-host').exists()).toBe(true)
+  })
+
+  it('offers no Simulate on a DRD the library cannot simulate (no decision or no input data)', async () => {
+    drdSimulation.available = false
+    mockFetchSuccess()
+    const wrapper = mountModeler()
+    await settle()
+
+    expect(wrapper.find('.simulation-switch').exists()).toBe(false)
+  })
+
+  it('opens the workspace with the simulation in the tile\'s state, on the DRD and the tables, without a mode switch', async () => {
+    mockFetchSuccess()
+    const wrapper = mountModeler()
+    await settle()
+    await wrapper.find('.simulation-switch').trigger('click')
+
     await openModeler(wrapper)
 
-    ;[...document.body.querySelectorAll<HTMLButtonElement>('.workspace-modes button')].find(mode => mode.textContent === 'Simulate')!.click()
-    await settle()
-    const pill = () => document.body.querySelector('.diagram-workspace .data-pill--workspace')!
-    expect(pill().querySelector('.decision-pill-pick')!.textContent).toBe('Pick a decision')
-    const choices = [...pill().querySelectorAll<HTMLButtonElement>('.data-pill-button')]
-    expect(choices.map(choice => choice.textContent)).toEqual(['Dish', 'Beverages'])
-
-    choices[1].click()
-    await settle()
-
-    expect(activeView).toBe(tables[1])
-    expect([...pill().querySelectorAll('.data-pill-var')].map(field => field.getAttribute('data-name'))).toEqual(['season', 'guestCount', 'guestsWithChildren'])
+    expect(modelerOptions().common.dmnSimulation.active).toBe(true)
+    expect(modelerOptions().drd.additionalModules).toEqual([DmnSimulationModule.decisionRequirementsDiagram])
+    expect(modelerOptions().decisionTable.additionalModules).toEqual([DmnSimulationModule.decisionTable])
+    expect(document.body.querySelector('.workspace-modes')).toBeNull()
   })
 
   it('opens the modeler in the dark theme with theme="dark"', async () => {
@@ -270,7 +294,11 @@ describe('DmnModeler.vue', () => {
 
     const panel = document.body.querySelector('.diagram-modeler-properties-panel')
     expect(panel).not.toBeNull()
-    expect(modelerOptions().drd).toEqual({ drdRenderer: {}, additionalModules: ['MODULE'], propertiesPanel: { parent: panel } })
+    expect(modelerOptions().drd).toEqual({
+      drdRenderer: {},
+      additionalModules: ['MODULE', DmnSimulationModule.decisionRequirementsDiagram],
+      propertiesPanel: { parent: panel },
+    })
     expect(modelerOptions().moddleExtensions).toEqual({ camunda: {} })
   })
 

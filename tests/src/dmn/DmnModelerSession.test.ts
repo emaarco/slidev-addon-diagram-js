@@ -20,9 +20,8 @@ vi.mock('../../../src/dmn/engines/camunda', () => ({
   camundaEngine: { drdModules: ['CAMUNDA_MODULE'], moddleExtensions: { camunda: { name: 'Camunda' } } },
 }))
 
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { DecisionData } from '../../../src/dmn/DecisionData'
+import DmnSimulationModule from '@emaarco/dmn-js-simulation'
+import { DecisionSimulation, type DecisionSimulations } from '../../../src/dmn/DecisionSimulation'
 import { DmnModelerSession } from '../../../src/dmn/DmnModelerSession'
 import { DiagramTheme } from '../../../src/shared/lib/DiagramTheme'
 
@@ -51,7 +50,10 @@ describe('DmnModelerSession', () => {
       canvas: view === 'drd' ? drdCanvas : undefined,
       selection: { get: () => selected, select },
       elementRegistry: { get: (id: string) => drdElements.find(element => element.id === id), getGraphics: () => drdGraphics },
-      eventBus: { on: (event: string, listener: () => void) => viewerListeners.set(event, [...(viewerListeners.get(event) ?? []), listener]) },
+      eventBus: {
+        on: (event: string, listener: () => void) => viewerListeners.set(event, [...(viewerListeners.get(event) ?? []), listener]),
+        off: (event: string, listener: () => void) => viewerListeners.set(event, (viewerListeners.get(event) ?? []).filter(l => l !== listener)),
+      },
     }
     return { get: (name: string) => services[name] }
   }
@@ -274,161 +276,51 @@ describe('DmnModelerSession', () => {
   })
 
   describe('Simulate', () => {
-    const EXAMPLE_XML = readFileSync(resolve(process.cwd(), 'public/example.dmn'), 'utf-8')
-    const DISH_TABLE = { type: 'decisionTable', element: { id: 'Decision_Dish', name: 'Dish' } }
-    const nextFrame = () => new Promise(resolve => setTimeout(resolve, 0))
-    let data: DecisionData
-
-    // The rows dmn-js renders for the three rules of the example's table.
-    function renderRows() {
-      canvas.innerHTML = '<div class="dmn-decision-table-container"><table><tbody><tr></tr><tr></tr><tr></tr></tbody></table></div>'
-    }
-
-    function rowClasses() {
-      return [...canvas.querySelectorAll('tbody tr')].map(row => row.className)
-    }
+    let simulations: DecisionSimulations
 
     beforeEach(() => {
-      data = new DecisionData()
-      modeler.saveXML.mockResolvedValue({ xml: EXAMPLE_XML })
-      modeler.getViews.mockReturnValue([DRD_VIEW, DISH_TABLE])
-      modeler.open.mockImplementation(async (view: unknown) => { modeler.getActiveView.mockReturnValue(view); viewChanged() })
+      simulations = DecisionSimulation.pair()
+      modeler.off = vi.fn()
     })
 
-    it('offers Model and Simulate with the tile\'s data, Model only without', async () => {
-      expect((await DmnModelerSession.open('<xml/>', { canvas })).modes).toBeUndefined()
-      expect((await DmnModelerSession.open('<xml/>', { canvas }, { data })).modes).toEqual(['model', 'simulate'])
+    it('offers no mode switch: Simulate runs over Model', async () => {
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { simulations })
+
+      expect(session.modes).toBeUndefined()
+      expect(session.mode).toBeUndefined()
     })
 
-    it('simulates the open table over the shared values and marks the matched rule', async () => {
-      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
-      renderRows()
+    it('adds the library to the DRD after the engine\'s modules and to the tables, its options for every view', async () => {
+      await DmnModelerSession.open('<xml/>', { canvas, propertiesPanel }, { engine: 'camunda', simulations })
 
-      session.setMode('simulate')
-      await nextFrame()
-      data.update('Season', 'Fall')
-      data.update('Number of Guests', 4)
-      // The highlight waits for dmn-js' next frame after the result changed.
-      await nextFrame()
-      await nextFrame()
-
-      expect(data.workspace.simulation.value?.inputs.map(input => input.label)).toEqual(['Season', 'Number of Guests'])
-      expect(data.workspace.result.value).toMatchObject({ reportedRuleIndices: [0] })
-      expect(rowClasses()).toEqual(['sim-match', '', ''])
+      expect(modelerConfig().drd.additionalModules).toEqual(['CAMUNDA_MODULE', DmnSimulationModule.decisionRequirementsDiagram])
+      expect(modelerConfig().decisionTable).toEqual({ additionalModules: [DmnSimulationModule.decisionTable] })
+      expect(modelerConfig().common.dmnSimulation).toMatchObject({ active: false, layout: 'inline', evaluateOn: 'input' })
     })
 
-    it('evaluates the edited table after every edit', async () => {
-      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
-      session.setMode('simulate')
-      data.update('Season', 'Fall')
-      data.update('Number of Guests', 4)
-      await nextFrame()
+    it('opens with the simulation on when the tile\'s is on', async () => {
+      await DmnModelerSession.open('<xml/>', { canvas }, { simulations: DecisionSimulation.pair(true) })
 
-      modeler.saveXML.mockResolvedValue({ xml: EXAMPLE_XML.replace('"Spareribs"', '"Goulash"') })
-      fireOnViewer('commandStack.changed')
-      await nextFrame()
-
-      expect(data.workspace.run.value).toMatchObject({ result: { outputs: [{ Dish: 'Goulash' }] } })
+      expect(modelerConfig().common.dmnSimulation.active).toBe(true)
     })
 
-    it('says why a decision that no longer has a table cannot be simulated', async () => {
-      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
-      session.setMode('simulate')
-      await nextFrame()
-
-      const start = EXAMPLE_XML.indexOf('<decisionTable')
-      const end = EXAMPLE_XML.indexOf('</decisionTable>') + '</decisionTable>'.length
-      modeler.saveXML.mockResolvedValue({ xml: `${EXAMPLE_XML.slice(0, start)}<literalExpression><text>"Stew"</text></literalExpression>${EXAMPLE_XML.slice(end)}` })
-      fireOnViewer('commandStack.changed')
-      await nextFrame()
-
-      expect(data.workspace.simulation.value).toBeNull()
-      expect(data.workspace.error.value).toEqual(expect.any(String))
-    })
-
-    it('drills into the only table of a DRD', async () => {
-      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data })
-
-      session.setMode('simulate')
-      await nextFrame()
-
-      expect(modeler.open).toHaveBeenLastCalledWith(DISH_TABLE)
-    })
-
-    it('asks to pick one of several decisions on a DRD, and opens the picked one', async () => {
-      modeler.getViews.mockReturnValue([DRD_VIEW, TABLE_VIEW, OTHER_TABLE_VIEW])
-      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data })
-
-      session.setMode('simulate')
-      await nextFrame()
-
-      expect(data.workspace.choices.value).toEqual([{ id: 'Dish', name: 'Dish' }, { id: 'Beverages', name: 'Beverages' }])
-      data.workspace.pick('Beverages')
-      await nextFrame()
-      expect(modeler.open).toHaveBeenLastCalledWith(OTHER_TABLE_VIEW)
-    })
-
-    it('stays on the DRD when the arrow goes back in Simulate, and asks to pick the decision again', async () => {
-      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
-      session.setMode('simulate')
-      await nextFrame()
-      modeler.open.mockClear()
-
-      await session.goBack()
-      await nextFrame()
-
-      expect(modeler.open).toHaveBeenCalledOnce()
-      expect(modeler.open).toHaveBeenCalledWith(DRD_VIEW)
-      expect(data.workspace.choices.value).toEqual([{ id: 'Decision_Dish', name: 'Dish' }])
-    })
-
-    it('opens the decision clicked on the DRD in Simulate, not one only selected', async () => {
-      modeler.getViews.mockReturnValue([DRD_VIEW, DISH_TABLE, OTHER_TABLE_VIEW])
-      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data })
-      session.setMode('simulate')
-      await nextFrame()
-
-      fireOnViewer('selection.changed', { newSelection: [{ id: 'Decision_Dish' }] })
-      await nextFrame()
-      expect(modeler.open).not.toHaveBeenCalled()
-
-      fireOnViewer('element.click', { element: { id: 'Decision_Dish' } })
-      await nextFrame()
-      expect(modeler.open).toHaveBeenCalledWith(DISH_TABLE)
-    })
-
-    it('says so on a DRD without a decision table', async () => {
-      modeler.getViews.mockReturnValue([DRD_VIEW])
-      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data })
-
-      session.setMode('simulate')
-      await nextFrame()
-
-      expect(data.workspace.error.value).toBe('this diagram has no decision table')
-    })
-
-    it('clears the simulation and the marks in Model', async () => {
-      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
-      renderRows()
-      session.setMode('simulate')
-      data.update('Season', 'Fall')
-      await nextFrame()
-
-      session.setMode('model')
-      await nextFrame()
-
-      expect(data.workspace.simulation.value).toBeNull()
-      expect(rowClasses()).toEqual(['', '', ''])
-    })
-
-    it('lets go of the workspace\'s simulation when destroyed', async () => {
-      const session = await DmnModelerSession.open('<xml/>', { canvas }, { data, opensTable: true })
-      session.setMode('simulate')
-      await nextFrame()
+    it('hands the modeler to the workspace\'s simulation, and takes it back when destroyed', async () => {
+      const attach = vi.spyOn(simulations.workspace, 'attach')
+      const detach = vi.spyOn(simulations.workspace, 'detach')
+      const session = await DmnModelerSession.open('<xml/>', { canvas }, { simulations })
+      expect(attach).toHaveBeenCalledWith(modeler)
 
       session.destroy()
 
-      expect(data.workspace.simulation.value).toBeNull()
+      expect(detach).toHaveBeenCalledWith(modeler)
+      expect(modeler.destroy).toHaveBeenCalled()
+    })
+
+    it('leaves dmn-js\' own config alone without a simulation', async () => {
+      await DmnModelerSession.open('<xml/>', { canvas })
+
+      expect(modelerConfig().common).toBeUndefined()
+      expect(modelerConfig().decisionTable).toBeUndefined()
     })
   })
 

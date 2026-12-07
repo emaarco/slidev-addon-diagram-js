@@ -11,6 +11,9 @@ const { MockDmnViewer, viewer, MockDmnModeler, modeler, slideEnterCallbacks } = 
     getViews: vi.fn(),
     open: vi.fn(),
     destroy: vi.fn(),
+    getActiveViewer: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
   },
   MockDmnModeler: vi.fn(),
   modeler: {
@@ -21,6 +24,7 @@ const { MockDmnViewer, viewer, MockDmnModeler, modeler, slideEnterCallbacks } = 
     getActiveViewer: vi.fn(),
     open: vi.fn(),
     on: vi.fn(),
+    off: vi.fn(),
     destroy: vi.fn(),
   },
   slideEnterCallbacks: [] as Array<() => Promise<void> | void>,
@@ -81,18 +85,35 @@ async function enterSlide() {
   await settle()
 }
 
+// The library's service in the tile's table view: off until Simulate, which it announces on the view's bus.
+const tileSimulation = { active: false }
+const tileListeners = new Map<string, (event: unknown) => void>()
+const tileServices: Record<string, unknown> = {
+  eventBus: { on: (event: string, listener: (event: unknown) => void) => tileListeners.set(event, listener), off: vi.fn() },
+  dmnSimulation: {
+    toggle: vi.fn(() => {
+      tileSimulation.active = !tileSimulation.active
+      tileListeners.get('dmnSimulation.toggle')?.({ active: tileSimulation.active })
+    }),
+    isActive: () => tileSimulation.active,
+    isAvailable: () => true,
+  },
+}
+
 describe('DmnTable.vue', () => {
   beforeEach(() => {
+    tileSimulation.active = false
     slideEnterCallbacks.length = 0
     viewer.importXML.mockResolvedValue(undefined)
     viewer.open.mockResolvedValue(undefined)
     viewer.getViews.mockReturnValue([TABLE_VIEW])
+    viewer.getActiveViewer.mockReturnValue({ get: (name: string) => tileServices[name] ?? null })
     MockDmnViewer.mockImplementation(function () { return viewer })
     modeler.importXML.mockResolvedValue(undefined)
     modeler.saveXML.mockResolvedValue({ xml: '<definitions></definitions>' })
     modeler.getViews.mockReturnValue([{ type: 'drd', element: { id: 'Definitions_1' } }, TABLE_VIEW, TABLE_VIEW_2])
     modeler.getActiveView.mockReturnValue({ type: 'drd', element: { id: 'Definitions_1' } })
-    const services: Record<string, unknown> = { eventBus: { on: vi.fn() }, selection: { get: () => [] } }
+    const services: Record<string, unknown> = { eventBus: { on: vi.fn(), off: vi.fn() }, selection: { get: () => [] } }
     modeler.getActiveViewer.mockReturnValue({ get: (name: string) => services[name] })
     modeler.open.mockResolvedValue(undefined)
     MockDmnModeler.mockImplementation(function () { return modeler })
@@ -127,7 +148,7 @@ describe('DmnTable.vue', () => {
     const wrapper = mountTable()
     await settle()
 
-    expect(MockDmnViewer).toHaveBeenCalledWith({ container: tableCanvas(wrapper).element, drd: { drdRenderer: {} } })
+    expect(MockDmnViewer).toHaveBeenCalledWith(expect.objectContaining({ container: tableCanvas(wrapper).element, drd: { drdRenderer: {} } }))
     expect(viewer.importXML).toHaveBeenCalledWith('<definitions id="table"></definitions>')
     expect(viewer.open).toHaveBeenCalledWith(TABLE_VIEW)
     expect(wrapper.text()).not.toContain('Loading')
@@ -278,6 +299,20 @@ describe('DmnTable.vue', () => {
     expect(wrapper.classes()).not.toContain('diagram-tile--card')
   })
 
+  it('offers Simulate on the tile, off until clicked, with the simulation in the table view', async () => {
+    mockFetchSuccess()
+    const wrapper = mountTable()
+    await settle()
+
+    expect(MockDmnViewer.mock.lastCall![0].common.dmnSimulation.active).toBe(false)
+    const simulate = wrapper.find('.diagram-modeler-bottom-left .simulation-switch')
+    expect(simulate.text()).toBe('Simulate')
+    await simulate.trigger('click')
+
+    expect(tileServices.dmnSimulation).toMatchObject({ toggle: expect.any(Function) })
+    expect((tileServices.dmnSimulation as { toggle: ReturnType<typeof vi.fn> }).toggle).toHaveBeenCalled()
+  })
+
   describe('Open', () => {
     async function open(props: Record<string, unknown> = {}) {
       mockFetchSuccess()
@@ -302,19 +337,23 @@ describe('DmnTable.vue', () => {
       expect(modeler.open).toHaveBeenCalledWith(TABLE_VIEW)
     })
 
-    it('opens in Model with Simulate next to it, and shows the decision\'s inputs in the data pill only in Simulate', async () => {
+    it('opens without a mode switch, the simulation in the state the tile is in', async () => {
       await open()
-      const pill = () => document.body.querySelector('.diagram-workspace .workspace-bottom-left .data-pill--workspace')
-      const modes = () => [...document.body.querySelectorAll<HTMLButtonElement>('.workspace-modes button')]
 
-      expect(modes().map(mode => [mode.textContent, mode.getAttribute('aria-pressed')])).toEqual([['Model', 'true'], ['Simulate', 'false']])
-      expect(pill()).toBeNull()
+      expect(document.body.querySelector('.workspace-modes')).toBeNull()
+      expect(MockDmnModeler.mock.lastCall![0].common.dmnSimulation.active).toBe(false)
+    })
 
-      modes()[1].click()
+    it('opens with the simulation on after Simulate on the tile', async () => {
+      mockFetchSuccess()
+      const wrapper = mountTable()
+      await settle()
+      await wrapper.find('.simulation-switch').trigger('click')
+
+      await wrapper.find('button[title="Open"]').trigger('click')
       await settle()
 
-      expect(pill()).not.toBeNull()
-      expect(document.body.querySelector('.diagram-modeler .data-pill-anchor')).toBeNull()
+      expect(MockDmnModeler.mock.lastCall![0].common.dmnSimulation.active).toBe(true)
     })
 
     it('puts the workspace on the dark table theme with theme="dark"', async () => {

@@ -6,4 +6,6 @@
 @import 'dmn-js/dist/assets/dmn-js-literal-expression.css';
 @import 'dmn-js/dist/assets/dmn-font/css/dmn-embedded.css';
 @import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
+@import '@emaarco/dmn-js-simulation/assets/dmn-js-simulation.css';
 @import './decisionTable.css';
+@import './dmnSimulation.css';

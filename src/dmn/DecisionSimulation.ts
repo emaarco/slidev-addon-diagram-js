@@ -1,153 +1,216 @@
-import {
-  type DecisionModel,
-  type DmnInput,
-  type EvaluationResult,
-  type RawValue,
-  DecisionTableEvaluator,
-  DmnXmlReader,
+import { type Ref, readonly, ref } from 'vue'
+import type {
+  DecisionModel,
+  DmnInput,
+  DmnSimulation,
+  DmnSimulationAvailabilityEvent,
+  DmnSimulationConfig,
+  DmnSimulationToggleEvent,
+  RawValue,
+  SimulationStore,
 } from '@emaarco/dmn-js-simulation'
 
-// The input values by variable (`DecisionSimulation.keyOf`): the tile and the workspace share them across edits that
-// add, drop or reorder columns.
-export type DecisionValues = Readonly<Record<string, RawValue>>
+// The library's events on the bus of each view's viewer.
+const TOGGLED = 'dmnSimulation.toggle'
+const AVAILABILITY_CHANGED = 'dmnSimulation.availability'
 
-// What one required decision handed to the simulated one.
-interface RequiredDecisionResult {
-  readonly decisionId: string
-  readonly decisionName: string
-  readonly value: unknown
+interface EventBus {
+  on(event: string, listener: (event: any) => void): void
+  off(event: string, listener: (event: any) => void): void
 }
 
-// One input column of the table: the user sets it, or a required decision answers it.
-interface DecisionColumn {
-  readonly input: DmnInput
-  // The id of the required decision that answers the column, or null when the user sets it.
-  readonly answeredBy: string | null
+// The viewer of one view (the DRD, a decision table): its services.
+interface ViewViewer {
+  get(name: string, strict?: boolean): any
 }
 
-// One evaluation: null while an input the user sets is still empty, with what each required decision answered.
-export interface DecisionEvaluation {
-  readonly result: EvaluationResult | null
-  readonly required: readonly RequiredDecisionResult[]
+// A dmn-js Viewer or Modeler: one viewer per view, the active one shown.
+export interface DmnJs {
+  getActiveViewer(): ViewViewer | undefined
+  on(event: string, listener: () => void): void
+  off(event: string, listener: () => void): void
+}
+
+// The simulation of a DMN tile and of its workspace.
+export interface DecisionSimulations {
+  readonly tile: DecisionSimulation
+  readonly workspace: DecisionSimulation
 }
 
 /**
- * Simulates one decision table. A column a required decision answers (by its output name, or its name) is evaluated
- * from that decision first, as the DRD does; every other column is an input the user sets.
+ * The DMN simulation of one place, a tile or the workspace, as its Simulate button sees it: the
+ * `@emaarco/dmn-js-simulation` modules in the place's dmn-js Viewer or Modeler, which render their own inputs, result
+ * and rule highlight. The viewer (or the modeler session) attaches its dmn-js and detaches it when it goes, so the
+ * button keeps its state while the viewer behind it is rebuilt (a theme switch, an edited source). The library renders
+ * its row into `inputsHost`, an element of this object that the controls move into their island. A decision table's
+ * values are remembered by variable, so a new table (the rebuilt tile, the workspace opening the tile's table) starts
+ * from the values the other one had. An edit of the table evaluates it again (the library drops the result).
  */
 export class DecisionSimulation {
-  private readonly model: DecisionModel
-  private readonly evaluator: DecisionTableEvaluator
-  // Per input column: the required decision that answers it, or null when the user sets it.
-  private readonly feeds: (DecisionSimulation | null)[]
+  // The element the library renders into: a decision table's inline form, the DRD's input-data fields.
+  readonly inputsHost: HTMLElement
+  private readonly isActive: Ref<boolean>
+  private readonly isAvailable = ref(false)
+  // The simulation is switched on: the inputs show, the result marks the table or the DRD.
+  readonly active: Readonly<Ref<boolean>>
+  // The open view can be simulated: a decision table, a DRD with a decision and an input data.
+  readonly available: Readonly<Ref<boolean>> = readonly(this.isAvailable)
+  private dmnJs: DmnJs | null = null
+  private viewer: ViewViewer | null = null
+  // The model each followed table store had at its last change, and how to stop following it.
+  private followedStores = new Map<SimulationStore, { model: DecisionModel | null, unsubscribe: () => void }>()
+  // Called once this place lets go of its dmn-js (the workspace's Done).
+  private onDetached: () => void = () => {}
 
-  constructor(dmnXml: string, decisionId?: string, seen = new Set<string>()) {
-    this.model = new DmnXmlReader().readDecisionTable(dmnXml, decisionId)
-    this.evaluator = new DecisionTableEvaluator(this.model)
-    // The decisions on the way here: a cycle stops, a decision two branches need is read in each.
-    const above = new Set(seen).add(this.model.decisionId)
-    const required = DecisionSimulation.requiredDecisionIds(dmnXml, this.model.decisionId)
-      .filter(id => !above.has(id))
-      .map(id => DecisionSimulation.tryRead(dmnXml, id, above))
-      .filter((simulation): simulation is DecisionSimulation => simulation !== null)
-    this.feeds = this.model.inputs.map(input => required.find(upstream => upstream.answers(input)) ?? null)
+  private constructor(
+    private readonly rememberedValues: Map<string, RawValue>,
+    startsActive: boolean,
+    // Whether a new dmn-js starts switched on: by default the state the place is in.
+    private readonly startsOn: () => boolean = () => this.isActive.value,
+  ) {
+    this.inputsHost = document.createElement('div')
+    this.inputsHost.className = 'decision-simulation-inputs-host'
+    this.isActive = ref(startsActive)
+    this.active = readonly(this.isActive)
   }
 
-  // The key an input's value is stored under: its expression (the variable it reads), else its label, else its id.
-  static keyOf(input: DmnInput): string {
-    return input.expression || input.label || input.id
+  // A tile and its workspace, sharing their values. The tile starts on with `startsActive` (`DmnSimulate`), the
+  // workspace in the state the tile is in at Open; on Done the tile takes the values the workspace ended with.
+  static pair(startsActive = false): DecisionSimulations {
+    const values = new Map<string, RawValue>()
+    const tile = new DecisionSimulation(values, startsActive)
+    const workspace = new DecisionSimulation(values, false, () => tile.active.value)
+    workspace.onDetached = () => tile.restoreValues({ overwrite: true })
+    return { tile, workspace }
   }
 
-  get decisionId(): string {
-    return this.model.decisionId
-  }
-
-  get decisionName(): string {
-    return this.model.decisionName || this.model.decisionId
-  }
-
-  get outputs(): DecisionModel['outputs'] {
-    return this.model.outputs
-  }
-
-  // The table's input columns, in order.
-  get columns(): DecisionColumn[] {
-    return this.model.inputs.map((input, index) => ({ input, answeredBy: this.feeds[index]?.decisionId ?? null }))
-  }
-
-  // The inputs the user sets, a required decision's own inputs included, each once and in column order.
-  get inputs(): DmnInput[] {
-    const inputs: DmnInput[] = []
-    const keys = new Set<string>()
-    this.model.inputs.forEach((input, index) => {
-      const candidates = this.feeds[index]?.inputs ?? [input]
-      candidates.forEach((candidate) => {
-        const key = DecisionSimulation.keyOf(candidate)
-        if (keys.has(key)) return
-        keys.add(key)
-        inputs.push(candidate)
-      })
-    })
-    return inputs
-  }
-
-  // Evaluates the table once every input the user sets has a value (the evaluator coerces it to the column's type);
-  // throws when a cell is no FEEL.
-  evaluate(values: DecisionValues): DecisionEvaluation {
-    const required: RequiredDecisionResult[] = []
-    const columnValues = this.model.inputs.map((input, index): RawValue => {
-      const upstream = this.feeds[index]
-      if (!upstream) return values[DecisionSimulation.keyOf(input)]
-      const upstreamEvaluation = upstream.evaluate(values)
-      required.push(...upstreamEvaluation.required)
-      const value = upstream.valueOf(upstreamEvaluation.result, input)
-      required.push({ decisionId: upstream.decisionId, decisionName: upstream.decisionName, value })
-      return value as RawValue
-    })
-    const isComplete = columnValues.every(value => !DecisionSimulation.isEmpty(value))
-    return { result: isComplete ? this.evaluator.evaluate(columnValues) : null, required }
-  }
-
-  private static isEmpty(value: unknown): boolean {
-    return value === undefined || value === null || value === ''
-  }
-
-  // The value this decision hands to a column: the aggregate, else the output the column names (its only one), or null
-  // when no rule matched.
-  private valueOf(result: EvaluationResult | null, column: DmnInput): unknown {
-    if (!result) return null
-    if (result.aggregation) return result.aggregation.value
-    const named = this.model.outputs.find(output => output.name === column.expression.trim())
-    const outputName = named?.name ?? (this.model.outputs.length === 1 ? this.model.outputs[0].name : null)
-    const values = result.outputs.map(output => (outputName === null ? output : output[outputName]))
-    if (!values.length) return null
-    return values.length === 1 ? values[0] : values
-  }
-
-  private answers(input: DmnInput): boolean {
-    const expression = input.expression.trim()
-    if (!expression) return false
-    return this.model.outputs.some(output => output.name === expression)
-      || [this.model.decisionName, this.model.decisionId].includes(expression)
-  }
-
-  private static tryRead(dmnXml: string, decisionId: string, seen: Set<string>): DecisionSimulation | null {
-    try {
-      return new DecisionSimulation(dmnXml, decisionId, seen)
-    } catch {
-      // A required decision without a table (a literal expression) leaves its column to the user.
-      return null
+  // The `dmnSimulation` options of a new dmn-js (dmn-js' `common` options reach every view).
+  config(): DmnSimulationConfig {
+    return {
+      active: this.startsOn(),
+      container: () => this.inputsHost,
+      layout: 'inline',
+      evaluateOn: 'input',
+      resetButton: 'icon',
+      badgeLabel: 'named',
+      badgeAlign: 'center',
     }
   }
 
-  private static requiredDecisionIds(dmnXml: string, decisionId: string): string[] {
-    const document = new DOMParser().parseFromString(dmnXml, 'application/xml')
-    const decision = [...document.getElementsByTagNameNS('*', 'decision')].find(element => element.getAttribute('id') === decisionId)
-    if (!decision) return []
-    // Only information requirements feed a column; an authority requirement names a decision too.
-    return [...decision.getElementsByTagNameNS('*', 'informationRequirement')]
-      .flatMap(requirement => [...requirement.getElementsByTagNameNS('*', 'requiredDecision')])
-      .map(requirement => requirement.getAttribute('href')?.replace(/^#/, '') ?? '')
-      .filter(Boolean)
+  // A new dmn-js (the rebuilt tile, the workspace opening) starts from the remembered values: the table it opens on
+  // gets them, unless it holds values already. A table drilled into later keeps what a DRD run reflected into it.
+  attach(dmnJs: DmnJs): void {
+    if (this.dmnJs) this.detach(this.dmnJs)
+    this.dmnJs = dmnJs
+    dmnJs.on('views.changed', this.followActiveView)
+    this.followActiveView()
+    this.restoreValues({ overwrite: false })
+  }
+
+  // Only the attached dmn-js lets go: a viewer built in the meantime may already have taken its place.
+  detach(dmnJs: DmnJs): void {
+    if (this.dmnJs !== dmnJs) return
+    dmnJs.off('views.changed', this.followActiveView)
+    this.stopFollowingViewer()
+    for (const { unsubscribe } of this.followedStores.values()) unsubscribe()
+    this.followedStores = new Map()
+    this.dmnJs = null
+    // `available` stays until the next dmn-js says otherwise: a rebuilt tile keeps its Simulate in place.
+    this.onDetached()
+  }
+
+  // On or off; the state belongs to the dmn-js, not to a view: drilling into a decision keeps it.
+  toggle(): void {
+    this.service()?.toggle()
+  }
+
+  private readonly followActiveView = (): void => {
+    const viewer = this.dmnJs?.getActiveViewer() ?? null
+    if (viewer !== this.viewer) {
+      this.stopFollowingViewer()
+      this.viewer = viewer
+      const eventBus = this.eventBus()
+      eventBus?.on(TOGGLED, this.onToggled)
+      eventBus?.on(AVAILABILITY_CHANGED, this.onAvailabilityChanged)
+      this.follow(this.tableStore())
+    }
+    const service = this.service()
+    this.isAvailable.value = service?.isAvailable() ?? false
+    if (service) this.isActive.value = service.isActive()
+  }
+
+  private readonly onToggled = ({ active }: DmnSimulationToggleEvent): void => {
+    this.isActive.value = active
+  }
+
+  private readonly onAvailabilityChanged = ({ available }: DmnSimulationAvailabilityEvent): void => {
+    this.isAvailable.value = available
+  }
+
+  private stopFollowingViewer(): void {
+    this.eventBus()?.off(TOGGLED, this.onToggled)
+    this.eventBus()?.off(AVAILABILITY_CHANGED, this.onAvailabilityChanged)
+    this.viewer = null
+  }
+
+  // Every value a decision table's store takes (an input, Reset) is remembered by variable.
+  private follow(store: SimulationStore | null): void {
+    if (!store || this.followedStores.has(store)) return
+    const unsubscribe = store.subscribe(() => this.storeChanged(store))
+    this.followedStores.set(store, { model: store.getModel(), unsubscribe })
+  }
+
+  // dmn-js shows every table in one viewer, so one store: another table's values start blank and are not remembered.
+  // The same table edited gets a new model and no result: it is evaluated again, as it would be on an input.
+  private storeChanged(store: SimulationStore): void {
+    const followed = this.followedStores.get(store)!
+    const model = store.getModel()
+    const previous = followed.model
+    followed.model = model
+    if (model !== previous && model?.decisionId !== previous?.decisionId) return
+    this.remember(store)
+    if (model !== previous && store.getResult() === null && !DecisionSimulation.isUntouched(store)) store.run()
+  }
+
+  private remember(store: SimulationStore): void {
+    const values = store.getValues()
+    store.getModel()?.inputs.forEach((input, index) => this.rememberedValues.set(DecisionSimulation.keyOf(input), values[index] ?? ''))
+  }
+
+  // The open table takes the remembered values and shows its result at once; with `overwrite: false` only a table
+  // without values and result. Every value is read before the first is set: setting one remembers the store's others.
+  private restoreValues({ overwrite }: { overwrite: boolean }): void {
+    const store = this.tableStore()
+    if (!store?.getModel() || (!overwrite && !DecisionSimulation.isUntouched(store))) return
+    const current = store.getValues()
+    const restored = store.getModel()!.inputs.map(input => this.rememberedValues.get(DecisionSimulation.keyOf(input)))
+    const changes = restored.flatMap((value, index) => value === undefined || value === current[index] ? [] : [{ index, value }])
+    if (!changes.length) return
+    for (const { index, value } of changes) store.setValue(index, value)
+    store.run()
+    store.cancelPendingRun()
+  }
+
+  private service(): DmnSimulation | null {
+    return this.viewer?.get('dmnSimulation', false) ?? null
+  }
+
+  private eventBus(): EventBus | null {
+    return this.viewer?.get('eventBus', false) ?? null
+  }
+
+  // A decision table's view registers the store of its inputs and result; a DRD has none.
+  private tableStore(): SimulationStore | null {
+    return this.viewer?.get('simulationStore', false) ?? null
+  }
+
+  // A table's values are shared by variable: its expression, else its label, else its id.
+  private static keyOf(input: DmnInput): string {
+    return input.expression || input.label || input.id
+  }
+
+  // No value and no result yet: neither the user nor a DRD run (reflected into a drilled-in table) has set one.
+  private static isUntouched(store: SimulationStore): boolean {
+    return store.getResult() === null && store.getValues().every(value => value === '' || value === null || value === undefined)
   }
 }

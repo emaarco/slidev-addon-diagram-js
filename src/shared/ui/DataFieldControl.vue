@@ -1,5 +1,5 @@
 <template>
-  <span class="data-control" :class="{ 'data-control--wide': props.wide }">
+  <span class="data-control">
     <label v-if="field.kind === 'boolean'" class="data-control-switch" :class="{ 'is-set': field.value !== undefined }">
       <input
         type="checkbox"
@@ -78,7 +78,7 @@ import { computed, useId } from 'vue'
 import type { DataField } from '../lib/dataPill'
 import WorkspaceIcon from './workspace/WorkspaceIcon.vue'
 
-const props = defineProps<{ field: DataField; wide?: boolean }>()
+const props = defineProps<{ field: DataField }>()
 const emit = defineEmits<{ update: [value: unknown] }>()
 
 const field = computed(() => props.field)
@@ -100,7 +100,7 @@ function updateNumber(event: Event): void {
 
 <style>
 /* In the data pill a control is quiet: a value without a box until it is hovered or focused, as tall as the pill. In
-   the drawer and in a value row (`wide`) the same controls are form fields: text and choices get a box. Sizes are in
+   the drawer the same controls are form fields: text and choices get a box. Sizes are in
    em of the surrounding text, so the tile (9px) and the workspace (12.5px) share them; no target is under 20px. */
 .data-control {
   display: inline-flex;
@@ -109,12 +109,6 @@ function updateNumber(event: Event): void {
   gap: 0.4em;
   min-width: 0;
   font-weight: 500;
-}
-
-.data-control--wide {
-  display: flex;
-  align-self: auto;
-  min-height: 20px;
 }
 
 .data-control .data-control-input {
@@ -129,10 +123,6 @@ function updateNumber(event: Event): void {
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--dj-radius-sm);
-}
-
-.data-control--wide .data-control-input {
-  height: 2.2em;
 }
 
 .data-control .data-control-input:hover {
@@ -160,10 +150,6 @@ function updateNumber(event: Event): void {
   text-align: left;
   font-variant-numeric: tabular-nums;
   -moz-appearance: textfield;
-}
-
-.data-control--wide .data-control-number {
-  width: 3.8em;
 }
 
 .data-control .data-control-number::-webkit-inner-spin-button,
@@ -214,12 +200,6 @@ function updateNumber(event: Event): void {
   opacity: 0;
 }
 
-.data-control--wide .data-control-choice,
-.data-control--wide .data-control-text,
-.data-control--wide .data-control-select {
-  width: 100%;
-}
-
 /* A slim slider in the brand: a 2px track filled in the interaction colour up to the value, a small solid thumb. */
 .data-control .data-control-slider {
   -webkit-appearance: none;
@@ -231,11 +211,6 @@ function updateNumber(event: Event): void {
   margin: 0;
   background: transparent;
   cursor: pointer;
-}
-
-.data-control--wide .data-control-slider {
-  width: 4.2em;
-  height: 2.2em;
 }
 
 .data-control .data-control-slider:focus-visible {
