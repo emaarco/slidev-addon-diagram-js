@@ -324,11 +324,11 @@ describe('BpmnModeler.vue', () => {
       const wrapper = await mountAndRender({ bpmnFilePath: 'test.bpmn', tokenSimulation: true, engine: 'zeebe', scenariosFilePath: 'test.scenarios.json' })
 
       expect(bpmnJs.lastViewer().options.dataSimulation).toEqual({ engine: 'zeebe', scenarios: SCENARIOS })
-      expect(wrapper.find('.diagram-modeler-bottom-left .token-simulation-switch').exists()).toBe(true)
+      expect(wrapper.find('.diagram-modeler-bottom-left .simulation-switch').exists()).toBe(true)
       expect(wrapper.find('.data-pill--tile input[name="orderTotal"]').exists()).toBe(true)
 
       await click(OPEN)
-      expect(document.body.querySelector('.diagram-workspace .workspace-bottom-left .token-simulation-switch')?.textContent?.trim()).toBe('Simulate')
+      expect(document.body.querySelector('.diagram-workspace .workspace-bottom-left .simulation-switch')?.textContent?.trim()).toBe('Simulate')
       expect(document.body.querySelector('.diagram-workspace .data-pill--workspace input[name="orderTotal"]')).not.toBeNull()
       const start = vi.fn()
       ;(bpmnJs.services.dataStartForm as { open: (event: unknown, start: () => void) => void }).open({}, start)
@@ -340,9 +340,9 @@ describe('BpmnModeler.vue', () => {
     it('shows Simulate in the workspace only, not on a tile the path simulation takes', async () => {
       const wrapper = await mountAndRender({ bpmnFilePath: 'test.bpmn', tokenSimulation: true, pathSimulation: true, variables: { orderTotal: 1 } })
 
-      expect(wrapper.find('.token-simulation-switch').exists()).toBe(false)
+      expect(wrapper.find('.simulation-switch').exists()).toBe(false)
       await click(OPEN)
-      expect(document.body.querySelector('.diagram-workspace .token-simulation-switch')).not.toBeNull()
+      expect(document.body.querySelector('.diagram-workspace .simulation-switch')).not.toBeNull()
     })
 
     it('decides the gateways in Simulate from the path\'s data, FEEL without an engine', async () => {
@@ -471,7 +471,7 @@ describe('BpmnModeler.vue', () => {
       expect(bpmnJs.lastModeler().toggleMode.toggleMode).not.toHaveBeenCalled()
       // Simulate is a button of the bottom-left row, no mode: with Model alone there is no switch.
       expect(document.body.querySelector('.workspace-modes')).toBeNull()
-      const simulate = document.body.querySelector<HTMLButtonElement>('.diagram-workspace .token-simulation-switch')!
+      const simulate = document.body.querySelector<HTMLButtonElement>('.diagram-workspace .simulation-switch')!
       simulate.click()
       await settle()
       expect(bpmnJs.lastModeler().toggleMode.toggleMode).toHaveBeenLastCalledWith(true)
