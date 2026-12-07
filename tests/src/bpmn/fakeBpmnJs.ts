@@ -65,13 +65,18 @@ function createFakeBpmnDiagram(options: Record<string, any>) {
     on: vi.fn((event: string, listener: (payload?: unknown) => void) => {
       listeners.set(event, [...(listeners.get(event) ?? []), listener])
     }),
+    off: vi.fn((event: string, listener: (payload?: unknown) => void) => {
+      listeners.set(event, (listeners.get(event) ?? []).filter(other => other !== listener))
+    }),
   }
+  // The token simulation's speed, as its controls read it.
+  const animation = { getAnimationSpeed: () => 1, setAnimationSpeed: vi.fn() }
   const selection = { get: vi.fn(() => []), select: vi.fn() }
   // The token simulation's switch: like the plugin, it tells the event bus.
   const toggleMode = {
     toggleMode: vi.fn((active: boolean) => listeners.get('tokenSimulation.toggleMode')?.forEach(listener => listener({ active }))),
   }
-  const services: Record<string, unknown> = { canvas, eventBus, selection, transactionBoundaries, toggleMode, ...bpmnJs.services }
+  const services: Record<string, unknown> = { animation, canvas, eventBus, selection, transactionBoundaries, toggleMode, ...bpmnJs.services }
 
   return {
     options,

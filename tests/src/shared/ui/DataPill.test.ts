@@ -172,10 +172,11 @@ describe('DataPill.vue', () => {
       })
     }
 
-    async function mountInTile(tile: { width: number; height?: number }, props: Record<string, unknown> = {}) {
+    // `room` is the width the row leaves the pill's anchor.
+    async function mountInTile(room: { width: number }, props: Record<string, unknown> = {}) {
       const wrapper = mount(DataPill, { attachTo: document.body, props: { fields: FIELDS, inline: ['orderTotal', 'creditworthy'], ...props } })
-      Object.defineProperty(wrapper.element.parentElement!, 'clientWidth', { get: () => tile.width })
-      Object.defineProperty(wrapper.element.parentElement!, 'clientHeight', { get: () => tile.height ?? 300 })
+      Object.defineProperty(wrapper.element, 'clientWidth', { get: () => room.width })
+      Object.defineProperty(wrapper.element.parentElement!, 'clientHeight', { get: () => 300 })
       remeasure()
       await flushPromises()
       return wrapper
@@ -208,9 +209,16 @@ describe('DataPill.vue', () => {
       expect(wrapper.find('.data-pill-more').text()).toBe('+3')
     })
 
-    it('is never wider than the tile, and its drawer never reaches the Open button', async () => {
+    it('is never wider than the room the row leaves it, and its drawer never reaches the Open button', async () => {
       layOut()
-      const wrapper = await mountInTile({ width: 400, height: 220 })
+      // The anchor's bottom is 212px down the tile (a 220px tile, its 8px inset).
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('data-pill-anchor') ? 190 : 0
+      })
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('data-pill-anchor') ? 22 : 0
+      })
+      const wrapper = await mountInTile({ width: 384 })
 
       const style = (wrapper.element as HTMLElement).style
       expect(style.getPropertyValue('--data-pill-room')).toBe('384px')
@@ -227,7 +235,7 @@ describe('DataPill.vue', () => {
           props: { fields: FIELDS, inline: ['orderTotal', 'creditworthy'], ...props },
           global: { provide: { [PillRoom.key as symbol]: room } },
         })
-        Object.defineProperty(wrapper.element.parentElement!, 'clientWidth', { get: () => 600 })
+        Object.defineProperty(wrapper.element, 'clientWidth', { get: () => 600 })
         Object.defineProperty(wrapper.element.parentElement!, 'clientHeight', { get: () => 300 })
         remeasure()
         await flushPromises()
@@ -271,6 +279,7 @@ describe('DataPill.vue', () => {
         expect(room.height.value).toBe(0)
 
         await wrapper.setProps({ fields: FIELDS })
+        Object.defineProperty(wrapper.element, 'clientWidth', { get: () => 600 })
         remeasure()
         await flushPromises()
         expect(room.height.value).toBe(30)

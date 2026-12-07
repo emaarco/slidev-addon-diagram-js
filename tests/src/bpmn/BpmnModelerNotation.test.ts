@@ -19,6 +19,7 @@ vi.mock('../../../src/bpmn/engines/camunda7', () => ({
 import { DiagramTheme } from '../../../src/shared/lib/DiagramTheme'
 import { BpmnModelerNotation } from '../../../src/bpmn/BpmnModelerNotation'
 import { BpmnModelerSession } from '../../../src/bpmn/BpmnModelerSession'
+import { TokenSimulation } from '../../../src/bpmn/TokenSimulation'
 import { bpmnJs, FakeBpmnViewer, SMALL_DIAGRAM } from './fakeBpmnJs'
 import { fakeDataSimulationServices, fakeScenarioData } from './fakeScenarioData'
 
@@ -96,12 +97,14 @@ describe('BpmnModelerNotation', () => {
       expect(bpmnJs.lastViewer().options.additionalModules).toContain('data-simulation')
     })
 
-    it('styles the simulation chrome of a token-simulation preview', async () => {
-      const previewContainer = document.createElement('div')
+    it('hands the token-simulation preview to the tile\'s controls', async () => {
+      const simulations = { tile: new TokenSimulation(), workspace: new TokenSimulation() }
 
-      await new BpmnModelerNotation({ ...DEFAULT_OPTIONS, tokenSimulation: true }).createViewer(previewContainer)
+      await new BpmnModelerNotation({ ...DEFAULT_OPTIONS, tokenSimulation: true, simulations }).createViewer(document.createElement('div'))
+      bpmnJs.lastViewer().fire('tokenSimulation.toggleMode', { active: true })
 
-      expect(previewContainer.classList.contains('bpmn-simulation-chrome')).toBe(true)
+      expect(simulations.tile.active.value).toBe(true)
+      expect(simulations.workspace.active.value).toBe(false)
     })
 
     it('fits the preview no further than the max scale', async () => {

@@ -31,7 +31,9 @@ Renders BPMN diagrams as static SVG images. Perfect for PDF exports and presenta
 
 Renders interactive BPMN diagrams with token simulation capabilities. Perfect for process walkthroughs and training — step through the execution with an animated token flow.
 
-With an `engine` and a scenario file the token simulation runs with data, via [`@emaarco/bpmn-js-data-simulation`](https://github.com/emaarco/bpmn-js-data-simulation): the data pill in the tile's corner picks the scenario and shows its values (see [The data pill](../components/README.md#the-data-pill)), ▶ on a start event starts at once with them, and the engine's conditions decide instead of a click. On **No data** the run is the plain click-through. Exclusive and inclusive gateways route by their conditions, an activity with conditional outgoing flows takes every true one (Camunda 7; Zeebe refuses such a model, so the token stops there), and a parallel or sequential multi-instance activity runs once per item of its collection, or `loopCardinality` times.
+**Simulate** (bottom-left) switches the simulation on; a toolbar next to it starts a run at the start event (▶, then pause and resume), resets it, sets the speed (`½×` · `1×` · `2×`) and opens the simulation log, a panel on the right with one row per element a token enters. **Stop** switches it off and resets the run. See [The token simulation](../components/README.md#the-token-simulation).
+
+With an `engine` and a scenario file the token simulation runs with data, via [`@emaarco/bpmn-js-data-simulation`](https://github.com/emaarco/bpmn-js-data-simulation): the data pill next to Simulate picks the scenario and shows its values (see [The data pill](../components/README.md#the-data-pill)), ▶ starts at once with them, and the engine's conditions decide instead of a click. On **No data** the run is the plain click-through. Exclusive and inclusive gateways route by their conditions, an activity with conditional outgoing flows takes every true one (Camunda 7; Zeebe refuses such a model, so the token stops there), and a parallel or sequential multi-instance activity runs once per item of its collection, or `loopCardinality` times.
 
 ```vue
 <BpmnTokenSimulation bpmnFilePath="./bike-order.bpmn" engine="zeebe" scenariosFilePath="./bike-order.scenarios.json" />
@@ -52,7 +54,7 @@ With an `engine` and a scenario file the token simulation runs with data, via [`
 | `bpmnFilePath` | `string` | *required* | Path to the `.bpmn` file (relative to `public/`) |
 | `width` | `string` | `'100%'` | Width of the diagram container |
 | `height` | `string` | `'auto'` | Height of the diagram container (defaults to 500px when 'auto') |
-| `fullscreen` | `boolean` | `true` | Shows **Open**: the workspace window over the slide in **Simulate**, with **Model** next to it to edit the process |
+| `fullscreen` | `boolean` | `true` | Shows **Open**: the workspace window over the slide with the simulation switched on; **Stop** there edits the process |
 | `engine` | `'zeebe' \| 'camunda7'` | — | With `scenariosFilePath`: runs the data simulation, reading FEEL (Zeebe) or the JUEL subset (Camunda 7) |
 | `scenariosFilePath` | `string` | — | With `engine`: the [scenario file](https://github.com/emaarco/bpmn-js-data-simulation/blob/main/docs/scenarios.md) the data pill starts from, including the items a multi-instance collection runs over and the task results |
 | `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws strokes and labels light on transparent fills, for dark slides. Colours set on elements in the model are kept. The workspace behind Open follows. |
@@ -61,7 +63,7 @@ With an `engine` and a scenario file the token simulation runs with data, via [`
 | `propertiesPanelOpen` | `boolean` | `false` | Shows the properties panel expanded when the modeler opens. It starts collapsed by default; the toolbar button toggles it either way. |
 | `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. See [Save](../components/README.md#save). |
 
-**Open** runs the same simulation in a window over the slide, in **Simulate**, with the same data pill bottom-left; **Model** edits the process, and Done shows the edited process on the slide. The mode switch replaces the plugin's own toggle; `T` on the canvas still switches.
+**Open** runs the same simulation in a window over the slide, switched on, with the same controls and data pill bottom-left; **Stop** leaves the process to edit, and Done shows the edited process on the slide. `T` on the canvas switches the simulation too.
 
 ## `<BpmnPathSimulation>` — Path simulation
 
@@ -173,7 +175,7 @@ Pass an `engine` to mount an engine-specific properties panel side-by-side with 
 
 In the workspace, the **Properties** button hides and shows the panel — handy when you need the full canvas width.
 
-With `pathSimulation` the modeler marks the path the data takes, like [`<BpmnPathSimulation>`](#bpmnpathsimulation--path-simulation), with the same data pill in the preview. **Open** it and switch to **Path**: the pill sits bottom-left in the workspace with the same values; change a condition in the properties panel, add a flow or set a default, and the path follows at once (a variable the edit adds gets a control). Done keeps the edited model and the values in the preview. With `tokenSimulation` too, **Simulate** decides the gateways from the same data; on **No data** it is the plain click-through.
+With `pathSimulation` the modeler marks the path the data takes, like [`<BpmnPathSimulation>`](#bpmnpathsimulation--path-simulation), with the same data pill in the preview. **Open** it and switch to **Path**: the pill sits bottom-left in the workspace with the same values; change a condition in the properties panel, add a flow or set a default, and the path follows at once (a variable the edit adds gets a control). Done keeps the edited model and the values in the preview. With `tokenSimulation` too, the token simulation decides the gateways from the same data; on **No data** it is the plain click-through. **Simulate** in the workspace leaves Path for Model, and Path switches the simulation off.
 
 ```vue
 <BpmnModeler
@@ -193,7 +195,7 @@ With `pathSimulation` the modeler marks the path the data takes, like [`<BpmnPat
 | `height` | `string` | `'500px'` | Height of the modeler container |
 | `engine` | `'zeebe' \| 'camunda7'` | — | Optional engine. Mounts a `bpmn-js-properties-panel` configured for the chosen engine. Omit for a panel-less modeler. |
 | `maxScale` | `number` | `2` | Cap on how far a small diagram is enlarged past its native size (e.g. a lone start event on a blank canvas). Lower keeps it smaller; higher lets it fill more. |
-| `tokenSimulation` | `boolean` | `false` | Adds the token simulation to preview and workspace (**Simulate** next to **Model**). With `engine` and `scenariosFilePath`, or with `pathSimulation`, it runs with the data pill's data |
+| `tokenSimulation` | `boolean` | `false` | Adds the token simulation to preview and workspace, with **Simulate** bottom-left (see [The token simulation](../components/README.md#the-token-simulation)). With `engine` and `scenariosFilePath`, or with `pathSimulation`, it runs with the data pill's data |
 | `pathSimulation` | `boolean` | `false` | Marks the path for the data in the preview and in the workspace's **Path** mode, with the data pill, and follows every edit. Takes the preview over from `tokenSimulation`. The conditions are read in the `engine`'s expression language, FEEL without one. |
 | `variables`, `scenariosFilePath`, `scenario`, `controls`, `ranges` | | | With `pathSimulation`, or `tokenSimulation` with `engine` and `scenariosFilePath`: as on [`<BpmnPathSimulation>`](#bpmnpathsimulation--path-simulation); the tile's data pill starts the token simulation too |
 | `transactionBoundaries` | `boolean` | `false` | Overlays Camunda 7 transaction boundaries as bars across the sequence flows, in the accent (see [Frame and accent](../components/README.md#frame-and-accent)), overridable via `--transaction-boundary-background-color`. Only takes effect with `engine="camunda7"`. |

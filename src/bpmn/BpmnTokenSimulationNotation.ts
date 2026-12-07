@@ -5,6 +5,7 @@ import type { LiveNotation } from '../shared/lib/notation'
 import type { BpmnScenarioData } from './BpmnScenarioData'
 import { BpmnSimulationViewer } from './BpmnSimulationViewer'
 import { type Engine, bpmnEngines } from './engines/bpmnEngines'
+import type { TokenSimulation } from './TokenSimulation'
 import { accentScopeColorsModule, silencedNotificationsModule, tokenSimulationViewerModules } from './tokenSimulationViewerModules'
 
 // The data simulation: the engine reads the conditions and io mappings, the tile's data feeds the start.
@@ -18,6 +19,8 @@ export interface BpmnTokenSimulationOptions {
   maxScale?: number
   theme?: DiagramTheme
   dataSimulation?: BpmnDataSimulationOptions
+  // The tile's controls: Simulate, ▶, the log. Without them the simulation cannot be switched on (its own chrome is hidden).
+  simulation?: TokenSimulation
 }
 
 export class BpmnTokenSimulationNotation implements LiveNotation {
@@ -29,6 +32,7 @@ export class BpmnTokenSimulationNotation implements LiveNotation {
   async createViewer(container: HTMLElement): Promise<BpmnSimulationViewer> {
     const viewer = new BpmnSimulationViewer(container, await this.viewerOptions(), this.options.maxScale)
     if (this.options.dataSimulation) viewer.useScenarioData(this.options.dataSimulation.data)
+    if (this.options.simulation) viewer.useControls(this.options.simulation)
     return viewer
   }
 

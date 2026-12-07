@@ -14,9 +14,8 @@ function setUp(initial: RunData) {
     dataStartForm: { open: vi.fn() },
     eventBus: { on: vi.fn((event: string, listener: () => void) => listeners.set(event, listener)) },
   }
-  const quietly = vi.fn((change: () => void) => change())
-  new TokenRunStart(name => services[name], data, quietly).install()
-  return { run, services, quietly, destroy: () => listeners.get('diagram.destroy')!() }
+  new TokenRunStart(name => services[name], data).install()
+  return { run, services, destroy: () => listeners.get('diagram.destroy')!() }
 }
 
 describe('TokenRunStart', () => {
@@ -31,15 +30,14 @@ describe('TokenRunStart', () => {
     expect(start).toHaveBeenCalled()
   })
 
-  it('switches the data simulation off without data and on again once there is data, quietly', async () => {
-    const { run, services, quietly } = setUp(null)
+  it('switches the data simulation off without data and on again once there is data', async () => {
+    const { run, services } = setUp(null)
     expect(services.dataSimulation.setEnabled).toHaveBeenLastCalledWith(false)
 
     run.value = { scenarioId: null, variables: { orderTotal: 5 } }
     await nextTick()
 
     expect(services.dataSimulation.setEnabled).toHaveBeenLastCalledWith(true)
-    expect(quietly).toHaveBeenCalledTimes(2)
   })
 
   it('stops following the data once the diagram is destroyed', async () => {

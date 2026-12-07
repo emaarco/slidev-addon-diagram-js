@@ -15,6 +15,13 @@ describe('bpmn.css', () => {
     expect(bpmnCss).not.toMatch(/#335DE5|#6B8AFF/i)
   })
 
+  it('hides the token simulation\'s own chrome and frame for the controls, but not its pads', () => {
+    expect(bpmnCss).toMatch(/\.dj-scope :is\(\.bts-toggle-mode, \.bts-palette, \.bts-set-animation-speed, \.bts-scopes, \.bts-notifications, \.bts-log\) \{\s*display: none !important;/)
+    expect(bpmnCss).toMatch(/\.dj-scope \.bjs-container\.simulation \.djs-container \{\s*box-shadow: none !important;/)
+    expect(bpmnCss).toMatch(/\.bts-context-pad\.bts-context-pad:has\(> \.hide-hover\) \{\s*display: none;/)
+    expect(bpmnCss).not.toContain('--bts-toggle-scale')
+  })
+
   it('hides the groups a BpmnExplore walks through and fades what lies outside the framed one over its transition', () => {
     expect(bpmnCss).toMatch(/\.djs-element\.bpmn-explore-group \{\s*display: none !important;/)
     expect(bpmnCss).toMatch(/\.djs-element\.bpmn-explore-dimmed \{\s*opacity: 0\.2;/)

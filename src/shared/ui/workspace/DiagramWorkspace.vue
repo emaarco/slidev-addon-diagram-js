@@ -168,8 +168,8 @@
               @reveal="reveal"
               @hint="(id) => session?.hint(id)"
             />
-            <!-- Bottom-left, its left edge aligned with the palette above it: the Boundaries chip, then the data pill of
-                 the running mode (the tile's `data` slot, which decides per mode). -->
+            <!-- Bottom-left, its left edge aligned with the palette above it: the Boundaries chip, then the tile's `data`
+                 slot, which decides per mode (a Simulate button, the data pill of the running mode). -->
             <div v-if="view === 'visual' && (overlay || $slots.data)" class="workspace-bottom-left">
               <button
                 v-if="overlay"
@@ -455,8 +455,7 @@ async function markEdit(): Promise<void> {
   if (editCheck === latestEditCheck && current === session.value) props.file.edited(changes ?? props.source)
 }
 
-// Fitting and zooming keep the islands on the left free: the visible palette (the modeling palette, or the token
-// simulation's toggle and toolbar) and the outline right of it.
+// Fitting and zooming keep the islands on the left free: the visible palette and the outline right of it.
 function keepIslandsFree(): void {
   const views = viewsRef.value
   const canvas = canvasRef.value
@@ -471,7 +470,7 @@ function keepIslandsFree(): void {
 }
 
 function palettes(): HTMLElement[] {
-  return [...(canvasRef.value?.querySelectorAll<HTMLElement>('.djs-palette, .bts-palette, .bts-toggle-mode') ?? [])]
+  return [...(canvasRef.value?.querySelectorAll<HTMLElement>('.djs-palette') ?? [])]
 }
 
 // A new canvas size tells the modeler; a palette that changes its size (one that renders late) moves the islands.
@@ -1214,22 +1213,22 @@ onUnmounted(close)
 }
 
 /* The bottom-left row of islands, from the palette's left edge to the zoom panel: the Boundaries chip at its natural
-   width, the data pill in the room that is left (the pill measures that room). */
+   width, then the slot's islands (a Simulate button, the data pill in the room that is left; the pill measures it). The
+   row is a layer over the whole canvas, so an island can also place a panel against the canvas; the layer and the slot's
+   host leave the canvas clickable, each slot island takes pointer events back for itself. */
 .diagram-workspace .workspace-bottom-left {
   position: absolute;
-  left: 12px;
-  right: calc(var(--workspace-corner-right) + 168px);
-  bottom: 12px;
+  inset: 0;
   z-index: 15;
+  box-sizing: border-box;
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  min-width: 0;
+  padding: 12px calc(var(--workspace-corner-right) + 168px) 12px 12px;
   pointer-events: none;
 }
 
-.diagram-workspace .workspace-bottom-left > *,
-.diagram-workspace .workspace-data-host > * {
+.diagram-workspace .workspace-bottom-left > .workspace-chip {
   pointer-events: auto;
 }
 
@@ -1238,7 +1237,7 @@ onUnmounted(close)
   min-width: 0;
   display: flex;
   align-items: flex-end;
-  pointer-events: none;
+  gap: 8px;
 }
 
 .diagram-workspace .workspace-chip {

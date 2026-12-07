@@ -2,6 +2,8 @@ import { normalizeCssColor } from '../shared/lib/utils/normalizeCssColor'
 
 // The token simulation's scope (process instance) colours from the deck's accent instead of the plugin's random hues.
 const TOKEN_SIMULATION_SCOPE_CREATED = 'tokenSimulation.simulator.createScope'
+// A new run (reset, or switched off and on) starts in the accent again.
+const TOKEN_SIMULATION_RUN_CLEARED = ['tokenSimulation.resetSimulation', 'tokenSimulation.toggleMode']
 const BEFORE_THE_PLUGIN = 1500
 const MESSAGE_FLOW_COLORS = { primary: '#999999', auxiliary: '#FFFFFF' }
 const FALLBACK_ACCENT = '#3AB9D5'
@@ -17,15 +19,15 @@ interface SimulationScope {
 }
 
 interface EventBus {
-  on(event: string, priority: number, listener: (event: { scope: SimulationScope }) => void): void
+  on(event: string | string[], priority: number, listener: (event: { scope: SimulationScope }) => void): void
 }
 
 interface Canvas {
   getContainer(): HTMLElement
 }
 
-/** Replaces the plugin's `coloredScopes`: the first instance in the accent role (`--dj-accent`, read from the canvas),
- *  the next ones in two neutral greys; child scopes keep their parent's colour. */
+/** Replaces the plugin's `coloredScopes`: the first instance of a run in the accent role (`--dj-accent`, read from the
+ *  canvas), the next ones in two neutral greys; child scopes keep their parent's colour. */
 export class AccentScopeColors {
   static readonly $inject = ['eventBus', 'canvas']
   private created = 0
@@ -33,6 +35,9 @@ export class AccentScopeColors {
   constructor(eventBus: EventBus, private readonly canvas: Canvas) {
     eventBus.on(TOKEN_SIMULATION_SCOPE_CREATED, BEFORE_THE_PLUGIN, ({ scope }) => {
       scope.colors = this.colorsOf(scope)
+    })
+    eventBus.on(TOKEN_SIMULATION_RUN_CLEARED, BEFORE_THE_PLUGIN, () => {
+      this.created = 0
     })
   }
 

@@ -11,6 +11,7 @@ import type { BpmnDataSimulationOptions } from './BpmnTokenSimulationNotation'
 import { DiagramPathSimulation } from './DiagramPathSimulation'
 import { type Engine, bpmnEngines } from './engines/bpmnEngines'
 import { TokenRunStart } from './TokenRunStart'
+import type { TokenSimulation } from './TokenSimulation'
 import { accentScopeColorsModule } from './tokenSimulationViewerModules'
 import { bpmnElementName } from './utils/bpmnElementName'
 import { BPMN_OUTLINE_GROUP_ORDER, bpmnOutlineGroup } from './utils/bpmnOutlineGroup'
@@ -29,25 +30,34 @@ export interface BpmnModelerOptions {
   pathSimulation?: BpmnModelerPathOptions
   // With tokenSimulation: the token simulation decides the gateways from the tile's data.
   dataSimulation?: BpmnDataSimulationOptions
+  // With tokenSimulation: the controls (Simulate, ▶, the log) of the tile and of the workspace.
+  simulations?: TokenSimulations
+  // With tokenSimulation: the workspace opens with the simulation switched on (the slide is about the simulation).
+  simulateOnOpen?: boolean
   maxScale?: number
 }
 
-// The token simulation's own switch fires this whenever it turns on or off (its toggle, `T` on the canvas).
+interface TokenSimulations {
+  readonly tile: TokenSimulation
+  readonly workspace: TokenSimulation
+}
+
+// The token simulation's own switch fires this whenever it turns on or off (Simulate, `T` on the canvas).
 const TOKEN_SIMULATION_TOGGLED = 'tokenSimulation.toggleMode'
 
 /**
- * A bpmn-js modeler in the workspace with its modes: Model, Simulate (the token simulation, editing locked while it
- * runs) and Path (the path simulation marks the path the data takes and follows every edit). With the tile's data the
- * modeler names the data pill's variables while it is open, so a condition typed here gets its control at once.
+ * A bpmn-js modeler in the workspace with its modes: Model and Path (the path simulation marks the path the data takes
+ * and follows every edit). The token simulation is no mode: Simulate in the bottom-left row switches it on over Model,
+ * editing locked while it runs. With the tile's data the modeler names the data pill's variables while it is open, so a
+ * condition typed here gets its control at once.
  */
 export class BpmnModelerSession extends DiagramJsSession {
   readonly modes: readonly WorkspaceMode[]
   readonly overlay?: CanvasOverlay
   private currentMode: WorkspaceMode = 'model'
-  // Set while the session itself switches the token simulation, so its event is not taken for the user's.
-  private switchingTokenSimulation = false
   private readonly pathTarget: DiagramPathSimulation | null
   private readonly data: BpmnScenarioData | undefined
+  private readonly service = (name: string) => this.modeler.get(name)
 
   private constructor(
     private readonly modeler: InstanceType<typeof BpmnModeler>,
@@ -62,15 +72,15 @@ export class BpmnModelerSession extends DiagramJsSession {
       labelOf: bpmnElementName,
       maxScale: options.maxScale,
     })
-    this.modes = (['model', options.tokenSimulation && 'simulate', options.pathSimulation && 'path'] as const)
-      .filter((mode): mode is WorkspaceMode => !!mode)
+    this.modes = options.pathSimulation ? ['model', 'path'] : ['model']
     this.data = options.pathSimulation?.data ?? (options.tokenSimulation ? options.dataSimulation?.data : undefined)
     this.pathTarget = this.data ? new DiagramPathSimulation(name => modeler.get(name)) : null
     this.overlay = this.transactionBoundaries()
     this.followTokenSimulation()
     if (options.tokenSimulation && options.dataSimulation) {
-      new TokenRunStart(name => modeler.get(name), options.dataSimulation.data, change => this.switchQuietly(change)).install()
+      new TokenRunStart(this.service, options.dataSimulation.data).install()
     }
+    if (options.tokenSimulation) options.simulations?.workspace.attach(this.service)
     const eventBus = modeler.get('eventBus') as any
     eventBus.on('commandStack.changed', () => this.data?.modelChanged())
   }
@@ -89,6 +99,7 @@ export class BpmnModelerSession extends DiagramJsSession {
     const session = new BpmnModelerSession(modeler, options)
     session.fit()
     if (session.pathTarget) void session.data?.attach(session.pathTarget, 'workspace', false)
+    if (options.tokenSimulation && options.simulateOnOpen) (modeler.get('toggleMode') as any).toggleMode(true)
     return session
   }
 
@@ -96,16 +107,18 @@ export class BpmnModelerSession extends DiagramJsSession {
     return this.currentMode
   }
 
+  // Path marks the path on a diagram without tokens: it switches the token simulation off.
   setMode(mode: WorkspaceMode): void {
     if (!this.modes.includes(mode) || mode === this.currentMode) return
     if (this.currentMode === 'path') this.leavePath()
     this.currentMode = mode
-    if (this.options.tokenSimulation) this.switchTokenSimulation(mode === 'simulate')
+    if (mode === 'path' && this.options.tokenSimulation) (this.modeler.get('toggleMode') as any).toggleMode(false)
     if (mode === 'path' && this.pathTarget) this.data?.setMarking(this.pathTarget, true)
   }
 
   override destroy(): void {
     if (this.pathTarget) this.data?.detach(this.pathTarget)
+    this.options.simulations?.workspace.detach(this.service)
     super.destroy()
   }
 
@@ -114,32 +127,16 @@ export class BpmnModelerSession extends DiagramJsSession {
     if (this.currentMode === 'path' && this.pathTarget) this.data?.setMarking(this.pathTarget, false)
   }
 
-  private switchTokenSimulation(active: boolean): void {
-    this.switchQuietly(() => {
-      if (active) (this.modeler.get('selection') as any).select(null)
-      ;(this.modeler.get('toggleMode') as any).toggleMode(active)
-    })
-  }
-
-  // A switch the session makes itself (or the data simulation restarting a run): the mode stays.
-  private switchQuietly(change: () => void): void {
-    this.switchingTokenSimulation = true
-    try {
-      change()
-    } finally {
-      this.switchingTokenSimulation = false
-    }
-  }
-
-  // The plugin still switches itself with `T`: the mode follows it.
+  // The simulation runs over Model with nothing selected: switched on in Path (`T`), the window goes back to Model.
   private followTokenSimulation(): void {
     if (!this.options.tokenSimulation) return
     const eventBus = this.modeler.get('eventBus') as any
     eventBus.on(TOKEN_SIMULATION_TOGGLED, ({ active }: { active: boolean }) => {
-      if (this.switchingTokenSimulation) return
-      if (active === (this.currentMode === 'simulate')) return
+      if (!active) return
+      (this.modeler.get('selection') as any).select(null)
+      if (this.currentMode !== 'path') return
       this.leavePath()
-      this.currentMode = active ? 'simulate' : 'model'
+      this.currentMode = 'model'
       this.emit('mode')
     })
   }

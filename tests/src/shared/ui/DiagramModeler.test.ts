@@ -215,7 +215,7 @@ describe('DiagramModeler.vue', () => {
       mountModeler({ filePath: 'board.storm' }, staticNotation(), DATA)
       await flushPromises()
 
-      expect(wrapper.find('.diagram-modeler-preview .test-data').text()).toBe('tile model')
+      expect(wrapper.find('.diagram-modeler-preview .diagram-modeler-bottom-left > .test-data').text()).toBe('tile model')
       expect((wrapper.element as HTMLElement).style.height).toBe('500px')
 
       await openWorkspace()
@@ -550,11 +550,15 @@ describe('DiagramModeler.vue', () => {
         },
       })
 
+      // The same pill measures itself again: its height at the bottom of the tile changes.
+      let pillHeight = 0
+      const tile = document.createElement('div')
+      Object.defineProperty(tile, 'clientHeight', { get: () => 300 })
+      const anchor = tile.appendChild(document.createElement('div'))
+      Object.defineProperty(anchor, 'offsetTop', { get: () => 300 - pillHeight })
+
       function pillTakes(height: number): void {
-        const tile = document.createElement('div')
-        Object.defineProperty(tile, 'clientHeight', { get: () => 300 })
-        const anchor = tile.appendChild(document.createElement('div'))
-        Object.defineProperty(anchor, 'offsetTop', { get: () => 300 - height })
+        pillHeight = height
         pillRoom!.measure(anchor)
       }
 
