@@ -469,7 +469,9 @@ implementing `StaticNotation` and `ModelerNotation`.
   the next `onSlideEnter` retries. A `ResizeObserver` refits the viewer. Every fit keeps the bottom inset free
   (`keepBottomFree`, `LiveViewer.fit(bottomInset)`, `fitDiagram`'s `{ bottom }`): the room the tile's bottom-left row
   takes (`PillRoom`: the data pill, Simulate), so the diagram never lies under it; with `frame="none"` the tile shrinks
-  to the diagram above the row.
+  to the diagram above the row. A tile takes no keys (Open is the keyboard path): after `show()` its diagram-js canvas
+  leaves the tab order (`tabindex="-1"`). A click still focuses it (diagram-js on mousedown), and Chrome would ring it:
+  `LiveDiagram` sets no outline on the focused canvas. The workspace canvas takes the keys and shows no ring either.
 - **Key strokes:** the renderers handle shortcuts on `document`, Slidev navigates on `window`.
   While the workspace is open it stops `keydown` at `document`, so Delete, undo and the
   arrow keys reach the modeler without changing the slide. ⌘S saves and ⇧⌘S opens Save as (never the browser's

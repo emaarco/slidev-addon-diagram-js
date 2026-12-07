@@ -75,6 +75,18 @@ describe('EmbeddedViewer', () => {
     expect(viewers[0].fit).toHaveBeenCalledOnce()
   })
 
+  it('takes the canvas the viewer shows out of the tab order', async () => {
+    const { container } = createContainer(800, 600)
+    createViewer.mockImplementationOnce(async (canvasHost: HTMLElement) => ({
+      show: vi.fn(async () => { canvasHost.innerHTML = '<div class="djs-container"><svg tabindex="0"></svg></div>' }),
+      destroy: vi.fn(),
+    }))
+
+    await new EmbeddedViewer(notation).show(container, 'source')
+
+    expect(container.querySelector('svg')!.getAttribute('tabindex')).toBe('-1')
+  })
+
   it('renders a viewer that cannot fit', async () => {
     createViewer.mockResolvedValueOnce({ show: vi.fn().mockResolvedValue(undefined), destroy: vi.fn() })
     const { container } = createContainer(800, 600)
