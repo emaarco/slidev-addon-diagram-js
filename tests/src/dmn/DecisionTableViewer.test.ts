@@ -67,6 +67,19 @@ describe('DecisionTableViewer', () => {
     expect(detach).toHaveBeenCalledWith(viewer)
   })
 
+  it('marks the shown table when none of its rules has an annotation', async () => {
+    viewer.getViews.mockReturnValue([
+      { type: 'decisionTable', element: { id: 'Plain', decisionLogic: { rule: [{ description: '' }] } } },
+      { type: 'decisionTable', element: { id: 'Annotated', decisionLogic: { rule: [{ description: 'Weekends only' }] } } },
+    ])
+
+    await new DecisionTableViewer(container, simulation, 'Plain').show('<definitions/>')
+    expect(container.classList).toContain('decision-table-without-annotations')
+
+    await new DecisionTableViewer(container, simulation, 'Annotated').show('<definitions/>')
+    expect(container.classList).not.toContain('decision-table-without-annotations')
+  })
+
   it('never hands a viewer destroyed while it imported to the simulation', async () => {
     const attach = vi.spyOn(simulation, 'attach').mockImplementation(() => {})
     let finishImport: () => void = () => {}

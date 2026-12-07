@@ -43,6 +43,7 @@ export class DecisionTableViewer implements LiveViewer {
     await this.viewer.open(tableView)
     // A viewer replaced while it imported (a theme switch) never takes the controls.
     if (this.destroyed) return
+    this.stage.markAnnotations(tableView.element.decisionLogic?.rule ?? [])
     this.simulation.attach(this.viewer)
     // A web font that loads later changes the table's size: fit it again then.
     void document.fonts?.ready.then(() => { if (!this.destroyed) this.fit(this.bottomInset) })

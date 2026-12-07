@@ -49,7 +49,7 @@ Renders DMN Decision Tables directly in the slide. Perfect for presenting busine
 | `height` | `string` | `'auto'` | Height of the table container (defaults to 500px when 'auto') |
 | `decisionId` | `string` | *first found* | ID of the decision to display (optional, defaults to the first decision table) |
 | `fontSize` | `string` | `'12px'` | The table's native font size; the tile fits the whole table from it (up to 1.3×, scrolling below 0.6×) |
-| `showAnnotations` | `boolean` | `false` | Show or hide the annotations column |
+| `showAnnotations` | `boolean` | `false` | Show the annotations column when a rule has an annotation; without any it stays hidden |
 | `showDrdButton` | `boolean` | `false` | Show or hide the built-in "View DRD" button |
 | `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws the table light on dark, for dark slides. |
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it. A decision table is as wide as its tile, so the tile does not shrink. See [Frame and accent](../components/README.md#frame-and-accent). |
@@ -83,7 +83,7 @@ It evaluates as you type; an empty input is no value, which a rule's `-` (any va
 | `decisionId` | `string` | *first found* | ID of the decision to simulate (defaults to the first decision table) |
 | `fontSize` | `string` | `'12px'` | The table's native font size; the tile fits the whole table from it (up to 1.3×, scrolling below 0.6×) |
 | `fullscreenFontSize` | `string` | `'12px'` | Kept for decks that set it; the workspace window sizes its table itself |
-| `showAnnotations` | `boolean` | `false` | Show or hide the annotations column |
+| `showAnnotations` | `boolean` | `false` | Show the annotations column when a rule has an annotation; without any it stays hidden |
 | `showDrdButton` | `boolean` | `false` | Show or hide the built-in "View DRD" button |
 | `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws the table and the simulation's inputs light on dark, for dark slides. The workspace behind Open follows. |
 | `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it. A decision table is as wide as its tile, so the tile does not shrink. See [Frame and accent](../components/README.md#frame-and-accent). |
@@ -118,6 +118,8 @@ Pass `engine="camunda"` to mount the Camunda properties panel side-by-side with 
 ```
 
 In the workspace, the **Properties** button hides and shows the panel — handy when you need the full canvas width.
+
+A decision table gives its inputs and outputs the width their text needs and shares the rest, so no cell wraps while the table has room; a wider table scrolls sideways. Its columns are not resizable, and column widths stored in the file are ignored. The annotations column stays narrow until a rule has an annotation.
 
 **Props:**
 

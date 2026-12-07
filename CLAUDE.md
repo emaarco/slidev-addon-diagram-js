@@ -345,10 +345,15 @@ and `components/wardley-maps/`.
   on that table (`DmnModelerOptions.opensTable`). The table's classes and font size sit on the tile,
   so they never reach the teleported workspace. Shared table styling is `src/dmn/decisionTable.css`. Simulate on the
   tile, off until clicked (see the simulation below). **The table look** (tile and workspace alike): dmn-js' table at
-  its native size (`fontSize` on a tile, 13.5px in the workspace) over the full width, the columns stretched, a wider
-  table scrolling sideways (`min-width: max-content`), the head row name | Hit policy, roomy rows, the drag handle only
-  while a row is hovered. Every size is in em, and the zoom is the font: `DecisionTableStage` sets `--dmn-table-zoom` on
-  the element dmn-js renders into, no CSS zoom, so dmn-js keeps placing its menus and editors. On a tile
+  its native size (`fontSize` on a tile, 13.5px in the workspace) over the full width, a wider table scrolling sideways
+  (`min-width: max-content`), the head row name | Hit policy, roomy rows, the drag handle only while a row is hovered.
+  The inputs and outputs take the width their text needs and share the rest: dmn-js' column widths (192px, or a width
+  stored by its resize handle) are overridden and the handle is hidden, so no cell wraps while the table has room. The
+  annotations are a 16em column; while no rule has one (`DecisionTableStage.markAnnotations`, on show, view change and
+  every edit) it is as narrow as its label in the workspace, widening while an annotation is written, and hidden on a
+  tile (shown there only with `showAnnotations` and an annotation). Every size is in em, and the zoom is the font:
+  `DecisionTableStage` sets `--dmn-table-zoom` on the element dmn-js renders into, no CSS zoom, so dmn-js keeps placing
+  its menus and editors. On a tile
   `DecisionTableViewer.fit(bottomInset)` fits the whole table (width and height, 0.6 to 1.3; measured at two zooms,
   because the borders do not scale; again once web fonts have loaded) and ends it above the bottom row
   (`--dmn-table-bottom-row`), and the head row is announced through `OpenButtonAnchor`: Open sits in it. As in dmn-js,

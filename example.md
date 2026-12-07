@@ -426,7 +426,7 @@ Renders a decision table directly as HTML, so the rules stay crisp and readable.
 |---|---|---|
 | `dmnFilePath` | string | Path to the file (required) |
 | `decisionId` | string | Which decision to show (default first found) |
-| `showAnnotations` | boolean | Show the annotations column (default false) |
+| `showAnnotations` | boolean | Show the annotations column when a rule has one (default false) |
 | `showDrdButton` | boolean | Add a View DRD button (default false) |
 | `fontSize`, `height` | string | Table font size (default 12px), height (default auto) |
 
@@ -459,7 +459,7 @@ Feed inputs in, evaluate them with FEEL, highlight the firing rule.
 | `dmnFilePath` | string | Path to the file (required) |
 | `decisionId` | string | Which decision to evaluate (default first found) |
 | `showDrdButton` | boolean | Add a View DRD button (default false) |
-| `showAnnotations` | boolean | Show the annotations column (default false) |
+| `showAnnotations` | boolean | Show the annotations column when a rule has one (default false) |
 | `fontSize` | string | Table font size |
 | `save` | boolean | Save the edited table from the workspace |
 
