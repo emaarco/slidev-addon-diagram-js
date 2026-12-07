@@ -11,6 +11,7 @@ vi.mock('../../../../src/shared/lib/utils/shrinkWrapWidth', () => ({ shrinkWrapW
 
 import { defineComponent, h, inject } from 'vue'
 import type { LiveNotation, ModelerNotation, PreviewNotation, StaticNotation } from '../../../../src/shared/lib/notation'
+import { OpenButtonAnchor } from '../../../../src/shared/lib/OpenButtonAnchor'
 import { PillRoom } from '../../../../src/shared/lib/PillRoom'
 import DiagramModeler from '../../../../src/shared/ui/DiagramModeler.vue'
 import { type FakeSession, fakeSession } from '../fakeSession'
@@ -180,6 +181,22 @@ describe('DiagramModeler.vue', () => {
       expect(wrapper.classes()).toContain('diagram-tile--card')
       expect(findButton('Open')!.style.top).toBe('var(--diagram-js-tile-inset, 8px)')
       expect(findButton('Open')!.style.right).toBe('var(--diagram-js-tile-inset, 8px)')
+    })
+
+    it('puts Open into the head row the preview announces, and back into the corner without one', async () => {
+      await mountRenderedModeler()
+      const preview = wrapper.find('.diagram-modeler-preview').element as HTMLElement
+      Object.defineProperty(preview, 'offsetWidth', { value: 800, configurable: true })
+      preview.getBoundingClientRect = () => new DOMRect(0, 0, 800, 400)
+
+      OpenButtonAnchor.announce(wrapper.find('.static-diagram').element as HTMLElement, new DOMRect(8, 8, 700, 40))
+      await flushPromises()
+      expect(findButton('Open')!.style.top).toBe('17px')
+      expect(findButton('Open')!.style.right).toBe('98px')
+
+      OpenButtonAnchor.announce(wrapper.find('.static-diagram').element as HTMLElement, null)
+      await flushPromises()
+      expect(findButton('Open')!.style.top).toBe('var(--diagram-js-tile-inset, 8px)')
     })
 
     it('with frame="none" draws no card and shrinks to the diagram once it is rendered', async () => {
@@ -572,15 +589,6 @@ describe('DiagramModeler.vue', () => {
         pillTakes(0)
         await flushPromises()
         expect(previewViewers[0].fit).toHaveBeenLastCalledWith(0)
-      })
-
-      it('hands a decision table the room to scroll above', async () => {
-        await mountLiveModeler(undefined, { data: TilePill })
-
-        pillTakes(30)
-        await flushPromises()
-
-        expect((wrapper.find('.diagram-modeler-preview').element as HTMLElement).style.getPropertyValue('--dj-pill-room')).toBe('30px')
       })
 
       it('with frame="none" shrinks to the diagram above the pill once the pill takes its room', async () => {

@@ -48,7 +48,7 @@ Renders DMN Decision Tables directly in the slide. Perfect for presenting busine
 | `width` | `string` | `'100%'` | Width of the table container |
 | `height` | `string` | `'auto'` | Height of the table container (defaults to 500px when 'auto') |
 | `decisionId` | `string` | *first found* | ID of the decision to display (optional, defaults to the first decision table) |
-| `fontSize` | `string` | `'12px'` | Font size of the table content |
+| `fontSize` | `string` | `'12px'` | The table's native font size; the tile fits the whole table from it (up to 1.3×, scrolling below 0.6×) |
 | `showAnnotations` | `boolean` | `false` | Show or hide the annotations column |
 | `showDrdButton` | `boolean` | `false` | Show or hide the built-in "View DRD" button |
 | `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws the table light on dark, for dark slides. |
@@ -81,7 +81,7 @@ It evaluates as you type; an empty input is no value, which a rule's `-` (any va
 | `width` | `string` | `'100%'` | Width of the container |
 | `height` | `string` | `'340px'` | Height of the decision table |
 | `decisionId` | `string` | *first found* | ID of the decision to simulate (defaults to the first decision table) |
-| `fontSize` | `string` | `'12px'` | Font size of the table content in the slide |
+| `fontSize` | `string` | `'12px'` | The table's native font size; the tile fits the whole table from it (up to 1.3×, scrolling below 0.6×) |
 | `fullscreenFontSize` | `string` | `'12px'` | Kept for decks that set it; the workspace window sizes its table itself |
 | `showAnnotations` | `boolean` | `false` | Show or hide the annotations column |
 | `showDrdButton` | `boolean` | `false` | Show or hide the built-in "View DRD" button |

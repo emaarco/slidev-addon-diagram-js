@@ -83,6 +83,8 @@ src/                    all other production code, published with the package
     lib/DiagramFileLoader.ts  fetches a diagram file + loading/error refs
     lib/StaticSvgRenderer.ts  off-screen render: container, SVG clean-up, unique ids, padding, sizing
     lib/EmbeddedViewer.ts     lifecycle of a live viewer in a slide: wait for size, render once, refit, destroy
+    lib/OpenButtonAnchor.ts   a preview with a head row of its own (a decision table) moves the tile's Open into it: a
+                              bubbling DOM event with the row's box, which DiagramModeler turns into Open's place
     lib/PillRoom.ts           the room a tile's bottom-left row takes (DiagramModeler provides it; each island, the
                               data pill and Simulate (SimulateSwitch), measures itself; the tallest counts)
     lib/PageStylesheet.ts     adds a stylesheet to the page and removes it again
@@ -176,7 +178,7 @@ null on a decision table), `outline()` (`{ id, label, group }` in the notation's
 move into view), `hint(id)` (the dashed `CanvasHint` ring while the outline hovers), `currentId()` (what the outline and
 the source view mark), `location()` (the diagram's own name, then the selected element; the open decision on a DMN
 table), `onChange(listener)` (`model` / `selection` / `view` / `zoom` / `mode`), `setLeftInset(width)` (fit, zoom and
-reveal keep the palette and the outline free), `zoom()` (null for a decision table) / `zoomTo(scale)` / `fit()` for the
+reveal keep the palette and the outline free), `zoom()` (a decision table's font zoom; null for a literal expression) / `zoomTo(scale)` / `fit()` for the
 zoom panel, optionally `modes` + `mode()` / `setMode()` (the mode switch, `WorkspaceMode` `model` / `simulate` /
 `path`), `canGoBack()` / `goBack()` (the back arrow: DMN drill-down), `overlay` (a `CanvasOverlay`: the Boundaries
 chip), `resized?()` and `destroy()`. BPMN and the Miragon notations build on `DiagramJsSession`,
@@ -342,7 +344,18 @@ and `components/wardley-maps/`.
   so they render in the DOM. Shows the table selected by `decisionId` (or the first one); Open starts the DMN modeler
   on that table (`DmnModelerOptions.opensTable`). The table's classes and font size sit on the tile,
   so they never reach the teleported workspace. Shared table styling is `src/dmn/decisionTable.css`. Simulate on the
-  tile, off until clicked (see the simulation below).
+  tile, off until clicked (see the simulation below). **The table look** (tile and workspace alike): dmn-js' table at
+  its native size (`fontSize` on a tile, 13.5px in the workspace) over the full width, the columns stretched, a wider
+  table scrolling sideways (`min-width: max-content`), the head row name | Hit policy, roomy rows, the drag handle only
+  while a row is hovered. Every size is in em, and the zoom is the font: `DecisionTableStage` sets `--dmn-table-zoom` on
+  the element dmn-js renders into, no CSS zoom, so dmn-js keeps placing its menus and editors. On a tile
+  `DecisionTableViewer.fit(bottomInset)` fits the whole table (width and height, 0.6 to 1.3; measured at two zooms,
+  because the borders do not scale; again once web fonts have loaded) and ends it above the bottom row
+  (`--dmn-table-bottom-row`), and the head row is announced through `OpenButtonAnchor`: Open sits in it. As in dmn-js,
+  the head row stays on top and `.tjs-table-container` scrolls, so the bpmn.io mark keeps its corner and dmn-js'
+  menus and editors stay at their cell. In the workspace the zoom panel scales the table from 100 % (Fit: back to
+  100 %; the outline opening keeps the zoom and moves the table right of it). The example deck's `style.css` keeps the
+  toolkit's table card off `.tjs-table`.
 - **`DmnSimulate.vue`** — `DmnTable` with the simulation switched on from the start (`DecisionSimulation.pair(true)`).
   One demo slide per hit policy lives in the appendix of `example.md` (`public/hit-policies/*.dmn`).
 - **`DmnModeler.vue`** — `DiagramModeler` with `DmnModelerNotation`: live DRD preview
@@ -458,7 +471,7 @@ implementing `StaticNotation` and `ModelerNotation`.
   listener on `document`: diagram-js, which knows ⌘+ ⌘- ⌘0 on its focused canvas, never sees them, so each press acts
   once, and the page never zooms while the panel shows. While typing (the key's first target in `composedPath()`, so a
   text field in a shadow root counts: the data simulation's Variables panel), under a dialog and where no panel shows (a
-  decision table, the source view) the keys stay the browser's. Esc closes an open dialog first (its capture
+  literal expression, the source view) the keys stay the browser's. Esc closes an open dialog first (its capture
   listener), then the data pill's drawer and the simulation's open panel, log or Variables (also capture listeners), then the More menu, the outline (also from its filter) and the source view, then the window (Done), but
   never while a drag, lasso or connection runs on the canvas (`.djs-drag-active`, diagram-js cancels it on keyup), with
   a popup menu open or when the modeler already handled the key (`defaultPrevented`), and the window not while typing.

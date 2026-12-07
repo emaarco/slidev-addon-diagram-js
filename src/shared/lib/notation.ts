@@ -77,7 +77,7 @@ export interface ModelerSession {
   onChange(listener: (change: SessionChange) => void): void
   // The width the canvas islands take on the left (the palette); fitting and zooming keep it free.
   setLeftInset(width: number): void
-  // The zoom of the visible canvas (1 = 100 %), null where the view has none (a decision table).
+  // The zoom of the visible canvas (1 = 100 %), null where the view has none (a literal expression).
   zoom(): number | null
   // Zooms around the centre of the free canvas.
   zoomTo(scale: number): void

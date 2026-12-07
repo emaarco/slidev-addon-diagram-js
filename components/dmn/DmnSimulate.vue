@@ -65,19 +65,3 @@ const preview = computed(() => new DecisionTableNotation(simulations.tile, props
 const notation = computed(() => new DmnModelerNotation({ simulations, opensTable: true, decisionId: props.decisionId }, new DiagramTheme(theme.value)))
 </script>
 
-<style>
-/* --- Table styling: overrides of src/dmn/decisionTable.css --- */
-.dmn-simulate.dmn-table-wrapper .dmn-decision-table-container .decision-table-name {
-  font-size: calc(var(--dmn-table-font-size, 12px) * 1.25) !important;
-}
-
-/* dmn-js pins the header labels' margin to fixed px; express it in `em` to keep
-   the header row height proportional to the font. */
-.dmn-simulate.dmn-table-wrapper .dmn-decision-table-container thead .input-label,
-.dmn-simulate.dmn-table-wrapper .dmn-decision-table-container thead .input-expression,
-.dmn-simulate.dmn-table-wrapper .dmn-decision-table-container thead .output-label,
-.dmn-simulate.dmn-table-wrapper .dmn-decision-table-container thead .output-name {
-  font-size: calc(var(--dmn-table-font-size, 12px) * 1) !important;
-  margin: 1em 0.4em !important;
-}
-</style>
