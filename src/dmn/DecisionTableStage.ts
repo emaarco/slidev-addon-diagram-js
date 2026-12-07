@@ -2,6 +2,7 @@
 // row and the table.
 const ROOM = '.tjs-container'
 const HEAD_ROW = '.decision-table-properties'
+const SCROLLER = '.tjs-table-container'
 const TABLE = '.tjs-table'
 // The pixel the fit leaves free below the table.
 const ROUNDING_SLACK = 1
@@ -17,6 +18,9 @@ export interface TableZoomRange {
 interface AnnotatedRule {
   readonly description?: string
 }
+
+type Side = 'top' | 'right' | 'bottom' | 'left'
+type Edge = 'margin' | 'border' | 'padding'
 
 /**
  * A dmn-js decision table at its native size over the width of its room: the inputs and outputs take the width their
@@ -70,15 +74,31 @@ export class DecisionTableStage {
     return row?.height ? row : null
   }
 
-  // The head row over the table as wide as its content wants (layout px), at the current zoom.
+  // The head row over the table as wide as its content wants (layout px), at the current zoom, with the margins, borders
+  // and paddings between them and the room: dmn-js' border around the scroller, and a margin should a deck's stylesheet
+  // still reach the table past decisionTable.css. A table that fits only without them scrolls its last rule away.
   private naturalSize(): { width: number, height: number } | null {
     const table = this.root.querySelector<HTMLElement>(TABLE)
     if (!table) return null
+    const headRow = this.root.querySelector<HTMLElement>(HEAD_ROW)
+    const scroller = this.root.querySelector<HTMLElement>(SCROLLER)
     this.root.style.setProperty('--dmn-table-width', 'max-content')
-    const width = table.offsetWidth
-    const height = table.offsetHeight + (this.root.querySelector<HTMLElement>(HEAD_ROW)?.offsetHeight ?? 0)
+    const width = table.offsetWidth + DecisionTableStage.edges(table, 'left', 'right', 'margin')
+      + DecisionTableStage.edges(scroller, 'left', 'right', 'margin', 'border', 'padding')
+    const height = table.offsetHeight + DecisionTableStage.edges(table, 'top', 'bottom', 'margin')
+      + DecisionTableStage.edges(scroller, 'top', 'bottom', 'margin', 'border', 'padding')
+      + (headRow ? headRow.offsetHeight + DecisionTableStage.edges(headRow, 'top', 'bottom', 'margin') : 0)
     this.root.style.removeProperty('--dmn-table-width')
-    return width && height ? { width, height } : null
+    return table.offsetWidth && table.offsetHeight ? { width, height } : null
+  }
+
+  // The px an element's margins, borders or paddings take on two opposite sides.
+  private static edges(element: HTMLElement | null, start: Side, end: Side, ...boxes: Edge[]): number {
+    if (!element) return 0
+    const style = getComputedStyle(element)
+    const property = (box: Edge, side: Side) => box === 'border' ? `border-${side}-width` : `${box}-${side}`
+    const px = (box: Edge, side: Side) => parseFloat(style.getPropertyValue(property(box, side))) || 0
+    return boxes.reduce((sum, box) => sum + px(box, start) + px(box, end), 0)
   }
 
   // The content box of the table's room (layout px), a pixel short in height: the rows round their heights, and a table
@@ -86,10 +106,8 @@ export class DecisionTableStage {
   private room(): { width: number, height: number } | null {
     const room = this.root.querySelector<HTMLElement>(ROOM)
     if (!room) return null
-    const style = getComputedStyle(room)
-    const padding = (side: 'Left' | 'Right' | 'Top' | 'Bottom') => parseFloat(style[`padding${side}`]) || 0
-    const width = room.clientWidth - padding('Left') - padding('Right')
-    const height = room.clientHeight - padding('Top') - padding('Bottom') - ROUNDING_SLACK
+    const width = room.clientWidth - DecisionTableStage.edges(room, 'left', 'right', 'padding')
+    const height = room.clientHeight - DecisionTableStage.edges(room, 'top', 'bottom', 'padding') - ROUNDING_SLACK
     return width > 0 && height > 0 ? { width, height } : null
   }
 }

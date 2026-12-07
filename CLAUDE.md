@@ -371,16 +371,19 @@ and `components/wardley-maps/`.
   `DecisionTableStage` sets `--dmn-table-zoom` on the element dmn-js renders into, no CSS zoom, so dmn-js keeps placing
   its menus and editors. On a tile
   `DecisionTableViewer.fit(bottomInset)` fits the whole table (width and height, 0.6 to 1.3; measured at two zooms,
-  because the borders do not scale; again once web fonts have loaded) and ends it above the bottom row
+  because the borders do not scale; with the margins, borders and paddings between table, scroller and room; again
+  once web fonts have loaded) and ends it above the bottom row
   (`--dmn-table-bottom-row`), and the head row is announced through `OpenButtonAnchor`: Open sits in it. As in dmn-js,
   the head row stays on top and `.tjs-table-container` scrolls, so the bpmn.io mark keeps its corner and dmn-js'
   menus and editors stay at their cell. In the workspace the zoom panel scales the table from 100 % (Fit: back to
-  100 %; the outline opening keeps the zoom and moves the table right of it). The example deck's `style.css` keeps the
-  toolkit's table card off `.tjs-table`.
+  100 %; the outline opening keeps the zoom and moves the table right of it). `decisionTable.css` keeps a deck's table
+  margin off `.tjs-table` (the toolkit gives every table one); the example deck's `style.css` keeps the rest of the
+  toolkit's table card off.
 - **`DmnSimulate.vue`** — `DmnTable` with the simulation switched on from the start (`DecisionSimulation.pair(true)`).
   One demo slide per hit policy lives in the appendix of `example.md` (`public/hit-policies/*.dmn`).
 - **`DmnModeler.vue`** — `DiagramModeler` with `DmnModelerNotation`: live DRD preview
-  (`DrdLiveViewer`, never enlarged past native size, fitted above the bottom row) and a `dmn-js/lib/Modeler` in the
+  (`DrdLiveViewer`, never enlarged past native size, fitted above the bottom row; without dmn-js' name box of the
+  definitions, which covered a small graph, like a BPMN tile and the static `DmnDrd`) and a `dmn-js/lib/Modeler` in the
   workspace. With
   `engine="camunda"` `DmnModelerSession` mounts `dmn-js-properties-panel`: a `DmnEngine`'s
   `drdModules` are nested under the modeler's **`drd:` key** (dmn-js modelers are composed of
@@ -519,7 +522,7 @@ implementing `StaticNotation` and `ModelerNotation`.
   (2.5% background, 13% border, 12px radius), restyled through `--diagram-js-tile-background`, `-border`,
   `-radius`, `-shadow` and `-inset` (controls' distance to the edges, `TILE_INSET`). `frame="none"` drops the
   card and, once the parent reports a render (`shrinkToDrawnDiagram()`), sets the tile's `max-width` to the drawn
-  diagram (`shrinkWrapWidth`: viewport or letterboxed SVG plus the vertical margin on each side, wider where the bpmn.io watermark or a DRD's definitions box needs room); a new source
+  diagram (`shrinkWrapWidth`: viewport or letterboxed SVG plus the vertical margin on each side, wider where the bpmn.io watermark needs room); a new source
   calls `resetToFullWidth()` first. DMN tables never shrink.
 - **No brand in the addon** (`src/shared/ui/diagramRoles.css`): the tile, the workspace window and `WardleyMapExplore`
   are `.dj-scope`s (`diagram-theme-dark` when dark). Their UI reads
