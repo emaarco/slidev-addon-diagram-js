@@ -73,4 +73,9 @@ async function render(): Promise<void> {
   height: calc(100% - 10px);
   margin: 5px;
 }
+
+/* A click into the diagram focuses diagram-js' canvas; a tile takes no keys, so it shows no focus ring. */
+.live-diagram-canvas :deep(.djs-container svg:focus) {
+  outline: none;
+}
 </style>

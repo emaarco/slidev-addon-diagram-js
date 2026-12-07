@@ -9,6 +9,8 @@ const CONTAINER_WAIT_TIMEOUT_MS = 5000
  * and onSlideEnter, so `show` may be called repeatedly: it waits for the container
  * to get a size, renders each source once, refits on resize, and resolves `false`
  * when the container stays hidden so a later call can retry. Every fit keeps the bottom inset free (`keepBottomFree`).
+ * A tile takes no keys (its Open button is the keyboard path), so its diagram-js canvas is no tab stop; a click still
+ * focuses it, and `LiveDiagram` draws no ring for that.
  */
 export class EmbeddedViewer {
   private viewer: LiveViewer | null = null
@@ -55,10 +57,16 @@ export class EmbeddedViewer {
       return false
     }
 
+    this.leaveTabOrder(container)
     this.viewer.fit?.(this.bottomInset)
     this.shownSource = source
     this.refitOnResize(container)
     return true
+  }
+
+  // After `show`: dmn-js creates a view's canvas only when it opens the view.
+  private leaveTabOrder(container: HTMLElement): void {
+    container.querySelectorAll('.djs-container > svg[tabindex]').forEach(canvas => canvas.setAttribute('tabindex', '-1'))
   }
 
   private waitForSize(container: HTMLElement): Promise<boolean> {
