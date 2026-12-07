@@ -29,7 +29,13 @@ interface DrgElement {
   id: string
   name?: string
   $type: string
-  decisionLogic?: { $type: string, rule?: { id: string }[] }
+  decisionLogic?: { $type: string, rule?: DecisionRule[] }
+}
+
+interface DecisionRule {
+  id: string
+  // The rule's annotation.
+  description?: string
 }
 
 // The DRD's font size in an export, as `DmnDrd` draws it by default.
@@ -71,6 +77,7 @@ export class DmnModelerSession implements ModelerSession {
     this.tableStage = new DecisionTableStage(container)
     modeler.on('views.changed', () => this.onViewChanged())
     this.watchActiveViewer()
+    this.markAnnotations()
     simulation?.attach(modeler)
   }
 
@@ -257,8 +264,15 @@ export class DmnModelerSession implements ModelerSession {
     this.canvasHint.clear()
     this.revealedRuleId = null
     this.watchActiveViewer()
+    this.markAnnotations()
     if (this.activeView()?.type === 'drd') requestAnimationFrame(() => this.fit())
     this.emit('view')
+  }
+
+  // The open table's annotations column stays narrow until a rule has an annotation.
+  private markAnnotations(): void {
+    const view = this.activeView()
+    if (view?.type === 'decisionTable') this.tableStage.markAnnotations(this.rulesOf(view.element.id))
   }
 
   // Edits, selections and zoom of the active view; every view brings its own viewer, each watched once.
@@ -267,7 +281,10 @@ export class DmnModelerSession implements ModelerSession {
     if (!viewer || this.watchedViewers.has(viewer)) return
     this.watchedViewers.add(viewer)
     const eventBus = viewer.get('eventBus')
-    eventBus.on('commandStack.changed', () => this.emit('model'))
+    eventBus.on('commandStack.changed', () => {
+      this.markAnnotations()
+      this.emit('model')
+    })
     eventBus.on('selection.changed', () => this.emit('selection'))
     eventBus.on('canvas.viewbox.changed', () => this.emit('zoom'))
   }
@@ -293,7 +310,7 @@ export class DmnModelerSession implements ModelerSession {
     return (this.modeler.getDefinitions()?.drgElement ?? []).filter((element: DrgElement) => element.$type === 'dmn:Decision')
   }
 
-  private rulesOf(decisionId: string): { id: string }[] {
+  private rulesOf(decisionId: string): DecisionRule[] {
     return this.decisions().find(decision => decision.id === decisionId)?.decisionLogic?.rule ?? []
   }
 

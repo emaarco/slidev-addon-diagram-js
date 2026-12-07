@@ -20,8 +20,8 @@ function stage(room: { width: number, height: number }, natural: { width: number
 }
 
 describe('DecisionTableStage', () => {
-  it('fits the whole table into its room, by the side that runs out first', () => {
-    const { stage: tableStage, zoom } = stage({ width: 800, height: 300 }, { width: 400, height: 200 })
+  it('fits the whole table into its room, by the side that runs out first, a pixel short in height', () => {
+    const { stage: tableStage, zoom } = stage({ width: 800, height: 301 }, { width: 400, height: 200 })
 
     tableStage.fit({ min: 0.6, max: 2 })
 
@@ -57,6 +57,16 @@ describe('DecisionTableStage', () => {
     // 0.5× leaves the table 180 + 40 px wide; one correction step brings it into the 200px.
     expect(tableStage.currentZoom()).toBeLessThan(0.5)
     expect(tableStage.currentZoom() * 360 + 40).toBeLessThanOrEqual(200.5)
+  })
+
+  it('marks a table whose rules carry no annotation, until one has', () => {
+    const { root, stage: tableStage } = stage({ width: 800, height: 300 }, { width: 400, height: 200 })
+
+    tableStage.markAnnotations([{}, { description: '  ' }])
+    expect(root.classList).toContain('decision-table-without-annotations')
+
+    tableStage.markAnnotations([{}, { description: 'Only on weekends' }])
+    expect(root.classList).not.toContain('decision-table-without-annotations')
   })
 
   it('names the head row once dmn-js has drawn it', () => {

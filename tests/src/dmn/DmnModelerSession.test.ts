@@ -303,6 +303,42 @@ describe('DmnModelerSession', () => {
     expect(changes).toEqual(['model', 'view', 'model'])
   })
 
+  it('keeps an open table\'s annotations column narrow until a rule has an annotation', async () => {
+    const rule: { id: string, description?: string } = { id: 'Rule_a' }
+    modeler.getDefinitions.mockReturnValue({
+      id: 'Definitions_1',
+      drgElement: [{ id: 'Dish', $type: 'dmn:Decision', decisionLogic: { $type: 'dmn:DecisionTable', rule: [rule] } }],
+    })
+    modeler.getActiveView.mockReturnValue(TABLE_VIEW)
+    modeler.getActiveViewer.mockReturnValue(viewerOf('table'))
+    await DmnModelerSession.open('<xml/>', { canvas })
+    expect(canvas.classList).toContain('decision-table-without-annotations')
+
+    rule.description = 'Weekends only'
+    fireOnViewer('commandStack.changed')
+
+    expect(canvas.classList).not.toContain('decision-table-without-annotations')
+  })
+
+  it('marks the table a view change opens by its own annotations', async () => {
+    modeler.getDefinitions.mockReturnValue({
+      id: 'Definitions_1',
+      drgElement: [
+        { id: 'Dish', $type: 'dmn:Decision', decisionLogic: { $type: 'dmn:DecisionTable', rule: [{ id: 'Rule_a' }] } },
+        { id: 'Beverages', $type: 'dmn:Decision', decisionLogic: { $type: 'dmn:DecisionTable', rule: [{ id: 'Rule_b', description: 'Ask first' }] } },
+      ],
+    })
+    await DmnModelerSession.open('<xml/>', { canvas })
+
+    modeler.getActiveView.mockReturnValue(TABLE_VIEW)
+    viewChanged()
+    expect(canvas.classList).toContain('decision-table-without-annotations')
+
+    modeler.getActiveView.mockReturnValue(OTHER_TABLE_VIEW)
+    viewChanged()
+    expect(canvas.classList).not.toContain('decision-table-without-annotations')
+  })
+
   describe('Simulate', () => {
     let simulations: DecisionSimulations
 

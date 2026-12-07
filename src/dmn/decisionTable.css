@@ -118,6 +118,26 @@
   min-width: 8.5em;
 }
 
+/* The inputs and outputs take the width their text needs and share the rest: dmn-js' column widths (192px, or what its
+   resize handle stored) would cap a column and wrap its text, so they and the handle go. The annotations are prose in a
+   column of their own width; while no rule has one, the column is as narrow as its label (DecisionTableStage marks the
+   table), still editable in the workspace: it widens as soon as an annotation is being written. */
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table thead th:not(.index-column, .annotation) {
+  width: auto !important;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table thead th.annotation {
+  width: 16em !important;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas).decision-table-without-annotations:not(:has(td.annotation:focus-within)) .tjs-table thead th.annotation {
+  width: 1px !important;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .resize-column-handle {
+  display: none !important;
+}
+
 :is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table thead .clause {
   margin: 0 !important;
   font-size: 0.78em !important;
@@ -194,8 +214,9 @@
   font-size: 0.9em;
 }
 
-.dmn-table-wrapper.hide-annotations th.annotation,
-.dmn-table-wrapper.hide-annotations td.annotation {
+/* A tile shows the annotations only with `showAnnotations` and only when a rule has one. */
+.dmn-table-wrapper.hide-annotations :is(th, td).annotation,
+.dmn-table-wrapper .decision-table-without-annotations :is(th, td).annotation {
   display: none !important;
 }
 
