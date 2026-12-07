@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('bpmn-js/lib/Viewer', async () => ({ default: (await import('./fakeBpmnJs')).FakeBpmnViewer }))
 
 import { BpmnSimulationViewer } from '../../../src/bpmn/BpmnSimulationViewer'
+import type { TokenSimulation } from '../../../src/bpmn/TokenSimulation'
 import { bpmnJs, FakeBpmnViewer, SMALL_DIAGRAM } from './fakeBpmnJs'
 
 function containerOfWidth(width: number): HTMLDivElement {
@@ -21,14 +22,6 @@ describe('BpmnSimulationViewer', () => {
     new BpmnSimulationViewer(container, { additionalModules: modules })
 
     expect(FakeBpmnViewer).toHaveBeenCalledWith({ container, additionalModules: modules })
-  })
-
-  it('marks its container so the simulation chrome styles apply', () => {
-    const container = containerOfWidth(600)
-
-    new BpmnSimulationViewer(container, {})
-
-    expect(container.classList.contains('bpmn-simulation-chrome')).toBe(true)
   })
 
   it('imports the source on show', async () => {
@@ -59,18 +52,16 @@ describe('BpmnSimulationViewer', () => {
     expect(bpmnJs.lastViewer().fittedViewbox()).toMatchObject({ width: 800, height: 500 })
   })
 
-  it.each([
-    [1200, '1'],
-    [600, '1'],
-    [450, '0.75'],
-    [300, '0.5'],
-    [100, '0.5'],
-  ])('scales the simulation toggle for a %ipx wide container to %s', (width, expectedScale) => {
-    const container = containerOfWidth(width)
+  it('hands its simulation to the tile\'s controls until it is destroyed', () => {
+    const simulation = { attach: vi.fn(), detach: vi.fn() }
+    const viewer = new BpmnSimulationViewer(containerOfWidth(600), {})
 
-    new BpmnSimulationViewer(container, {}).fit()
+    viewer.useControls(simulation as unknown as TokenSimulation)
+    const service = simulation.attach.mock.calls[0][0] as (name: string) => unknown
+    expect(service('toggleMode')).toBe(bpmnJs.lastViewer().toggleMode)
 
-    expect(container.style.getPropertyValue('--bts-toggle-scale')).toBe(expectedScale)
+    viewer.destroy()
+    expect(simulation.detach).toHaveBeenCalledWith(service)
   })
 
   it('destroys the bpmn-js viewer', () => {

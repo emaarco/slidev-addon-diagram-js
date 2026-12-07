@@ -131,7 +131,7 @@ mode: token
 height: 325px
 ---
 
-Animated token flow makes the process instantly clear to your audience.
+Animated token flow makes the process instantly clear to your audience: **Simulate**, then ▶ starts at the start event.
 
 ---
 layout: content
@@ -140,7 +140,7 @@ eyebrow: Bpmn-Token-Simulation
 accent: blue
 ---
 
-Plays an animated token through the process; Open runs it in the workspace, with Model next to Simulate to edit it.
+Plays an animated token through the process: **Simulate** bottom-left, then ▶, reset, speed and the log. Open runs it in the workspace; Stop there edits the process.
 
 | Prop | Type | Description |
 |---|---|---|
@@ -158,7 +158,7 @@ eyebrow: Bpmn-Token-Simulation
 accent: blue
 ---
 
-With `engine="zeebe"`, FEEL decides the path from the data in the pill; ▶ starts with it.
+With `engine="zeebe"`, FEEL decides the path from the data in the pill; **Simulate**, then ▶ starts with it.
 
 <BpmnTokenSimulation bpmnFilePath="/bike-order.bpmn" engine="zeebe" scenariosFilePath="/bike-order.scenarios.json" height="300px" />
 
@@ -304,7 +304,7 @@ A full modeler canvas for workshops. Set an `engine` for its properties panel.
 |---|---|---|
 | `bpmnFilePath` | string | Path to the file (omit for blank canvas) |
 | `engine` | zeebe / camunda7 | Adds the matching properties panel |
-| `tokenSimulation` | boolean | Token flow inside the modeler |
+| `tokenSimulation` | boolean | Simulate on the tile and in the workspace |
 | `transactionBoundaries` | boolean | Overlay Camunda 7 boundaries |
 | `frame` | card / none | Its own card, or none and fit to the diagram |
 | `save` | boolean | Save and Save as… in the workspace |

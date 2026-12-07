@@ -50,8 +50,8 @@ export class BpmnModelerNotation implements LiveNotation, ModelerNotation {
       }).createViewer(container)
     }
     if (!this.options.tokenSimulation) return new BpmnLiveViewer(container, { bpmnRenderer }, this.options.maxScale)
-    const { maxScale, dataSimulation } = this.options
-    return new BpmnTokenSimulationNotation({ maxScale, dataSimulation, theme: this.theme }).createViewer(container)
+    const { maxScale, dataSimulation, simulations } = this.options
+    return new BpmnTokenSimulationNotation({ maxScale, dataSimulation, theme: this.theme, simulation: simulations?.tile }).createViewer(container)
   }
 
   openModeler(source: string, containers: ModelerContainers): Promise<ModelerSession> {

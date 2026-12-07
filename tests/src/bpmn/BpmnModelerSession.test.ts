@@ -16,6 +16,7 @@ vi.mock('../../../src/bpmn/engines/camunda7', () => ({
 }))
 
 import { type BpmnModelerOptions, BpmnModelerSession } from '../../../src/bpmn/BpmnModelerSession'
+import { TokenSimulation } from '../../../src/bpmn/TokenSimulation'
 import { DiagramTheme } from '../../../src/shared/lib/DiagramTheme'
 import { accentScopeColorsModule } from '../../../src/bpmn/tokenSimulationViewerModules'
 import { bpmnJs, SMALL_DIAGRAM } from './fakeBpmnJs'
@@ -202,57 +203,58 @@ describe('BpmnModelerSession', () => {
       expect(session.mode()).toBe('model')
     })
 
-    it('offers Simulate with the token simulation and Path with the path simulation', async () => {
+    it('offers Path with the path simulation; the token simulation is no mode', async () => {
       const pathSimulation = { engine: 'zeebe' as const, onTarget: vi.fn(), onModelChanged: vi.fn() }
 
-      const session = await open({ tokenSimulation: true, pathSimulation })
-
-      expect(session.modes).toEqual(['model', 'simulate', 'path'])
-    })
-
-    it('switches the token simulation on in Simulate, with nothing selected, and off again in Model', async () => {
-      const session = await open({ tokenSimulation: true })
-      const { toggleMode, selection } = bpmnJs.lastModeler()
-
-      session.setMode('simulate')
-      expect(selection.select).toHaveBeenCalledWith(null)
-      expect(toggleMode.toggleMode).toHaveBeenLastCalledWith(true)
-      expect(session.mode()).toBe('simulate')
-
-      session.setMode('model')
-      expect(toggleMode.toggleMode).toHaveBeenLastCalledWith(false)
-      expect(session.mode()).toBe('model')
+      expect((await open({ tokenSimulation: true })).modes).toEqual(['model'])
+      expect((await open({ tokenSimulation: true, pathSimulation })).modes).toEqual(['model', 'path'])
     })
 
     it('ignores a mode it does not offer', async () => {
-      const session = await open()
+      const session = await open({ tokenSimulation: true })
 
       session.setMode('simulate')
 
       expect(session.mode()).toBe('model')
       expect(bpmnJs.lastModeler().toggleMode.toggleMode).not.toHaveBeenCalled()
     })
+  })
 
-    it('follows the plugin when it switches itself (T on the canvas) and tells the workspace', async () => {
+  describe('token simulation', () => {
+    it('hands the modeler\'s simulation to the workspace\'s controls until it is destroyed', async () => {
+      const simulations = { tile: new TokenSimulation(), workspace: new TokenSimulation() }
+      const session = await open({ tokenSimulation: true, simulations })
+
+      bpmnJs.lastModeler().fire('tokenSimulation.toggleMode', { active: true })
+      expect(simulations.workspace.active.value).toBe(true)
+      expect(simulations.tile.active.value).toBe(false)
+
+      session.destroy()
+      expect(simulations.workspace.active.value).toBe(false)
+    })
+
+    it('opens with the simulation switched on when the slide asks for it', async () => {
+      await open({ tokenSimulation: true, simulateOnOpen: true })
+
+      expect(bpmnJs.lastModeler().toggleMode.toggleMode).toHaveBeenLastCalledWith(true)
+    })
+
+    it('opens with the simulation off otherwise', async () => {
+      await open({ tokenSimulation: true })
+
+      expect(bpmnJs.lastModeler().toggleMode.toggleMode).not.toHaveBeenCalled()
+    })
+
+    it('selects nothing once the simulation runs, and stays in Model without telling a mode change', async () => {
       const session = await open({ tokenSimulation: true })
       const changes: string[] = []
       session.onChange(change => changes.push(change))
 
       bpmnJs.lastModeler().fire('tokenSimulation.toggleMode', { active: true })
-      expect(session.mode()).toBe('simulate')
-
       bpmnJs.lastModeler().fire('tokenSimulation.toggleMode', { active: false })
+
+      expect(bpmnJs.lastModeler().selection.select).toHaveBeenCalledWith(null)
       expect(session.mode()).toBe('model')
-      expect(changes).toEqual(['mode', 'mode'])
-    })
-
-    it('reports no mode change when the session switched the plugin itself', async () => {
-      const session = await open({ tokenSimulation: true })
-      const changes: string[] = []
-      session.onChange(change => changes.push(change))
-
-      session.setMode('simulate')
-
       expect(changes).toEqual([])
     })
   })
@@ -342,15 +344,26 @@ describe('BpmnModelerSession', () => {
       expect(data.detach).toHaveBeenCalledWith(target)
     })
 
-    it('leaves Path when the token simulation is switched on with T', async () => {
+    it('goes back to Model when the token simulation is switched on in Path (T), and tells the workspace', async () => {
       const session = await openWithPath({ tokenSimulation: true })
       const [target] = data.attach.mock.calls[0]
       session.setMode('path')
+      const changes: string[] = []
+      session.onChange(change => changes.push(change))
 
       bpmnJs.lastModeler().fire('tokenSimulation.toggleMode', { active: true })
 
-      expect(session.mode()).toBe('simulate')
+      expect(session.mode()).toBe('model')
+      expect(changes).toEqual(['mode'])
       expect(data.setMarking).toHaveBeenLastCalledWith(target, false)
+    })
+
+    it('switches the token simulation off for Path', async () => {
+      const session = await openWithPath({ tokenSimulation: true })
+
+      session.setMode('path')
+
+      expect(bpmnJs.lastModeler().toggleMode.toggleMode).toHaveBeenLastCalledWith(false)
     })
 
     it('reports every edit so the controls and the path can follow it', async () => {
@@ -392,10 +405,10 @@ describe('BpmnModelerSession', () => {
       expect(data.attach).toHaveBeenCalledWith(expect.anything(), 'workspace', false)
     })
 
-    it('stays in Simulate when the data simulation switches on and restarts the run', async () => {
+    it('stays in Model when the data simulation switches on and restarts the run', async () => {
       const { opening } = openWithData()
       const session = await opening
-      session.setMode('simulate')
+      bpmnJs.lastModeler().toggleMode.toggleMode(true)
       const changes: string[] = []
       session.onChange(change => changes.push(change))
       // Like the plugin: switching the data simulation restarts a running token simulation.
@@ -406,7 +419,7 @@ describe('BpmnModelerSession', () => {
       await nextTick()
 
       expect(dataSimulation().setEnabled).toHaveBeenLastCalledWith(true)
-      expect(session.mode()).toBe('simulate')
+      expect(session.mode()).toBe('model')
       expect(changes).not.toContain('mode')
     })
   })

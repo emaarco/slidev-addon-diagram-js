@@ -84,9 +84,6 @@ import WorkspaceIcon from './workspace/WorkspaceIcon.vue'
 
 // At most this many inputs sit in the collapsed pill; on a tile only when all of them fit.
 const INLINE_CAP = { tile: 2, workspace: 3 } as const
-// The pill keeps the tile's inset (--diagram-js-tile-inset, 8px by default) to its edges, like Open in the opposite
-// corner; this is the fallback while the anchor has no computed position.
-const DEFAULT_TILE_INSET = 8
 // Above the drawer stays room for the Open button (inset, 22px, gap): the drawer never covers it.
 const TILE_OPEN_RESERVE = 38
 // The `+N` button with its separator, in em of the pill's text.
@@ -101,7 +98,7 @@ const props = withDefaults(defineProps<{
   emptyNote?: string
   // A problem with the data itself, e.g. a scenario file that cannot be loaded.
   notice?: string | null
-  // On a tile the pill sits bottom-left inside it; in the workspace the host places it below the palette.
+  // The bottom-left row it sits in: the tile's (inside the tile), or the workspace canvas's (below the palette).
   placement?: 'tile' | 'workspace'
 }>(), {
   scenarios: () => [],
@@ -165,21 +162,23 @@ function close(): void {
 }
 
 // Which inline controls fit completely next to the scenario, measured on every change and resize: never cut off,
-// never wider than the room the tile (or the workspace canvas) leaves.
+// never wider than the room the row leaves it (the anchor takes what the islands before it leave).
 async function fitInlineControls(): Promise<void> {
   await nextTick()
   const anchor = anchorRef.value
-  const container = anchor?.parentElement
-  // Not laid out yet (a preloaded, hidden slide): measure again once the container has a width.
-  if (!anchor || !container || container.clientWidth === 0) return
-  const inset = props.placement === 'tile' ? Number.parseFloat(getComputedStyle(anchor).left) || DEFAULT_TILE_INSET : 0
-  const width = container.clientWidth - 2 * inset
+  // Not laid out yet (a preloaded, hidden slide): measure again once the row has a width.
+  if (!anchor || anchor.clientWidth === 0) return
+  const width = anchor.clientWidth
   roomWidth.value = width
-  roomHeight.value = props.placement === 'tile' ? container.clientHeight - inset - TILE_OPEN_RESERVE : null
+  // The drawer grows up from the row's bottom, the anchor's, up to below Open.
+  roomHeight.value = props.placement === 'tile' ? anchor.offsetTop + anchor.offsetHeight - TILE_OPEN_RESERVE : null
   const pill = pillRef.value
   if (!pill) return
   // Only the collapsed pill counts: the drawer opens over the diagram.
-  pillRoom?.measure(anchor)
+  if (pillRoom) {
+    pillRoom.measure(anchor)
+    measuredAnchor = anchor
+  }
   anchor.classList.add('is-measuring')
   const full = pill.offsetWidth
   const widths = [...pill.querySelectorAll<HTMLElement>('.data-pill-var')].map(row => row.offsetWidth)
@@ -217,34 +216,44 @@ function closeOnOutsideClick(event: PointerEvent): void {
   if (isOpen.value && !anchorRef.value?.contains(event.target as Node)) close()
 }
 
+// The anchor the tile's room was last measured from; it goes with the pill.
+let measuredAnchor: HTMLElement | null = null
+function releaseRoom(): void {
+  if (measuredAnchor) pillRoom?.release(measuredAnchor)
+  measuredAnchor = null
+}
+
+// The anchor takes the row's room: its width changes with the tile and with the islands before it (a Simulate button's
+// controls appearing), the drawer's height with the row's (the tile's) height.
 let resizeObserver: ResizeObserver | null = null
-function observeContainer(): void {
+function observeRoom(): void {
   resizeObserver?.disconnect()
-  const container = anchorRef.value?.parentElement
-  if (typeof ResizeObserver === 'undefined' || !container) return
+  const anchor = anchorRef.value
+  if (typeof ResizeObserver === 'undefined' || !anchor) return
   resizeObserver = new ResizeObserver(() => { fitInlineControls() })
-  resizeObserver.observe(container)
+  resizeObserver.observe(anchor)
+  if (anchor.parentElement) resizeObserver.observe(anchor.parentElement)
 }
 
 onMounted(() => {
-  observeContainer()
+  observeRoom()
   fitInlineControls()
   document.addEventListener('keydown', closeOnEscape, true)
   document.addEventListener('pointerdown', closeOnOutsideClick, true)
 })
 onUnmounted(() => {
-  pillRoom?.release()
+  releaseRoom()
   resizeObserver?.disconnect()
   document.removeEventListener('keydown', closeOnEscape, true)
   document.removeEventListener('pointerdown', closeOnOutsideClick, true)
 })
 watch(isShown, async (shown) => {
   if (!shown) {
-    pillRoom?.release()
+    releaseRoom()
     return
   }
   await nextTick()
-  observeContainer()
+  observeRoom()
 })
 watch(() => [
   props.fields.map(field => `${field.name}:${field.kind}:${field.text ?? ''}:${field.changed}`).join('|'),
@@ -259,10 +268,13 @@ watch(() => props.fields.length, (count) => {
 </script>
 
 <style>
-/* The data pill: bottom-left inside the tile, the same island bottom-left in the
-   workspace, below the palette. Collapsed it holds the scenario and the inputs that fit; one expand opens the drawer with every
+/* The data pill: an island of the bottom-left row inside the tile, the same island in the workspace's row below the
+   palette. Its anchor takes the room the row leaves (the pill and the drawer start at its left edge); only the pill and
+   the drawer take clicks. Collapsed it holds the scenario and the inputs that fit; one expand opens the drawer with every
    input. Sizes are in em of the anchor's text (10px on a tile, 13px in the workspace), so both placements share them. */
 .data-pill-anchor {
+  flex: 1 1 0;
+  pointer-events: none;
   --data-pill-height: 22px;
   --data-pill-radius: var(--dj-radius-sm);
   --data-pill-glass: color-mix(in srgb, var(--dj-raised) 88%, transparent);
@@ -271,7 +283,6 @@ watch(() => props.fields.length, (count) => {
   flex-direction: column;
   align-items: flex-start;
   min-width: 0;
-  max-width: var(--data-pill-room, 100%);
   font-family: var(--dj-font);
   font-size: 10px;
   line-height: 1.4;
@@ -286,22 +297,19 @@ watch(() => props.fields.length, (count) => {
   box-sizing: border-box;
 }
 
-.data-pill-anchor.data-pill--tile {
-  position: absolute;
-  left: var(--diagram-js-tile-inset, 8px);
-  bottom: var(--diagram-js-tile-inset, 8px);
-  z-index: 6;
+.data-pill-anchor > * {
+  pointer-events: auto;
 }
 
 .data-pill-anchor.data-pill--workspace {
   --data-pill-height: 32px;
   --data-pill-radius: var(--dj-radius-md);
-  position: relative;
   font-size: 13px;
 }
 
+/* Measured at its natural width, out of the row's flex for the moment. */
 .data-pill-anchor.is-measuring {
-  max-width: none !important;
+  flex: none !important;
   width: max-content !important;
 }
 

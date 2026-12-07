@@ -320,21 +320,29 @@ describe('BpmnModeler.vue', () => {
       })))
     })
 
-    it('runs the preview with the scenarios\' data, the data pill on the tile and in Simulate, ▶ starting with it', async () => {
+    it('runs the preview with the scenarios\' data, Simulate and the data pill on the tile and in the workspace, ▶ starting with it', async () => {
       const wrapper = await mountAndRender({ bpmnFilePath: 'test.bpmn', tokenSimulation: true, engine: 'zeebe', scenariosFilePath: 'test.scenarios.json' })
 
       expect(bpmnJs.lastViewer().options.dataSimulation).toEqual({ engine: 'zeebe', scenarios: SCENARIOS })
+      expect(wrapper.find('.diagram-modeler-bottom-left .token-simulation-switch').exists()).toBe(true)
       expect(wrapper.find('.data-pill--tile input[name="orderTotal"]').exists()).toBe(true)
 
       await click(OPEN)
-      expect(document.body.querySelector('.diagram-workspace .data-pill-anchor')).toBeNull()
-      await switchMode('Simulate')
+      expect(document.body.querySelector('.diagram-workspace .workspace-bottom-left .token-simulation-switch')?.textContent?.trim()).toBe('Simulate')
       expect(document.body.querySelector('.diagram-workspace .data-pill--workspace input[name="orderTotal"]')).not.toBeNull()
       const start = vi.fn()
       ;(bpmnJs.services.dataStartForm as { open: (event: unknown, start: () => void) => void }).open({}, start)
       expect(bpmnJs.services.dataSimulation).toMatchObject({ setStartVariables: expect.any(Function) })
       expect((bpmnJs.services.dataSimulation as { setStartVariables: ReturnType<typeof vi.fn> }).setStartVariables).toHaveBeenLastCalledWith({ orderTotal: 1290 })
       expect(start).toHaveBeenCalled()
+    })
+
+    it('shows Simulate in the workspace only, not on a tile the path simulation takes', async () => {
+      const wrapper = await mountAndRender({ bpmnFilePath: 'test.bpmn', tokenSimulation: true, pathSimulation: true, variables: { orderTotal: 1 } })
+
+      expect(wrapper.find('.token-simulation-switch').exists()).toBe(false)
+      await click(OPEN)
+      expect(document.body.querySelector('.diagram-workspace .token-simulation-switch')).not.toBeNull()
     })
 
     it('decides the gateways in Simulate from the path\'s data, FEEL without an engine', async () => {
@@ -461,9 +469,15 @@ describe('BpmnModeler.vue', () => {
 
       expect(bpmnJs.lastModeler().options.additionalModules).toEqual(['token-simulation-modeler', expect.objectContaining({ coloredScopes: expect.any(Array) })])
       expect(bpmnJs.lastModeler().toggleMode.toggleMode).not.toHaveBeenCalled()
-      const modes = [...document.body.querySelectorAll('.workspace-modes button')]
-      expect(modes.map(mode => [mode.textContent, mode.getAttribute('aria-pressed')])).toEqual([['Model', 'true'], ['Simulate', 'false']])
+      // Simulate is a button of the bottom-left row, no mode: with Model alone there is no switch.
+      expect(document.body.querySelector('.workspace-modes')).toBeNull()
+      const simulate = document.body.querySelector<HTMLButtonElement>('.diagram-workspace .token-simulation-switch')!
+      simulate.click()
+      await settle()
+      expect(bpmnJs.lastModeler().toggleMode.toggleMode).toHaveBeenLastCalledWith(true)
+      expect(simulate.textContent?.trim()).toBe('Stop')
     })
+
 
     it('shows transaction boundaries with transactionBoundaries and engine="camunda7"', async () => {
       mockFetchSuccess()

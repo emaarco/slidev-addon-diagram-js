@@ -10,11 +10,12 @@
     :frame="props.frame"
     :save="props.save"
     :openable="props.fullscreen"
-    openMode="simulate"
   >
-    <!-- With data: the data pill inside the tile, and in the workspace while Simulate runs; ▶ starts with it. -->
-    <template v-if="data" #data="{ placement, mode }">
-      <BpmnDataPill v-if="placement === 'tile' || mode === 'simulate'" :data="data" :placement="placement" />
+    <!-- Bottom-left, on the tile and in the workspace: Simulate with its controls, and with data the data pill, whose
+         scenario and values ▶ starts with. -->
+    <template #data="{ placement }">
+      <TokenSimulationControls :simulation="simulations[placement]" :placement="placement" />
+      <BpmnDataPill v-if="data" :data="data" :placement="placement" />
     </template>
   </DiagramModeler>
 </template>
@@ -26,7 +27,9 @@ import { BpmnModelerNotation } from '../../src/bpmn/BpmnModelerNotation'
 import { BpmnScenarioData } from '../../src/bpmn/BpmnScenarioData'
 import { BpmnTokenSimulationNotation } from '../../src/bpmn/BpmnTokenSimulationNotation'
 import type { Engine } from '../../src/bpmn/engines/bpmnEngines'
+import { TokenSimulation } from '../../src/bpmn/TokenSimulation'
 import BpmnDataPill from '../../src/bpmn/ui/BpmnDataPill.vue'
+import TokenSimulationControls from '../../src/bpmn/ui/TokenSimulationControls.vue'
 import { parseMaxScale } from '../../src/bpmn/utils/parseMaxScale'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
@@ -37,7 +40,7 @@ const props = withDefaults(defineProps<{
   bpmnFilePath: string
   width?: string
   height?: string
-  // Offers Open: the workspace window in Simulate, with Model next to it.
+  // Offers Open: the workspace window with the simulation switched on; Stop there edits the process.
   fullscreen?: boolean
   maxScale?: number
   engine?: Engine
@@ -61,14 +64,18 @@ const data = props.engine && props.scenariosFilePath
   ? new BpmnScenarioData(() => ({ scenariosFilePath: props.scenariosFilePath, controls: 'auto' }))
   : null
 const dataSimulation = data ? { engine: props.engine!, data } : undefined
+// The controls of the tile and of the workspace, each over its own diagram's simulation.
+const simulations = { tile: new TokenSimulation(), workspace: new TokenSimulation() }
 
 const theme = new DocumentTheme(() => props.theme).name
-const notation = computed(() => new BpmnTokenSimulationNotation({ maxScale, dataSimulation, theme: new DiagramTheme(theme.value) }))
-// Open runs the same simulation (with its data) in the modeler: Simulate, and Model to edit the diagram.
+const notation = computed(() => new BpmnTokenSimulationNotation({ maxScale, dataSimulation, theme: new DiagramTheme(theme.value), simulation: simulations.tile }))
+// Open runs the same simulation (with its data) in the modeler, switched on; Stop leaves the diagram to edit.
 const workspaceNotation = computed(() => new BpmnModelerNotation({
   tokenSimulation: true,
   transactionBoundaries: false,
   dataSimulation,
+  simulations,
+  simulateOnOpen: true,
   maxScale,
 }, new DiagramTheme(theme.value)))
 </script>

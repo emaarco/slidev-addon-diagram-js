@@ -10,44 +10,22 @@
   --transaction-boundary-background-color: var(--dj-accent);
 }
 
-/* Simulation chrome of a BpmnSimulationViewer, which sets --bts-toggle-scale on its container. */
-.bpmn-simulation-chrome .bts-toggle-mode,
-.bpmn-simulation-chrome .bts-palette,
-.bpmn-simulation-chrome .bts-scopes {
-  transform: scale(var(--bts-toggle-scale, 1));
-  transform-origin: top left;
+/* The token simulation's own chrome is off on tiles and in the workspace: TokenSimulationControls (Simulate, ▶/❚❚,
+   reset, speed, the log) and its frame replace the plugin's toggle, palette (with the data simulation's Variables
+   entry), speed bar, scopes, notifications, log and 4px frame. Its pads stay where they move the run on: ▶ on a start
+   event, a waiting event or task, and the gateway pads where no data decides; its pause points (a pad that changes on
+   hover) go. */
+.dj-scope :is(.bts-toggle-mode, .bts-palette, .bts-set-animation-speed, .bts-scopes, .bts-notifications, .bts-log) {
+  display: none !important;
 }
 
-/* Trim the toggle pill down from its 16px default — smaller and less dominant,
-   but still clearly larger than the 11px chrome buttons. Its icon is height:1em,
-   so font-size drives the whole pill; composes with the --bts-toggle-scale above. */
-.bpmn-simulation-chrome .bts-toggle-mode {
-  font-size: 13px;
+/* The plugin draws its warning frame with !important. */
+.dj-scope .bjs-container.simulation .djs-container {
+  box-shadow: none !important;
 }
 
-/* On a slide tile the toggle and the simulation palette below it sit at the tile's inset, like Expand. LiveDiagram
-   insets the canvas by 5px; the library puts the palette 40px below the toggle. */
-.diagram-tile .bpmn-simulation-chrome .bts-toggle-mode {
-  top: calc(var(--diagram-js-tile-inset, 8px) - 5px);
-  left: calc(var(--diagram-js-tile-inset, 8px) - 5px);
-}
-
-.diagram-tile .bpmn-simulation-chrome .bts-palette {
-  top: calc(var(--diagram-js-tile-inset, 8px) + 35px);
-  left: calc(var(--diagram-js-tile-inset, 8px) - 5px);
-}
-
-/* Bottom-centred speed selector: keep upstream's translate(-50%, 0) and compose
-   with scale anchored to the element's bottom-centre so centring is preserved. */
-.bpmn-simulation-chrome .bts-set-animation-speed {
-  transform: translate(-50%, 0) scale(var(--bts-toggle-scale, 1));
-  transform-origin: 50% 100%;
-}
-
-/* bpmn-js watermark anchored bottom-right; scale alongside the simulation chrome. */
-.bpmn-simulation-chrome .bjs-powered-by {
-  transform: scale(var(--bts-toggle-scale, 1));
-  transform-origin: bottom right;
+.dj-scope .bts-context-pad.bts-context-pad:has(> .hide-hover) {
+  display: none;
 }
 
 .diagram-theme-dark .bts-container {
@@ -59,7 +37,8 @@
   --bio-text-subtlest: #808080;
 }
 
-.diagram-workspace.diagram-theme-dark .bts-container {
+/* A running simulation repaints the elements; dark on a dark tile and in a dark workspace. */
+.dj-scope.diagram-theme-dark .bts-container {
   --token-simulation-element-stroke-color: #e6e6e6;
   --token-simulation-element-fill-color: #1e1e1e;
   --token-simulation-active-outgoing-flow-stroke-color: #e6e6e6;
@@ -145,70 +124,10 @@
   --token-simulation-highlighted-scope-stroke-color: var(--dj-accent);
 }
 
-/* In the workspace the mode switch replaces the plugin's own toggle (`T` still works), and its toolbar takes the
-   palette's place while the simulation runs. */
-.diagram-workspace .bts-toggle-mode {
-  display: none;
-}
-
-.diagram-workspace .bts-palette {
-  top: 12px;
-  left: 12px;
-  border-radius: var(--dj-radius-md);
-}
-
-.diagram-workspace .bts-scopes {
-  top: 12px;
-  left: 64px;
-}
-
 /* The data pill switches the data simulation on the tile and in the workspace ("No data" is off, any data on), so the
    plugin's own switch is not shown. */
 .dj-scope .bds-data-toggle {
   display: none !important;
-}
-
-/* A tile's bottom-left corner belongs to the data pill: the run's speed control moves to the top-right, below Open
-   (LiveDiagram insets the canvas by 5px). */
-.diagram-modeler-preview:has(.data-pill-anchor) .bpmn-simulation-chrome .bts-set-animation-speed {
-  top: calc(var(--diagram-js-tile-inset, 8px) + 25px);
-  right: calc(var(--diagram-js-tile-inset, 8px) - 5px);
-  bottom: auto;
-  left: auto;
-  transform: scale(var(--bts-toggle-scale, 1));
-  transform-origin: top right;
-}
-
-/* The bottom-left row of the workspace belongs to the Boundaries chip and the data pill: the run's speed control moves
-   to the top-right corner, its notifications above the row. */
-.diagram-workspace .bts-set-animation-speed {
-  top: 12px;
-  right: 12px;
-  bottom: auto;
-  left: auto;
-  transform: none;
-}
-
-.diagram-workspace .bts-notifications {
-  left: 12px;
-  bottom: 56px;
-}
-
-/* Its log and notifications on the window's surfaces. */
-.diagram-workspace .bts-container {
-  --token-simulation-control-background: var(--dj-raised);
-  --token-simulation-highlight-background: var(--dj-hover);
-  --token-simulation-control-color: var(--dj-text);
-  --token-simulation-control-color-subtle: var(--dj-text-muted);
-}
-
-.diagram-workspace .bts-log,
-.diagram-workspace .bts-notifications .bts-notification {
-  font-family: inherit;
-  color: var(--dj-text);
-  border: 1px solid var(--dj-line);
-  border-radius: var(--dj-radius-md);
-  box-shadow: var(--dj-shadow-1);
 }
 
 /* BpmnExplore: the groups only frame the shots and are not drawn; what lies outside the framed group fades over the

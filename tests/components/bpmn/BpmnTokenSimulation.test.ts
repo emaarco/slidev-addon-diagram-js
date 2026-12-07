@@ -148,13 +148,38 @@ describe('BpmnTokenSimulation.vue', () => {
       expect(wrapper.text()).not.toContain('Loading BPMN diagram...')
     })
 
-    it('scales the simulation toggle down in a narrow viewer', async () => {
+    it('switches the tile\'s simulation on and off with Simulate bottom-left, its controls next to it', async () => {
       mockFetchSuccess()
+      const wrapper = await mountAndRender()
+      const simulate = wrapper.find('.diagram-modeler-bottom-left .token-simulation-switch')
+      expect(simulate.text()).toBe('Simulate')
+      expect(wrapper.find('.token-simulation-controls').exists()).toBe(false)
 
-      const wrapper = await mountAndRender({}, 300)
+      await simulate.trigger('click')
 
-      const canvas = wrapper.find('.live-diagram-canvas').element as HTMLElement
-      expect(canvas.style.getPropertyValue('--bts-toggle-scale')).toBe('0.5')
+      expect(bpmnJs.lastViewer().toggleMode.toggleMode).toHaveBeenLastCalledWith(true)
+      expect(simulate.text()).toBe('Stop')
+      expect(wrapper.find('.diagram-modeler-bottom-left .token-simulation-controls').exists()).toBe(true)
+
+      await simulate.trigger('click')
+      expect(bpmnJs.lastViewer().toggleMode.toggleMode).toHaveBeenLastCalledWith(false)
+      expect(wrapper.find('.token-simulation-controls').exists()).toBe(false)
+    })
+
+    it('runs the new viewer\'s simulation once the theme rebuilds the tile', async () => {
+      mockFetchSuccess()
+      const wrapper = await mountAndRender({ theme: 'light' })
+      const lightViewer = bpmnJs.lastViewer()
+
+      await wrapper.setProps({ theme: 'dark' })
+      giveSize(wrapper.find('.live-diagram-canvas').element, 800, 500)
+      await settle()
+      expect(bpmnJs.lastViewer()).not.toBe(lightViewer)
+      await wrapper.find('.token-simulation-switch').trigger('click')
+
+      expect(bpmnJs.lastViewer().toggleMode.toggleMode).toHaveBeenLastCalledWith(true)
+      expect(lightViewer.toggleMode.toggleMode).not.toHaveBeenCalled()
+      expect(wrapper.find('.token-simulation-switch').text()).toBe('Stop')
     })
 
     it('caps the fit at maxScale', async () => {
@@ -231,7 +256,7 @@ describe('BpmnTokenSimulation.vue', () => {
       expect(button(OPEN)).toBeNull()
     })
 
-    it('opens a modeler with the token simulation in Simulate when Open is clicked', async () => {
+    it('opens a modeler with the token simulation switched on when Open is clicked', async () => {
       mockFetchSuccess()
       await mountAndRender()
 
@@ -243,8 +268,9 @@ describe('BpmnTokenSimulation.vue', () => {
       expect(modeler.options.additionalModules).toContain('token-simulation-modeler')
       expect(modeler.importXML).toHaveBeenCalledWith(BPMN_XML)
       expect(modeler.toggleMode.toggleMode).toHaveBeenLastCalledWith(true)
-      const modes = [...document.body.querySelectorAll('.workspace-modes button')]
-      expect(modes.map(mode => [mode.textContent, mode.getAttribute('aria-pressed')])).toEqual([['Model', 'false'], ['Simulate', 'true']])
+      // The simulation is no mode: with Model alone there is no switch, Stop sits bottom-left.
+      expect(document.body.querySelector('.workspace-modes')).toBeNull()
+      expect(workspace()!.querySelector('.workspace-bottom-left .token-simulation-switch')?.textContent?.trim()).toBe('Stop')
     })
 
     it('draws the tile and the workspace dark with theme="dark"', async () => {

@@ -43,8 +43,11 @@
         </template>
       </ToolbarButton>
 
-      <!-- The data pill inside the tile, bottom-left; the workspace shows the same slot bottom-left on its canvas. -->
-      <slot name="data" placement="tile" :mode="props.openMode ?? 'model'" />
+      <!-- The tile's bottom-left row (a Simulate button, the data pill), a layer over the whole preview, so an island can
+           also place a panel against the view; the workspace shows the same slot in the bottom-left row of its canvas. -->
+      <div v-if="$slots.data" class="diagram-modeler-bottom-left">
+        <slot name="data" placement="tile" :mode="props.openMode ?? 'model'" />
+      </div>
     </div>
 
     <DiagramWorkspace
@@ -114,8 +117,8 @@ const workspaceSource = ref('')
 const isWorkspaceOpen = ref(false)
 const tileRef = ref<InstanceType<typeof DiagramTile> | null>(null)
 const file = new DiagramFile(props.filePath, props.notation.fileExtension)
-// The data pill in the tile measures the room it takes at the bottom; the live preview fits the diagram above it, a
-// decision table scrolls above it (--dj-pill-room).
+// The islands of the tile's bottom-left row measure the room they take at the bottom; the live preview fits the diagram
+// above it, a decision table scrolls above it (--dj-pill-room).
 const pillRoom = new PillRoom()
 provide(PillRoom.key, pillRoom)
 const pillHeight = pillRoom.height
@@ -171,6 +174,19 @@ onUnmounted(() => window.removeEventListener('beforeunload', askBeforeLeaving))
 .diagram-modeler-preview {
   position: relative;
   height: 100%;
+}
+
+/* The layer leaves the diagram under it clickable: each island takes pointer events back for itself. */
+.diagram-modeler-bottom-left {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: var(--diagram-js-tile-inset, 8px);
+  pointer-events: none;
 }
 
 .diagram-modeler-open-icon {

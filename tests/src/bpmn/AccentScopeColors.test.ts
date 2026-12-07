@@ -7,13 +7,18 @@ function createColors(accent = '#123456') {
   const container = document.createElement('div')
   container.style.setProperty('--dj-accent', accent)
   document.body.append(container)
-  let onCreate: (event: { scope: Scope }) => void = () => {}
-  const eventBus = { on: (_event: string, _priority: number, listener: typeof onCreate) => { onCreate = listener } }
+  const listeners = new Map<string, (event: { scope: Scope }) => void>()
+  const eventBus = {
+    on: (events: string | string[], _priority: number, listener: (event: { scope: Scope }) => void) => {
+      for (const event of [events].flat()) listeners.set(event, listener)
+    },
+  }
   new AccentScopeColors(eventBus, { getContainer: () => container })
-  return (scope: Scope) => {
-    onCreate({ scope })
+  const colorsOf = (scope: Scope) => {
+    listeners.get('tokenSimulation.simulator.createScope')!({ scope })
     return scope.colors
   }
+  return Object.assign(colorsOf, { fire: (event: string) => listeners.get(event)!({ scope: {} }) })
 }
 
 describe('AccentScopeColors', () => {
@@ -35,6 +40,15 @@ describe('AccentScopeColors', () => {
     const primaries = [1, 2, 3, 4].map(() => colorsOf({ element: { type: 'bpmn:Process' } })!.primary)
 
     expect(primaries).toEqual(['#123456', '#6E7781', '#A8B0B9', '#123456'])
+  })
+
+  it.each(['tokenSimulation.resetSimulation', 'tokenSimulation.toggleMode'])('starts in the accent again after %s', (event) => {
+    const colorsOf = createColors()
+    colorsOf({ element: { type: 'bpmn:Process' } })
+
+    colorsOf.fire(event)
+
+    expect(colorsOf({ element: { type: 'bpmn:Process' } })!.primary).toBe('#123456')
   })
 
   it('keeps the parent\'s colours for a child scope and a grey for a message flow', () => {

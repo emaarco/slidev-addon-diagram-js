@@ -83,7 +83,8 @@ src/                    all other production code, published with the package
     lib/DiagramFileLoader.ts  fetches a diagram file + loading/error refs
     lib/StaticSvgRenderer.ts  off-screen render: container, SVG clean-up, unique ids, padding, sizing
     lib/EmbeddedViewer.ts     lifecycle of a live viewer in a slide: wait for size, render once, refit, destroy
-    lib/PillRoom.ts           the room a tile's data pill takes at the bottom (DiagramModeler provides it, DataPill measures)
+    lib/PillRoom.ts           the room a tile's bottom-left row takes (DiagramModeler provides it; each island, the
+                              data pill and Simulate, measures itself; the tallest counts)
     lib/PageStylesheet.ts     adds a stylesheet to the page and removes it again
     lib/DiagramTheme.ts       light/dark renderer colours for the bpmn-js and dmn-js previews and modelers (`theme` prop)
                               (the workspace's dark properties panel is one `--bio-*` token set in `ui/workspace/DiagramWorkspace.vue`)
@@ -115,8 +116,9 @@ src/                    all other production code, published with the package
     ui/DiagramModeler.vue     the interactive tile: preview (static or live, or a separate `preview` notation) + Open +
                               the `data` slot (inside the tile and in the workspace) + the workspace
     ui/ToolbarButton.vue      the tile's Open button: 22px glass, its label slides out while the tile is hovered
-    ui/DataPill.vue           the data pill (KONZEPT §13, variant A, Compact): on a tile bottom-left at Open's inset,
-                              22px, radius-sm, never wider than the tile; in the workspace 32px, radius-md. Scenario ·
+    ui/DataPill.vue           the data pill (KONZEPT §13, variant A, Compact): an island of the bottom-left row, its
+                              anchor takes the room the row leaves (flex 1); on a tile 22px, radius-sm; in the
+                              workspace 32px, radius-md. Scenario ·
                               inline inputs (≤ 2 on a tile and only all of them, ≤ 3 in the workspace, only what fits)
                               · `N inputs` / `+N` → a drawer over the lower diagram with label-left rows and Reset; Esc
                               (capture, after a dialog over it), the chevron or a click outside close it. No summary.
@@ -195,18 +197,18 @@ Export (PNG, SVG) · Copy <format>; it closes on an outside click.
 `DiagramModeler` is the interactive tile. It picks the preview from the `rendering` discriminant (or a separate
 `preview` notation: `BpmnTokenSimulation`'s simulation viewer, `DmnTable`'s decision table), shows one **Open** button
 top-right (`openable`, default true) and opens the `DiagramWorkspace` on the rendered source, in the slide's
-`openMode` when the session offers it (`BpmnPathSimulation` → Path, `BpmnTokenSimulation` / `DmnSimulate` → Simulate,
-the rest → Model); it emits `rendered` for every source the tile renders. The workspace hands the
+`openMode` when the session offers it (`BpmnPathSimulation` → Path, `DmnSimulate` → Simulate, the rest → Model); it
+emits `rendered` for every source the tile renders. The workspace hands the
 modeler a properties-panel container exactly when the notation declares `hasPropertiesPanel`; the sessions configure a
-panel only when they get one. The `data` slot (the data pill) renders twice: inside the tile's preview box
+panel only when they get one. The `data` slot (Simulate, the data pill) renders twice: in the tile's bottom-left row
 (`placement: 'tile'`, `mode` = `openMode`) and in the workspace's bottom-left row, its left edge aligned with the
 palette, after the Boundaries chip (`placement: 'workspace'`, the running `mode`); the component decides per placement
-and mode. Nothing hangs below the tile: it is exactly `height` tall. Done awaits `exportChanges()` and
-re-renders the tile only for a new source; it never saves. **Modes** (KONZEPT §1): a segmented switch in the location
-row when the session offers more than Model; switching to Simulate or Path leaves the source view. The token
-simulation's own toggle is hidden in the window (`T` still switches, the session follows `tokenSimulation.toggleMode`
-and reports `mode`), so is dmn-js' View DRD (the back arrow replaces it). An open that fails shows its error in the
-window.
+and mode. Both rows are a layer over the whole view (`.diagram-modeler-bottom-left`, `.workspace-bottom-left`: padding
+at the inset, flex, items at the bottom, pointer events off; each island takes them back for itself), so an island can
+also place a panel or a frame against the view. Nothing hangs below the tile: it is exactly `height` tall. Done awaits
+`exportChanges()` and re-renders the tile only for a new source; it never saves. **Modes** (KONZEPT §1): a segmented
+switch in the location row when the session offers more than Model; switching to Simulate or Path leaves the source
+view. dmn-js' View DRD is hidden (the back arrow replaces it). An open that fails shows its error in the window.
 
 **Save** (`save` prop, off by default) lives in the workspace: a Save slot left of Done with one element per state
 (KONZEPT §15.3: `Save` with edits, a quiet `Saved`, `Saving…`, `Save…` for a new diagram, `Save as…` for a built deck
@@ -240,20 +242,30 @@ and `components/wardley-maps/`.
 ### BPMN (`components/bpmn/`, `src/bpmn/`)
 
 - **`Bpmn.vue`** — static SVG via `BpmnDiagramNotation` (best for PDF exports).
-- **`BpmnTokenSimulation.vue`** — `DiagramModeler` with a `BpmnTokenSimulationNotation` preview; its viewer
-  (`BpmnSimulationViewer`) scales the simulation chrome via `--bts-toggle-scale`. With `engine` +
-  `scenariosFilePath` it adds `@emaarco/bpmn-js-data-simulation` and a `BpmnScenarioData` (the scenarios are loaded
-  once): the data pill sits in the tile and, in Simulate, in the workspace. Open (unless `fullscreen=false`) opens a
-  `BpmnModelerNotation` with `tokenSimulation` (and the same `dataSimulation: { engine, data }`) in Simulate, with Model
-  next to it: edits go back to the tile on Done, `save` writes them. `TokenRunStart` replaces the plugin's start
-  dialog (`dataStartForm.open`): ▶ starts at once with the pill's scenario and values (`runData()`; once a value
+- **`BpmnTokenSimulation.vue`** — `DiagramModeler` with a `BpmnTokenSimulationNotation` preview (`BpmnSimulationViewer`).
+  The token simulation has its own controls, in the addon only (Vue over the plugin's services): the component creates
+  one `TokenSimulation` per place (`{ tile, workspace }`), the tile's viewer and the workspace's `BpmnModelerSession`
+  `attach()` their plugin and `detach()` it when they go, so the controls keep their state object across a rebuilt
+  viewer. `TokenSimulation` mirrors the plugin's events as refs (`active`, `running`, `paused`, `speed`, `canReset`,
+  `trail`: one step per element a token enters, a start or boundary event when signalled, in its instance's colour,
+  the newest 500) and runs `toggle()` (`toggleMode`), `playPause()` (no run: the plugin's own start-pad action on the
+  process's leftmost plain start event, so `TokenRunStart` and the data simulation's start apply; a run:
+  `pauseSimulation.toggle()`), `reset()` and `cycleSpeed()` (½ · 1 · 2). `src/bpmn/ui/TokenSimulationControls.vue`
+  renders the `data` slot's Simulate / Stop (`aria-pressed`, "Simulate (T)" in the workspace), while on the toolbar (▶/❚❚ · ↺ · speed ·
+  Log), a 2px accent frame over the view (muted while paused) and `TokenSimulationLog.vue`, the log panel docked right
+  (Esc closes it in the workspace); on a tile it measures its button into `PillRoom`. `bpmn.css` hides the plugin's
+  toggle, palette (with the data simulation's Variables entry), speed bar, scopes, notifications, log, 4px frame and
+  pause-point pads; its start, trigger and gateway pads stay. With `engine` + `scenariosFilePath` it adds
+  `@emaarco/bpmn-js-data-simulation` and a `BpmnScenarioData` (the scenarios are loaded once): the data pill sits next
+  to Simulate on the tile and in the workspace. Open (unless `fullscreen=false`) opens a `BpmnModelerNotation` with
+  `tokenSimulation` (the same `dataSimulation: { engine, data }`, `simulateOnOpen`) in Model with the simulation
+  switched on: Stop edits, edits go back to the tile on Done, `save` writes them. `TokenRunStart` replaces the plugin's
+  start dialog (`dataStartForm.open`): ▶ starts at once with the pill's scenario and values (`runData()`; once a value
   changed, without the scenario, whose task results would overwrite it), and the data simulation is switched on only
   while there is data (the plugin asks for start data only while on; "No data" is the plain click-through). The
-  session switches it `quietly`, so the restart the plugin's toggle does is not taken for a mode change. The plugin's
-  own data toggle is hidden. Every token simulation (tile and workspace) adds `accentScopeColorsModule`
-  (`AccentScopeColors`): the first process instance in `--dj-accent`, the next ones in two greys; `bpmn.css` sets the
-  plugin's primary to the accent and, in the window, moves its toolbar top-left, its speed control top-right and its
-  notifications above the bottom-left row.
+  plugin's own data toggle is hidden. Every token simulation (tile and workspace) adds `accentScopeColorsModule`
+  (`AccentScopeColors`): the first process instance of a run in `--dj-accent`, the next ones in two greys; `bpmn.css`
+  sets the plugin's primary to the accent.
 - **`BpmnPathSimulation.vue`** — `DiagramModeler` with a `BpmnModelerNotation` with `pathSimulation`, like
   `BpmnModeler pathSimulation`: the tile shows `BpmnPathSimulationNotation`'s plain viewer with the
   `PathSimulationModule` of `@emaarco/bpmn-js-data-simulation`, no token simulation; Open opens the BPMN modeler in
@@ -296,14 +308,18 @@ and `components/wardley-maps/`.
   the token simulation to preview and modeler. `transactionBoundaries` shows the
   `camunda-transaction-boundaries` overlay; it only takes effect with an engine whose
   `supportsTransactionBoundaries` is set (`camunda7`, which reads `camunda:asyncBefore`/`asyncAfter`).
-  `BpmnModelerSession` (a `DiagramJsSession`) builds the modeler config and offers the modes Model · Simulate
-  (`tokenSimulation`; with `engine` + `scenariosFilePath` the `DataSimulationModule` decides the gateways from the
-  data) · Path (`pathSimulation`). `transactionBoundaries` becomes the session's `overlay`, the Boundaries chip.
+  `BpmnModelerSession` (a `DiagramJsSession`) builds the modeler config and offers the modes Model · Path
+  (`pathSimulation`). The token simulation is no mode: Simulate in the bottom-left row (tile unless `pathSimulation`
+  takes the preview, and workspace; see `BpmnTokenSimulation`) switches it on over Model, `T` too; switched on in Path
+  the session goes back to Model (`mode`), Path switches it off. With `engine` + `scenariosFilePath` the
+  `DataSimulationModule` decides the gateways from the data. `transactionBoundaries` becomes the session's `overlay`,
+  the Boundaries chip.
   `pathSimulation` adds the `PathSimulationModule` to preview and modeler, with one `BpmnScenarioData` as in
   `BpmnPathSimulation`: the data pill on the tile and in Path, every edit re-simulates (`modelChanged`). With
-  `tokenSimulation` and data (`pathSimulation`, or `engine` + `scenariosFilePath`) Simulate decides the gateways from
-  the same data (`DataSimulationModule`, `TokenRunStart`, the conditions read as FEEL without an engine) and shows the
-  pill; with `engine` + `scenariosFilePath` alone the token simulation preview carries the pill too.
+  `tokenSimulation` and data (`pathSimulation`, or `engine` + `scenariosFilePath`) the token simulation decides the
+  gateways from the same data (`DataSimulationModule`, `TokenRunStart`, the conditions read as FEEL without an engine)
+  and the workspace always shows the pill; with `engine` + `scenariosFilePath` alone the token simulation preview
+  carries the pill too.
 
 ### DMN (`components/dmn/`, `src/dmn/`)
 
@@ -385,8 +401,8 @@ implementing `StaticNotation` and `ModelerNotation`.
   repaints on every DOM change via a `MutationObserver`. Drop it once the renderers draw dark themselves.
 - **BPMN and DMN CSS is one stylesheet per modeler**, imported globally by every component of that
   modeler because the live previews need it: `src/bpmn/bpmn.css` (bpmn-js, properties panel,
-  token and data simulation, transaction boundaries, plus the `.bpmn-simulation-chrome` rules a `BpmnSimulationViewer`
-  applies to its container) and `src/dmn/dmn.css` (dmn-js, properties panel, `decisionTable.css`).
+  token and data simulation with the plugin's own chrome hidden, transaction boundaries) and `src/dmn/dmn.css` (dmn-js,
+  properties panel, `decisionTable.css`).
   They pull the library CSS in via `@import`, which Vite resolves. A new library stylesheet goes
   there, not into a component. The bpmn.io watermark (visible and unaltered: the bpmn.io licence) sits in the bottom
   row's right corner: on a tile `DiagramTile` shrinks it to 70 % and centres it on the 22px row of Open and the data
@@ -405,8 +421,9 @@ implementing `StaticNotation` and `ModelerNotation`.
   and calls both `onMounted` and `onSlideEnter`. `show()` waits up to 5s for a size, renders each
   source once, serialises concurrent calls and resolves `false` when the slide stays hidden, so
   the next `onSlideEnter` retries. A `ResizeObserver` refits the viewer. Every fit keeps the bottom inset free
-  (`keepBottomFree`, `LiveViewer.fit(bottomInset)`, `fitDiagram`'s `{ bottom }`): the room the tile's data pill takes,
-  so the diagram never lies under it; with `frame="none"` the tile shrinks to the diagram above the pill.
+  (`keepBottomFree`, `LiveViewer.fit(bottomInset)`, `fitDiagram`'s `{ bottom }`): the room the tile's bottom-left row
+  takes (`PillRoom`: the data pill, Simulate), so the diagram never lies under it; with `frame="none"` the tile shrinks
+  to the diagram above the row.
 - **Key strokes:** the renderers handle shortcuts on `document`, Slidev navigates on `window`.
   While the workspace is open it stops `keydown` at `document`, so Delete, undo and the
   arrow keys reach the modeler without changing the slide. ⌘S saves and ⇧⌘S opens Save as (never the browser's
@@ -415,13 +432,12 @@ implementing `StaticNotation` and `ModelerNotation`.
   listener on `document`: diagram-js, which knows ⌘+ ⌘- ⌘0 on its focused canvas, never sees them, so each press acts
   once, and the page never zooms while the panel shows. While typing, under a dialog and where no panel shows (a
   decision table, the source view) the keys stay the browser's. Esc closes an open dialog first (its capture
-  listener), then the data pill's drawer (also a capture listener), then the More menu, the outline (also from its filter) and the source view, then the window (Done), but
+  listener), then the data pill's drawer and the simulation log (also capture listeners), then the More menu, the outline (also from its filter) and the source view, then the window (Done), but
   never while a drag, lasso or connection runs on the canvas (`.djs-drag-active`, diagram-js cancels it on keyup), with
   a popup menu open or when the modeler already handled the key (`defaultPrevented`), and the window not while typing.
-- **Islands on the left:** the workspace measures the visible palette (`.djs-palette`, the token simulation's
-  `.bts-palette` and toggle) after the first paint, on a view change and whenever a palette changes its size (a
-  `ResizeObserver`, so the token simulation's toolbar counts once it is switched on), and hands palette plus open
-  outline to `setLeftInset`. The window is its own stacking context (`isolation`), so no renderer's palette rises above
+- **Islands on the left:** the workspace measures the visible palette (`.djs-palette`; the token simulation hides it
+  while it runs) after the first paint, on a view change and whenever a palette changes its size (a `ResizeObserver`),
+  and hands palette plus open outline to `setLeftInset`. The window is its own stacking context (`isolation`), so no renderer's palette rises above
   a dialog.
 - Diagram file paths are resolved relative to `window.location.origin + import.meta.env.BASE_URL`
   (`src/shared/lib/utils/resolveWithinBase.ts`).

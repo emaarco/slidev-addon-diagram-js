@@ -74,11 +74,11 @@ the focus they stay the browser's.
 
 The row above the canvas also holds:
 
-- **Modes**: a switch when the slide offers more than editing. **Model** edits the diagram; **Simulate** runs the
-  token simulation (BPMN, editing locked while it runs; with `engine` + `scenariosFilePath` the scenarios' data decides
-  the gateways) or evaluates the open decision table (DMN, on every edit); **Path** marks the path the data takes and
-  follows every edit (BPMN). In Path and in Simulate with data the **data pill** sits bottom-left, the same pill as on
-  the tile (see [The data pill](#the-data-pill)); a DMN decision's inputs sit in the same pill in Simulate.
+- **Modes**: a switch when the slide offers more than editing. **Model** edits the diagram; **Simulate** evaluates the
+  open decision table (DMN, on every edit); **Path** marks the path the data takes and follows every edit (BPMN). In
+  Path the **data pill** sits bottom-left, the same pill as on the tile (see [The data pill](#the-data-pill)); a DMN
+  decision's inputs sit in the same pill in Simulate. The BPMN token simulation is no mode: see
+  [The token simulation](#the-token-simulation).
 - **Back** (DMN): a DMN file opens on its requirement diagram (a file without one on its table). dmn-js' drill-down
   icon or the outline opens a decision's table, the arrow returns. Simulate on a diagram with one decision opens it,
   with several it asks which one.
@@ -92,17 +92,31 @@ The row above the canvas also holds:
 - **More** (`⋯`): **Export as PNG** (twice the size, on white) and **Export as SVG** (always light), **Copy** the
   source, and with `save` the File group with Save and Save as….
 
-With `transactionBoundaries` (Camunda 7) a **Boundaries** chip bottom-left, before the data pill, hides and shows them.
-While the token simulation runs, its speed control sits top-right and its notifications above the bottom-left row.
+With `transactionBoundaries` (Camunda 7) a **Boundaries** chip bottom-left, before Simulate and the data pill, hides
+and shows them.
 
-Esc closes a dialog first, then the data pill's drawer, the More menu, the outline and the source, then the window.
+Esc closes a dialog first, then the data pill's drawer, the simulation log, the More menu, the outline and the source,
+then the window.
 
-Where Open starts: `BpmnTokenSimulation` and `DmnSimulate` in Simulate (`DmnSimulate` on its table with the values
-typed on the tile, the table editable), `BpmnPathSimulation` in Path with its data, the modelers and `DmnTable` in
-Model (`DmnTable` on its table). `BpmnModeler` offers Simulate with `tokenSimulation` and Path with `pathSimulation`.
+Where Open starts: `BpmnTokenSimulation` in Model with the token simulation switched on, `DmnSimulate` in Simulate (on
+its table with the values typed on the tile, the table editable), `BpmnPathSimulation` in Path with its data, the
+modelers and `DmnTable` in Model (`DmnTable` on its table). `BpmnModeler` shows the Simulate button with `tokenSimulation`
+and offers Path with `pathSimulation`.
 `BpmnTokenSimulation`'s `:fullscreen="false"` hides Open; the Explore components have no Open. Done hands the edits
 back to the tile: `DmnSimulate` then simulates the edited table.
 
+
+## The token simulation
+
+`BpmnTokenSimulation` and `BpmnModeler tokenSimulation` (on the tile unless `pathSimulation` takes the preview, and in
+the workspace) start the bottom-left row with **Simulate**: glass with a play icon while off, filled with **Stop** while
+on (`T` on the workspace canvas switches too; Stop resets the run). While it is on, the view gets a thin accent frame
+(muted while paused), editing is locked in the workspace, and a toolbar sits right of the button: ▶ starts a run at the
+process's start event (with the data pill's scenario and values when there is data), then pauses and resumes it; ↺
+resets it; `½×` · `1×` · `2×` sets the speed; the log button opens the **simulation log**, a panel docked right in the
+view with one row per element a token enters (the newest marked) in the colour of its instance. The plugin's own
+toggle, palette, speed bar and log are hidden; its ▶ on a start event or a waiting event and its gateway choices (where
+no data decides) stay on the diagram; its `L` key toggles nothing visible.
 
 ## The data pill
 
@@ -112,8 +126,8 @@ the same inset; the tile keeps the height it was given, and the diagram fits abo
 scenario (when there is a choice), the inputs inline when all of them fit (at most two on a tile), else `N inputs` /
 `+N`, which opens a drawer over the lower diagram with every input and **Reset**. Esc, the chevron or a click outside
 close the drawer. A changed value gets a dot. In the workspace the same pill sits bottom-left (up to three inputs
-inline) while Path, or Simulate with data, runs. Tile and workspace share one state: a value set on the slide is there
-in the workspace, and back after Done.
+inline) in Path, and always where the token simulation runs with data. Tile and workspace share one state: a value set
+on the slide is there in the workspace, and back after Done.
 
 The result is the diagram: the marked path, and on a gateway that waits for a variable or cannot decide an amber
 marker whose tooltip says why (`Credit OK? needs orderTotal`). The token simulation's ▶ starts at once with the pill's
