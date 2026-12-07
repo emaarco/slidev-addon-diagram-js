@@ -73,7 +73,8 @@ Five static-analysis gates run in the `Build` CI workflow (`.github/workflows/bu
   `deck/slides.md`, which imports `example.md`. The rendered rules (`element-overflow`, `overlay-safe-area`,
   `heading-black`, `card-white`) run as `npm run verify` in the `verify-deck` job: `tools/verify-deck.mjs` starts
   `slidev example.md` itself, because the validator would start `slidev deck/slides.md`, whose root (`deck/`) has none
-  of the addon's components. Fit a slide rather than lower a rule: shorter cells, a smaller `height`, detail in the
+  of the addon's components. It starts with a fresh Vite cache and opens `/overview` first: Vite reloads the page for
+  every dependency it optimises late, which would pull the deck from under the validator. Fit a slide rather than lower a rule: shorter cells, a smaller `height`, detail in the
   speaker notes.
 
 **Classes first, helpers in `utils/`.** Behaviour in `.ts` files lives in classes, one per file,
