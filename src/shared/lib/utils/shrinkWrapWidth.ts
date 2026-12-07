@@ -2,14 +2,12 @@
 const DRAWN_DIAGRAM_SELECTOR = '.djs-container svg .viewport, .static-diagram-inner > svg'
 // The bpmn.io watermark bpmn-js and dmn-js put in a live preview's bottom-right corner.
 const WATERMARK_SELECTOR = '.bjs-powered-by'
-// dmn-js' name box of the definitions, which a DRD preview shows in its top-left corner.
-const DEFINITIONS_SELECTOR = '.dmn-definitions'
 
 // The width (layout px) a preview shrinks to with `frame="none"`, so the tile's corners are the drawn diagram's
 // corners. The margin left and right is the one above and below, so the refit keeps the diagram's scale; the
-// `bottomInset` (layout px) a data pill takes below the diagram counts as no margin. Wider where a corner overlay beside
-// the diagram needs it: the watermark bottom-right, a DRD's definitions box top-left. Both stay in their corner while the
-// tile shrinks, so the drawn diagram keeps clear of them. Null when nothing is drawn yet or the diagram already fills the width.
+// `bottomInset` (layout px) a data pill takes below the diagram counts as no margin. Wider where the watermark beside the
+// diagram needs it: it stays in its corner bottom-right while the tile shrinks, so the drawn diagram keeps clear of it.
+// Null when nothing is drawn yet or the diagram already fills the width.
 export function shrinkWrapWidth(preview: HTMLElement, bottomInset = 0): number | null {
   const drawnDiagram = preview.querySelector(DRAWN_DIAGRAM_SELECTOR)
   if (!drawnDiagram || preview.offsetWidth === 0) return null
@@ -19,12 +17,8 @@ export function shrinkWrapWidth(preview: HTMLElement, bottomInset = 0): number |
   // Slidev scales the slide with a transform: client rects are screen px, the tile's width is layout px.
   const screenPxPerLayoutPx = box.width / preview.offsetWidth
   const verticalMargin = Math.max(0, (box.height - bottomInset * screenPxPerLayoutPx - drawn.height) / 2)
-  const diagramTop = box.top + verticalMargin
-  const sideMargin = Math.max(
-    verticalMargin,
-    watermarkClearance(preview, box, diagramTop + drawn.height),
-    definitionsClearance(preview, box, diagramTop),
-  )
+  const diagramBottom = box.top + verticalMargin + drawn.height
+  const sideMargin = Math.max(verticalMargin, watermarkClearance(preview, box, diagramBottom))
   const width = drawn.width + 2 * sideMargin
   if (width >= box.width - 1) return null
   return Math.ceil(width / screenPxPerLayoutPx) + 1
@@ -45,13 +39,4 @@ function watermarkClearance(preview: HTMLElement, box: DOMRect, diagramBottom: n
   const watermark = preview.querySelector(WATERMARK_SELECTOR)?.getBoundingClientRect()
   if (!watermark || watermark.top >= diagramBottom) return 0
   return Math.max(0, box.right - watermark.left)
-}
-
-// How far the definitions box reaches in from the preview's left edge: the drawn diagram stays right of it. Only a box
-// that reaches down into the diagram's rows counts (the diagram keeps its scale and height when the tile shrinks), and
-// a hidden one never does.
-function definitionsClearance(preview: HTMLElement, box: DOMRect, diagramTop: number): number {
-  const definitions = preview.querySelector(DEFINITIONS_SELECTOR)?.getBoundingClientRect()
-  if (!definitions?.width || definitions.bottom <= diagramTop) return 0
-  return Math.max(0, definitions.right - box.left)
 }

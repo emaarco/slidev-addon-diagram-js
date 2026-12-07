@@ -59,7 +59,9 @@
   scrollbar-width: thin;
 }
 
+/* No margin, whatever a deck gives its tables (the toolkit's table card): the table closes the head row. */
 :is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table {
+  margin: 0 !important;
   width: var(--dmn-table-width, 100%) !important;
   min-width: max-content;
   max-width: none !important;
@@ -250,12 +252,10 @@
   color: var(--bio-text);
 }
 
-.dmn-drd-container {
-  --dmn-definitions-color: var(--bio-text);
-}
-
-.dmn-drd-container .dmn-definitions {
-  color: var(--dmn-definitions-color);
+/* A DRD on a tile shows no name box of its definitions, like a BPMN tile and the static DmnDrd: dmn-js draws it top-left
+   over the canvas, where it covered a small graph. The workspace shows it beside the palette. */
+.live-diagram-canvas .dmn-drd-container .dmn-definitions {
+  display: none;
 }
 
 .dmn-theme-dark .dmn-decision-table-container table,

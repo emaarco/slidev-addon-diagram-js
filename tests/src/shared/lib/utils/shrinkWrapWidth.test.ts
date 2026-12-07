@@ -71,26 +71,6 @@ describe('shrinkWrapWidth', () => {
     expect(shrinkWrapWidth(live, 40)).toBe(541)
   })
 
-  it('keeps the drawn diagram clear of a DRD\'s definitions box in the top-left corner', () => {
-    const live = preview({ width: 1000, height: 400 }, 1000, `${LIVE_PREVIEW}<div class="dmn-definitions"></div>`)
-    withRect(live.querySelector('.viewport')!, { width: 500, height: 360 })
-    const definitions = live.querySelector('.dmn-definitions')!
-    definitions.getBoundingClientRect = () => ({ x: 20, y: 20, top: 20, left: 20, right: 140, bottom: 70, width: 120, height: 50, toJSON: () => ({}) })
-
-    // 140px from the preview's left edge to the box's right edge, more than the 20px above and below.
-    expect(shrinkWrapWidth(live)).toBe(781)
-  })
-
-  it('ignores a definitions box that sits above the drawn diagram', () => {
-    const live = preview({ width: 1000, height: 400 }, 1000, `${LIVE_PREVIEW}<div class="dmn-definitions"></div>`)
-    withRect(live.querySelector('.viewport')!, { width: 400, height: 200 })
-    const definitions = live.querySelector('.dmn-definitions')!
-    definitions.getBoundingClientRect = () => ({ x: 20, y: 20, top: 20, left: 20, right: 220, bottom: 90, width: 200, height: 70, toJSON: () => ({}) })
-
-    // The diagram starts 100px down, below the box: only the 100px margin above and below counts.
-    expect(shrinkWrapWidth(live)).toBe(601)
-  })
-
   it('keeps the width when the diagram already fills it', () => {
     const live = preview({ width: 1000, height: 400 }, 1000, LIVE_PREVIEW)
     withRect(live.querySelector('.viewport')!, { width: 980, height: 200 })
