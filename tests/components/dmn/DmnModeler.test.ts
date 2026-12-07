@@ -103,8 +103,9 @@ function modelerOptions(): any {
   return MockDmnModeler.mock.calls[0][0]
 }
 
-// The tile's DRD view: its canvas and the library's service, which announces a toggle on the view's bus.
-const drdSimulation = { active: false, available: true }
+// The tile's DRD view: its canvas and the library's service, which announces a toggle on the view's bus and holds the
+// input data's values by id.
+const drdSimulation = { active: false, available: true, values: {} as Record<string, string> }
 const drdListeners = new Map<string, (event: unknown) => void>()
 const drdServices: Record<string, unknown> = {
   get canvas() { return viewerCanvas },
@@ -116,6 +117,8 @@ const drdServices: Record<string, unknown> = {
     }),
     isActive: () => drdSimulation.active,
     isAvailable: () => drdSimulation.available,
+    getValues: () => drdSimulation.values,
+    setValues: vi.fn(),
   },
 }
 
@@ -126,6 +129,7 @@ describe('DmnModeler.vue', () => {
     viewer.getViews.mockReturnValue([DRD_VIEW])
     drdSimulation.active = false
     drdSimulation.available = true
+    drdSimulation.values = { InputData_Season: '', InputData_Guests: '' }
     viewer.getActiveViewer.mockReturnValue({ get: (name: string) => drdServices[name] ?? null })
     MockDmnViewer.mockImplementation(function () { return viewer })
 
@@ -271,6 +275,27 @@ describe('DmnModeler.vue', () => {
     expect(modelerOptions().drd.additionalModules).toEqual([DmnSimulationModule.decisionRequirementsDiagram])
     expect(modelerOptions().decisionTable.additionalModules).toEqual([DmnSimulationModule.decisionTable])
     expect(document.body.querySelector('.workspace-modes')).toBeNull()
+  })
+
+  it('carries the DRD\'s values into the workspace on Open and back to the tile on Done', async () => {
+    mockFetchSuccess()
+    const wrapper = mountModeler()
+    await settle()
+    drdSimulation.values = { InputData_Season: 'Fall', InputData_Guests: '' }
+    const workspaceValues = { InputData_Season: '', InputData_Guests: '' }
+    const workspaceSimulation = { ...drdServices.dmnSimulation as object, getValues: () => workspaceValues, setValues: vi.fn((values: object) => Object.assign(workspaceValues, values)) }
+    const workspaceServices: Record<string, unknown> = {
+      canvas: modelerCanvas, eventBus: { on: vi.fn(), off: vi.fn() }, selection: { get: () => [] }, dmnSimulation: workspaceSimulation,
+    }
+    modeler.getActiveViewer.mockReturnValue({ get: (name: string) => workspaceServices[name] })
+
+    await openModeler(wrapper)
+    expect(workspaceSimulation.setValues).toHaveBeenCalledWith({ InputData_Season: 'Fall', InputData_Guests: '' })
+
+    workspaceValues.InputData_Guests = '4'
+    await clickBodyButton(DONE)
+    expect((drdServices.dmnSimulation as { setValues: ReturnType<typeof vi.fn> }).setValues)
+      .toHaveBeenLastCalledWith({ InputData_Season: 'Fall', InputData_Guests: '4' })
   })
 
   it('opens the modeler in the dark theme with theme="dark"', async () => {

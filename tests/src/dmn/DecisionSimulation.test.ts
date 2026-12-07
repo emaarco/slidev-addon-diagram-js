@@ -1,12 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { DmnXmlReader, SimulationStore } from '@emaarco/dmn-js-simulation'
+import type { RawValue } from '@emaarco/dmn-js-simulation'
 import { DecisionSimulation, type DmnJs } from '../../../src/dmn/DecisionSimulation'
 import { DecisionTableViewer } from '../../../src/dmn/DecisionTableViewer'
+import DmnViewer from 'dmn-js/lib/Viewer'
+import DmnSimulationModule from '@emaarco/dmn-js-simulation'
 
-const exampleXml = readFileSync(resolve(process.cwd(), 'public/example.dmn'), 'utf-8')
 const uniqueXml = readFileSync(resolve(process.cwd(), 'public/hit-policies/unique.dmn'), 'utf-8')
+// Without its DRD layout: jsdom draws no SVG, and dmn-js opens a file without DMNDI on its first table.
+const dinnerTablesXml = readFileSync(resolve(process.cwd(), 'public/dinner.dmn'), 'utf-8')
+  .replace(/<dmndi:DMNDI>[\s\S]*<\/dmndi:DMNDI>/, '')
+
+// The ids of the inputs in public/dinner.dmn: the Dish table's, the Beverages table's, the DRD's input data.
+const DISH_INPUTS = ['Input_Season', 'Input_Guests']
+const BEVERAGES_INPUTS = ['Input_Dish', 'Input_Children']
+const DRD_INPUTS = ['InputData_Season', 'InputData_Guests', 'InputData_Children']
 
 // An event bus as dmn-js gives each view's viewer.
 function fakeEventBus() {
@@ -19,36 +28,33 @@ function fakeEventBus() {
   }
 }
 
-// The library's `dmnSimulation` service of one view: on/off shared by the dmn-js, availability per view.
-function fakeService(state: { active: boolean }, available = true) {
-  return {
-    toggle: vi.fn((active = !state.active) => { state.active = active }),
-    isActive: () => state.active,
-    isAvailable: () => available,
-  }
-}
-
 // A view's viewer: its services by name, `null` for one it has not registered.
 function fakeViewer(services: Record<string, unknown>) {
   return { get: (name: string) => services[name] ?? null }
 }
 
-// A decision table's view with the library's real store over example.dmn's Dish table.
-function tableViewer(state: { active: boolean }) {
-  const store = new SimulationStore()
-  store.setModel(new DmnXmlReader().readDecisionTable(exampleXml))
+// A view (a decision table, a DRD) with the library's `dmnSimulation` service: on/off shared by the dmn-js,
+// availability per view, its inputs' values by id (`setValues` sets the named ones and ignores unknown ids).
+function fakeView(state: { active: boolean }, inputIds: string[], available = true) {
+  const values: Record<string, RawValue> = Object.fromEntries(inputIds.map(id => [id, '']))
   const eventBus = fakeEventBus()
-  const dmnSimulation = fakeService(state)
-  return { store, eventBus, dmnSimulation, viewer: fakeViewer({ eventBus, dmnSimulation, simulationStore: store }) }
+  const dmnSimulation = {
+    toggle: vi.fn((active = !state.active) => { state.active = active }),
+    isActive: () => state.active,
+    isAvailable: () => available,
+    getValues: () => ({ ...values }),
+    setValues: vi.fn((next: Record<string, RawValue>) => {
+      for (const [id, value] of Object.entries(next)) if (id in values) values[id] = value
+    }),
+  }
+  return { eventBus, dmnSimulation, values, viewer: fakeViewer({ eventBus, dmnSimulation }) }
 }
 
-function drdViewer(state: { active: boolean }, available = true) {
-  const eventBus = fakeEventBus()
-  const dmnSimulation = fakeService(state, available)
-  return { eventBus, dmnSimulation, viewer: fakeViewer({ eventBus, dmnSimulation }) }
-}
+const tableView = (state: { active: boolean }, inputIds = DISH_INPUTS) => fakeView(state, inputIds)
+const drdView = (state: { active: boolean }, available = true) => fakeView(state, DRD_INPUTS, available)
 
-// A dmn-js Viewer or Modeler: the active view's viewer, and `views.changed` after a switch.
+// A dmn-js Viewer or Modeler: the active view's viewer. Opening a view fires `import.render.start` while the view it
+// leaves is still the followed one, `import.render.complete` once the new one has opened, later `views.changed`.
 function fakeDmnJs(active: { viewer: unknown }) {
   const eventBus = fakeEventBus()
   let activeViewer = active.viewer
@@ -61,7 +67,9 @@ function fakeDmnJs(active: { viewer: unknown }) {
     dmnJs,
     eventBus,
     switchTo(next: { viewer: unknown }) {
+      eventBus.fire('import.render.start')
       activeViewer = next.viewer
+      eventBus.fire('import.render.complete')
       eventBus.fire('views.changed')
     },
   }
@@ -89,7 +97,7 @@ describe('DecisionSimulation', () => {
     expect(tile.config().active).toBe(true)
 
     const state = { active: true }
-    const table = tableViewer(state)
+    const table = tableView(state)
     const dmnJs = fakeDmnJs(table)
     tile.attach(dmnJs.dmnJs)
     table.dmnSimulation.toggle(false)
@@ -105,7 +113,7 @@ describe('DecisionSimulation', () => {
     expect(workspace.config().active).toBe(false)
 
     const state = { active: false }
-    const table = tableViewer(state)
+    const table = tableView(state)
     tile.attach(fakeDmnJs(table).dmnJs)
     table.eventBus.fire('dmnSimulation.toggle', { active: true })
 
@@ -115,7 +123,7 @@ describe('DecisionSimulation', () => {
   it('reads the state of the view it attaches to, and switches it through the library\'s service', () => {
     const { tile } = DecisionSimulation.pair()
     const state = { active: true }
-    const table = tableViewer(state)
+    const table = tableView(state)
     expect(tile.available.value).toBe(false)
 
     tile.attach(fakeDmnJs(table).dmnJs)
@@ -128,7 +136,7 @@ describe('DecisionSimulation', () => {
 
   it('follows the library\'s toggle and availability events', () => {
     const { tile } = DecisionSimulation.pair()
-    const drd = drdViewer({ active: false }, false)
+    const drd = drdView({ active: false }, false)
     tile.attach(fakeDmnJs(drd).dmnJs)
     expect(tile.available.value).toBe(false)
 
@@ -142,8 +150,8 @@ describe('DecisionSimulation', () => {
   it('follows the view dmn-js shows: a drilled-in table, a view without the library', () => {
     const { workspace } = DecisionSimulation.pair()
     const state = { active: true }
-    const drd = drdViewer(state)
-    const table = tableViewer(state)
+    const drd = drdView(state)
+    const table = tableView(state)
     const dmnJs = fakeDmnJs(drd)
     workspace.attach(dmnJs.dmnJs)
 
@@ -160,8 +168,8 @@ describe('DecisionSimulation', () => {
 
   it('lets go of its dmn-js, and only of the one it holds', () => {
     const { tile } = DecisionSimulation.pair()
-    const first = tableViewer({ active: true })
-    const second = tableViewer({ active: true })
+    const first = tableView({ active: true })
+    const second = tableView({ active: true })
     const firstDmnJs = fakeDmnJs(first)
     const secondDmnJs = fakeDmnJs(second)
     tile.attach(firstDmnJs.dmnJs)
@@ -175,14 +183,13 @@ describe('DecisionSimulation', () => {
     tile.detach(secondDmnJs.dmnJs)
     expect(second.eventBus.count('dmnSimulation.toggle')).toBe(0)
     expect(secondDmnJs.eventBus.count('views.changed')).toBe(0)
-    second.store.setValue(0, 'Fall')
-    tile.attach(fakeDmnJs(tableViewer({ active: true })).dmnJs)
+    tile.attach(fakeDmnJs(tableView({ active: true })).dmnJs)
     expect(tile.available.value).toBe(true)
   })
 
   it('keeps Simulate in place while a rebuilt viewer imports (a theme switch)', () => {
     const { tile } = DecisionSimulation.pair()
-    const table = fakeDmnJs(tableViewer({ active: false }))
+    const table = fakeDmnJs(tableView({ active: false }))
     tile.attach(table.dmnJs)
 
     tile.detach(table.dmnJs)
@@ -191,135 +198,157 @@ describe('DecisionSimulation', () => {
   })
 
   describe('values', () => {
-    it('opens the workspace\'s table with the tile\'s values and its result', () => {
+    it('opens the workspace\'s table with the tile\'s values, by input id', () => {
       const { tile, workspace } = DecisionSimulation.pair(true)
-      const tileTable = tableViewer({ active: true })
+      const tileTable = tableView({ active: true })
       tile.attach(fakeDmnJs(tileTable).dmnJs)
-      tileTable.store.setValue(0, 'Spring')
-      tileTable.store.setValue(1, '6')
+      tileTable.values.Input_Season = 'Spring'
+      tileTable.values.Input_Guests = '6'
 
-      const workspaceTable = tableViewer({ active: true })
+      const workspaceTable = tableView({ active: true })
       workspace.attach(fakeDmnJs(workspaceTable).dmnJs)
 
-      expect(workspaceTable.store.getValues()).toEqual(['Spring', '6'])
-      expect(workspaceTable.store.getResult()?.reportedRuleIndices).toEqual([2])
+      expect(workspaceTable.values).toEqual({ Input_Season: 'Spring', Input_Guests: '6' })
+    })
+
+    it('opens the workspace\'s DRD with the tile DRD\'s values, and takes them back on Done', () => {
+      const { tile, workspace } = DecisionSimulation.pair()
+      const tileDrd = drdView({ active: true })
+      tile.attach(fakeDmnJs(tileDrd).dmnJs)
+      tileDrd.values.InputData_Season = 'Fall'
+
+      const workspaceDrd = drdView({ active: true })
+      const workspaceDmnJs = fakeDmnJs(workspaceDrd)
+      workspace.attach(workspaceDmnJs.dmnJs)
+      expect(workspaceDrd.values).toMatchObject({ InputData_Season: 'Fall', InputData_Guests: '' })
+      workspaceDrd.values.InputData_Guests = '3'
+
+      workspace.detach(workspaceDmnJs.dmnJs)
+
+      expect(tileDrd.values).toEqual({ InputData_Season: 'Fall', InputData_Guests: '3', InputData_Children: '' })
+    })
+
+    it('takes the DRD\'s values back on Done while the workspace shows a decision drilled into', () => {
+      const { tile, workspace } = DecisionSimulation.pair()
+      const tileDrd = drdView({ active: true })
+      tile.attach(fakeDmnJs(tileDrd).dmnJs)
+      const state = { active: true }
+      const workspaceDrd = drdView(state)
+      const workspaceDmnJs = fakeDmnJs(workspaceDrd)
+      workspace.attach(workspaceDmnJs.dmnJs)
+      workspaceDrd.values.InputData_Season = 'Winter'
+
+      workspaceDmnJs.switchTo(tableView(state, BEVERAGES_INPUTS))
+      workspace.detach(workspaceDmnJs.dmnJs)
+
+      expect(tileDrd.values.InputData_Season).toBe('Winter')
     })
 
     it('gives a rebuilt tile viewer the values the last one had', () => {
       const { tile } = DecisionSimulation.pair(true)
-      const before = tableViewer({ active: true })
+      const before = tableView({ active: true })
       const beforeDmnJs = fakeDmnJs(before)
       tile.attach(beforeDmnJs.dmnJs)
-      before.store.setValue(0, 'Winter')
+      before.values.Input_Season = 'Winter'
       tile.detach(beforeDmnJs.dmnJs)
 
-      const after = tableViewer({ active: true })
+      const after = tableView({ active: true })
       tile.attach(fakeDmnJs(after).dmnJs)
 
-      expect(after.store.getValues()).toEqual(['Winter', ''])
+      expect(after.values).toEqual({ Input_Season: 'Winter', Input_Guests: '' })
     })
 
-    it('takes the workspace\'s values back to the tile on Done', () => {
+    it('gives a tile viewer that replaces another before it went the values the other had (a theme switch)', () => {
+      const { tile } = DecisionSimulation.pair()
+      const before = drdView({ active: true })
+      tile.attach(fakeDmnJs(before).dmnJs)
+      before.values.InputData_Children = 'true'
+
+      const after = drdView({ active: true })
+      tile.attach(fakeDmnJs(after).dmnJs)
+
+      expect(after.values.InputData_Children).toBe('true')
+    })
+
+    it('takes the workspace\'s values back to the tile on Done, also into a tile drawn again after an edit', () => {
       const { tile, workspace } = DecisionSimulation.pair(true)
-      const tileTable = tableViewer({ active: true })
-      tile.attach(fakeDmnJs(tileTable).dmnJs)
-      tileTable.store.setValue(0, 'Spring')
-      const workspaceTable = tableViewer({ active: true })
+      const tileBefore = tableView({ active: true })
+      const tileBeforeDmnJs = fakeDmnJs(tileBefore)
+      tile.attach(tileBeforeDmnJs.dmnJs)
+      tileBefore.values.Input_Season = 'Spring'
+      const workspaceTable = tableView({ active: true })
       const workspaceDmnJs = fakeDmnJs(workspaceTable)
       workspace.attach(workspaceDmnJs.dmnJs)
-      workspaceTable.store.setValue(0, 'Fall')
-      workspaceTable.store.setValue(1, '3')
+      workspaceTable.values.Input_Season = 'Fall'
+      workspaceTable.values.Input_Guests = '3'
 
       workspace.detach(workspaceDmnJs.dmnJs)
+      expect(tileBefore.values).toEqual({ Input_Season: 'Fall', Input_Guests: '3' })
 
-      expect(tileTable.store.getValues()).toEqual(['Fall', '3'])
-      expect(tileTable.store.getResult()?.reportedRuleIndices).toEqual([0])
+      tile.detach(tileBeforeDmnJs.dmnJs)
+      const tileAfter = tableView({ active: true })
+      tile.attach(fakeDmnJs(tileAfter).dmnJs)
+      expect(tileAfter.values).toEqual({ Input_Season: 'Fall', Input_Guests: '3' })
     })
 
     it('remembers a reset', () => {
       const { tile, workspace } = DecisionSimulation.pair(true)
-      const tileTable = tableViewer({ active: true })
-      tile.attach(fakeDmnJs(tileTable).dmnJs)
-      tileTable.store.setValue(0, 'Spring')
-      tileTable.store.reset()
+      const tileTable = tableView({ active: true })
+      const tileDmnJs = fakeDmnJs(tileTable)
+      tile.attach(tileDmnJs.dmnJs)
+      tileTable.values.Input_Season = 'Spring'
+      tile.detach(tileDmnJs.dmnJs)
+      const rebuilt = tableView({ active: true })
+      tile.attach(fakeDmnJs(rebuilt).dmnJs)
+      rebuilt.values.Input_Season = ''
 
-      const workspaceTable = tableViewer({ active: true })
+      const workspaceTable = tableView({ active: true })
       workspace.attach(fakeDmnJs(workspaceTable).dmnJs)
 
-      expect(workspaceTable.store.getValues()).toEqual(['', ''])
+      expect(workspaceTable.values).toEqual({ Input_Season: '', Input_Guests: '' })
     })
 
-    it('gives the tile drawn again after an edit on Done the workspace\'s values, with its result', () => {
-      const { tile, workspace } = DecisionSimulation.pair(true)
-      const tileBefore = tableViewer({ active: true })
-      const tileBeforeDmnJs = fakeDmnJs(tileBefore)
-      tile.attach(tileBeforeDmnJs.dmnJs)
-      tileBefore.store.setValue(0, 'Spring')
-      const workspaceTable = tableViewer({ active: true })
-      const workspaceDmnJs = fakeDmnJs(workspaceTable)
+    it('remembers a table left for another in the same viewer', () => {
+      const { tile, workspace } = DecisionSimulation.pair()
+      const tileDish = tableView({ active: true })
+      tile.attach(fakeDmnJs(tileDish).dmnJs)
+      const state = { active: true }
+      const dish = tableView(state)
+      const workspaceDmnJs = fakeDmnJs(dish)
       workspace.attach(workspaceDmnJs.dmnJs)
-      workspaceTable.store.setValue(0, 'Fall')
-      workspaceTable.store.setValue(1, '3')
+      dish.values.Input_Guests = '8'
 
-      workspace.detach(workspaceDmnJs.dmnJs)
-      tile.detach(tileBeforeDmnJs.dmnJs)
-      const tileAfter = tableViewer({ active: true })
-      tile.attach(fakeDmnJs(tileAfter).dmnJs)
-
-      expect(tileAfter.store.getValues()).toEqual(['Fall', '3'])
-      expect(tileAfter.store.getResult()?.reportedRuleIndices).toEqual([0])
-    })
-
-    it('does not take another table\'s blank values for the user\'s: dmn-js shows every table in one store', () => {
-      const { tile, workspace } = DecisionSimulation.pair(true)
-      const tileTable = tableViewer({ active: true })
-      tile.attach(fakeDmnJs(tileTable).dmnJs)
-      const workspaceTable = tableViewer({ active: true })
-      const workspaceDmnJs = fakeDmnJs(workspaceTable)
-      workspace.attach(workspaceDmnJs.dmnJs)
-      workspaceTable.store.setValue(0, 'Fall')
-      workspaceTable.store.setValue(1, '6')
-
-      const dish = workspaceTable.store.getModel()!
-      workspaceTable.store.setModel({ ...dish, decisionId: 'Decision_Other' })
-      workspaceTable.store.setModel(dish)
+      workspaceDmnJs.switchTo(tableView(state, BEVERAGES_INPUTS))
       workspace.detach(workspaceDmnJs.dmnJs)
 
-      expect(tileTable.store.getValues()).toEqual(['Fall', '6'])
+      expect(tileDish.values.Input_Guests).toBe('8')
     })
 
-    it('evaluates an edited table again: the library drops the result of a changed model', () => {
-      const { workspace } = DecisionSimulation.pair(true)
-      const table = tableViewer({ active: true })
-      workspace.attach(fakeDmnJs(table).dmnJs)
-      table.store.setValue(0, 'Fall')
-      table.store.setValue(1, '3')
-      table.store.run()
-
-      const dish = table.store.getModel()!
-      table.store.setModel({ ...dish, rules: dish.rules.map((rule, index) => index === 0 ? { ...rule, outputEntries: ['"Goulash"'] } : rule) })
-
-      expect(table.store.getResult()?.outputs).toEqual([{ Dish: 'Goulash' }])
-    })
-
-    it('leaves a table that holds values of its own (a DRD run reflected into it), also one drilled into later', () => {
+    it('leaves a view that holds values of its own when it attaches (a DRD run reflected into the table it opens on)', () => {
       const { tile, workspace } = DecisionSimulation.pair(true)
-      const tileTable = tableViewer({ active: true })
+      const tileTable = tableView({ active: true })
       tile.attach(fakeDmnJs(tileTable).dmnJs)
-      tileTable.store.setValue(0, 'Spring')
+      tileTable.values.Input_Season = 'Spring'
 
-      const drd = drdViewer({ active: true })
-      const workspaceTable = tableViewer({ active: true })
-      const dmnJs = fakeDmnJs(drd)
-      workspace.attach(dmnJs.dmnJs)
-      dmnJs.switchTo(workspaceTable)
+      const reflected = tableView({ active: true })
+      reflected.values.Input_Season = 'Winter'
+      workspace.attach(fakeDmnJs(reflected).dmnJs)
 
-      expect(workspaceTable.store.getValues()).toEqual(['', ''])
+      expect(reflected.values.Input_Season).toBe('Winter')
+      expect(reflected.dmnSimulation.setValues).not.toHaveBeenCalled()
     })
   })
 
   describe('with dmn-js and the library', () => {
     afterEach(() => document.body.replaceChildren())
+
+    async function showTile(simulation: DecisionSimulation, xml: string, decisionId: string) {
+      const container = document.createElement('div')
+      document.body.append(container, simulation.inputsHost)
+      const tileViewer = new DecisionTableViewer(container, simulation, decisionId)
+      await tileViewer.show(xml)
+      return { viewer: (tileViewer as unknown as { viewer: any }).viewer }
+    }
 
     async function showTable(simulation: DecisionSimulation) {
       const container = document.createElement('div')
@@ -347,13 +376,45 @@ describe('DecisionSimulation', () => {
       expect(tile.inputsHost.textContent).toContain('Rule 2')
     })
 
-    it('registers the store the values are carried through as `simulationStore`', async () => {
-      const { tile } = DecisionSimulation.pair(true)
-      const { viewer } = await showTable(tile)
+    it('carries the values of a table through the library\'s service, with its result', async () => {
+      const { tile, workspace } = DecisionSimulation.pair(true)
+      await showTable(tile)
+      const tileInput = tile.inputsHost.querySelector<HTMLInputElement>('.dmn-sim--inline input')!
+      tileInput.value = '7000'
+      tileInput.dispatchEvent(new Event('input', { bubbles: true }))
 
-      const store = (viewer as unknown as { viewer: any }).viewer.getActiveViewer().get('simulationStore')
-      expect(store).toBeInstanceOf(SimulationStore)
-      expect(typeof store.setValue).toBe('function')
+      const { container, viewer } = await showTable(workspace)
+
+      const service = (viewer as unknown as { viewer: any }).viewer.getActiveViewer().get('dmnSimulation')
+      expect(service.getValues()).toEqual({ in_spend: '7000' })
+      const rows = [...container.querySelectorAll('tbody tr')].map(row => row.classList.contains('dmn-sim-match'))
+      expect(rows.slice(0, 3)).toEqual([false, false, true])
+    })
+
+    it('remembers a table left for another in one dmn-js, and carries each table\'s values only to that table', async () => {
+      const { tile, workspace } = DecisionSimulation.pair(true)
+      const container = document.createElement('div')
+      document.body.append(container, workspace.inputsHost)
+      const dmnJs = new DmnViewer({
+        container,
+        common: { dmnSimulation: workspace.config() },
+        decisionTable: { additionalModules: [DmnSimulationModule.decisionTable] },
+      })
+      await dmnJs.importXML(dinnerTablesXml)
+      const tableOf = (decisionId: string) => dmnJs.getViews().find((view: any) => view.element.id === decisionId)
+      const service = () => dmnJs.getActiveViewer().get('dmnSimulation')
+      await dmnJs.open(tableOf('Decision_Dish'))
+      workspace.attach(dmnJs)
+      service().setValues({ Input_Season: 'Fall', Input_Guests: '3' })
+
+      await dmnJs.open(tableOf('Decision_Beverages'))
+      expect(service().getValues()).toEqual({ Input_Dish: '', Input_Children: '' })
+      service().setValues({ Input_Children: 'true' })
+      workspace.detach(dmnJs)
+      dmnJs.destroy()
+
+      const { viewer } = await showTile(tile, dinnerTablesXml, 'Decision_Dish')
+      expect(viewer.getActiveViewer().get('dmnSimulation').getValues()).toEqual({ Input_Season: 'Fall', Input_Guests: '3' })
     })
   })
 })
