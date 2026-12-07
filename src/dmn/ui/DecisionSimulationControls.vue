@@ -63,6 +63,11 @@ onUnmounted(() => props.simulation.inputsHost.remove())
   --dmn-sim-radius-sm: 3px;
 }
 
+/* On a tile the bpmn.io mark sits at the right end of the row: the island leaves it free and scrolls instead. */
+.dj-scope .decision-simulation-inputs.simulation--tile {
+  margin-right: 56px;
+}
+
 .dj-scope .decision-simulation-inputs[hidden],
 .dj-scope .decision-simulation-inputs:not(:has(.dmn-sim--inline)) {
   display: none;

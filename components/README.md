@@ -242,7 +242,9 @@ it and shrinks the tile to the width of the drawn diagram, centred, so the
 controls sit at the diagram's corners. Where the diagram already fills the
 width (a wide diagram, the decision tables of `DmnTable` and `DmnSimulate`),
 `none` only drops the card. The bpmn.io watermark stays visible either way, in
-the bottom-right corner on the data pill's row; a decision table's rules end above it.
+the bottom-right corner on the data pill's row; a decision table's rules end above it. A decision table fits its tile
+whole (up to 1.3× its `fontSize`), stretched to the width, with Open in its head row; in the workspace the zoom panel
+scales it from 100 %.
 
 **Accent, colours and font.** The addon ships neutral defaults and no brand. Its controls (Open, the
 data pill, Simulate with the DMN simulation's inputs, the workspace window with its toasts and dialogs), the marked path

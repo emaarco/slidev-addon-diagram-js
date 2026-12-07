@@ -1,65 +1,197 @@
-.dmn-table-wrapper .dmn-decision-table-container {
-  font-size: var(--dmn-table-font-size, 12px) !important;
+/* A decision table in dmn-js' own look at its native size, stretched over the width of its room: the columns grow, a
+   table wider than the room scrolls sideways (min-width: max-content). On a tile (the `.live-diagram-canvas` of
+   `DmnTable` / `DmnSimulate`) and in the workspace's canvas alike. As in dmn-js, the head row (name | Hit policy) stays
+   on top and the table scrolls in `.tjs-table-container` below it: the bpmn.io mark, positioned against
+   `.dmn-decision-table-container`, keeps its corner, and dmn-js places its menus and editors from the cell's position.
+   The zoom `DecisionTableStage` sets (`--dmn-table-zoom`) scales the font, and every size of the table is in em: no CSS
+   zoom or transform. */
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) :is(.dmn-js-parent, .dmn-decision-table-container) {
+  height: 100%;
 }
 
-.dmn-table-wrapper .dmn-decision-table-container .decision-table-name {
-  font-size: calc(var(--dmn-table-font-size, 12px) * 1.5) !important;
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .dmn-decision-table-container {
+  position: relative;
+  font-family: var(--dj-font);
+  color: var(--dj-text);
 }
 
-.dmn-table-wrapper .dmn-decision-table-container thead .input-label,
-.dmn-table-wrapper .dmn-decision-table-container thead .input-expression,
-.dmn-table-wrapper .dmn-decision-table-container thead .output-label,
-.dmn-table-wrapper .dmn-decision-table-container thead .output-name {
-  font-size: calc(var(--dmn-table-font-size, 12px) * 1.15) !important;
-}
-
-.dmn-table-wrapper .dmn-decision-table-container thead .clause,
-.dmn-table-wrapper .dmn-decision-table-container thead .input-variable,
-.dmn-table-wrapper .dmn-decision-table-container thead .output-variable {
-  font-size: calc(var(--dmn-table-font-size, 12px) * 0.85) !important;
-}
-
-/* Force table to fill container width, no x-scroll. Also re-point the body font
-   size at the variable: dmn-js pins `.tjs-container` to a fixed 21px, so the rule
-   cells would otherwise ignore the `font-size` set on the container above and the
-   rows would never shrink.
-   The rules scroll above the tile's bottom row (its inset plus 22px, less LiveDiagram's 5px margin): the bpmn.io
-   watermark sits in that row's corner (DiagramTile) instead of over the output of the last rule the tile shows, and
-   Simulate with the simulation's inputs in its room, which DiagramModeler hands over as --dj-pill-room. */
-.dmn-table-wrapper .tjs-container {
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-container {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   width: 100% !important;
-  font-size: var(--dmn-table-font-size, 12px) !important;
-  padding-bottom: max(calc(var(--diagram-js-tile-inset, 8px) + 22px - 5px), var(--dj-pill-room, 0px));
+  max-width: none;
+  margin: 0 !important;
+  font-size: calc(var(--dmn-table-font-size, 12px) * var(--dmn-table-zoom, 1)) !important;
 }
 
-.dmn-table-wrapper .tjs-table-container {
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
+/* The tile: the table 8px from the card (LiveDiagram insets its canvas by 5px); it ends above the bottom row
+   (Simulate and the inputs, the bpmn.io mark), whose room the viewer hands over as --dmn-table-bottom-row, so no rule
+   scrolls under it. */
+.dmn-table-wrapper .live-diagram-canvas .tjs-container {
+  height: calc(100% - max(var(--diagram-js-tile-inset, 8px) + 22px + 1px, var(--dmn-table-bottom-row, 0px) + 1px));
+  padding: calc(var(--diagram-js-tile-inset, 8px) - 5px);
+  padding-bottom: 0;
 }
 
-.dmn-table-wrapper .tjs-table {
-  width: 100% !important;
-  table-layout: fixed !important;
+/* The workspace: 100 % in dmn-js' own size, right of the outline when it is open, above the bottom row
+   (12 + 32 + 12 + 8). */
+.diagram-workspace .workspace-canvas .dmn-decision-table-container {
+  background: var(--dj-ground);
 }
 
-.dmn-table-wrapper th:not(:first-child),
-.dmn-table-wrapper td:not(:first-child) {
-  padding: 2px !important;
+.diagram-workspace .workspace-canvas .tjs-container {
+  height: 100%;
+  padding: 16px 16px 64px max(16px, var(--workspace-islands-right, 0px));
+  font-size: calc(13.5px * var(--dmn-table-zoom, 1)) !important;
 }
 
-.dmn-table-wrapper thead .input-label,
-.dmn-table-wrapper thead .input-expression,
-.dmn-table-wrapper thead .output-label,
-.dmn-table-wrapper thead .output-name {
-  margin: 4px 4px !important;
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .decision-table-properties {
+  flex: none;
+  box-sizing: border-box;
+  width: auto !important;
 }
 
-.dmn-table-wrapper .decision-table-header-separator {
-  height: 16px !important;
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table-container {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto !important;
+  scrollbar-width: thin;
 }
 
-.dmn-table-wrapper th.index-column {
-  width: 36px !important;
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table {
+  width: var(--dmn-table-width, 100%) !important;
+  min-width: max-content;
+  max-width: none !important;
+  max-height: none !important;
+  table-layout: auto !important;
+  font-size: 1em !important;
+}
+
+/* The head row: name | Hit policy, right beside each other. */
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .decision-table-properties {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: 3em;
+  padding: 0 !important;
+  border: 1px solid var(--table-cell-border-color, var(--dj-line));
+  border-bottom: 0;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .decision-table-name {
+  flex: none !important;
+  width: auto !important;
+  max-width: none !important;
+  height: auto !important;
+  padding: 0 0.7em !important;
+  font-size: 1.2em !important;
+  font-weight: 500;
+  line-height: 2.2 !important;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .decision-table-header-separator {
+  height: 1.2em !important;
+  margin: 0 0.6em 0 0.2em !important;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .hit-policy {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0 !important;
+  font-size: 0.95em !important;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .hit-policy .dms-label {
+  font-weight: 700;
+}
+
+/* The header cells: the clause small and muted, the label centred, the type right; every column at least 8.5em. */
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table thead th {
+  padding: 0.55em 0.7em !important;
+  font-family: var(--dj-font) !important;
+  vertical-align: top;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table thead th:not(.index-column):not(.annotation) {
+  min-width: 8.5em;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table thead .clause {
+  margin: 0 !important;
+  font-size: 0.78em !important;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--dj-text-muted);
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table thead :is(.input-label, .input-expression, .output-label, .output-name) {
+  margin: 0.25em 0 !important;
+  font-size: 1.05em !important;
+  font-weight: 500 !important;
+  line-height: 1.3;
+  text-align: center !important;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table thead :is(.input-variable, .output-variable) {
+  margin: 0 !important;
+  font-family: var(--dj-font);
+  font-size: 0.75em !important;
+  text-align: right !important;
+  color: var(--dj-text-muted);
+}
+
+/* Roomy rows; the rule number never wraps: the editor's drag handle only shows while the row is hovered. */
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table tbody td {
+  height: auto !important;
+  padding: 0.42em 0.7em !important;
+  font-family: var(--dj-font-mono);
+  font-size: 0.92em;
+  line-height: 1.4;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table tbody td :is(.cell-editor, .feel-editor, .content-editable) {
+  font-family: inherit;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table :is(th.index-column, td.rule-index) {
+  position: relative;
+  width: 2.4em !important;
+  min-width: 2.4em;
+  padding: 0 !important;
+  text-align: center !important;
+  vertical-align: middle !important;
+  white-space: nowrap;
+  color: var(--dj-text-muted);
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table td.rule-index {
+  font-family: var(--dj-font);
+  font-size: 0.85em;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) .tjs-table td.annotation {
+  font-family: var(--dj-font);
+  font-size: 0.85em;
+  color: var(--dj-text-muted);
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) td.rule-index .dmn-icon-drag {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) tr:hover td.rule-index .dmn-icon-drag {
+  opacity: 0.6;
+}
+
+:is(.dmn-table-wrapper .live-diagram-canvas, .diagram-workspace .workspace-canvas) tfoot.add-rule td {
+  padding: 0.25em 0.7em !important;
+  font-size: 0.9em;
 }
 
 .dmn-table-wrapper.hide-annotations th.annotation,

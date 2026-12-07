@@ -5,6 +5,7 @@ import { CanvasHint } from '../shared/lib/CanvasHint'
 import type { LocationStep, ModelerContainers, ModelerSession, OutlineEntry, SessionChange } from '../shared/lib/notation'
 import { StaticSvgRenderer } from '../shared/lib/StaticSvgRenderer'
 import type { DecisionSimulation, DecisionSimulations } from './DecisionSimulation'
+import { DecisionTableStage } from './DecisionTableStage'
 import { DrdDiagramNotation } from './DrdDiagramNotation'
 import { type Engine, dmnEngines } from './engines/dmnEngines'
 import { fitActiveDrd } from './utils/fitActiveDrd'
@@ -58,6 +59,8 @@ export class DmnModelerSession implements ModelerSession {
   private readonly canvasHint = new CanvasHint()
   // The rule the outline revealed on the open table.
   private revealedRuleId: string | null = null
+  // A decision table at its native size over the canvas width; the zoom panel scales its font.
+  private readonly tableStage: DecisionTableStage
 
   private constructor(
     private readonly modeler: any,
@@ -65,6 +68,7 @@ export class DmnModelerSession implements ModelerSession {
     private readonly importedXml: string,
     private readonly simulation: DecisionSimulation | undefined,
   ) {
+    this.tableStage = new DecisionTableStage(container)
     modeler.on('views.changed', () => this.onViewChanged())
     this.watchActiveViewer()
     simulation?.attach(modeler)
@@ -174,25 +178,34 @@ export class DmnModelerSession implements ModelerSession {
     this.listeners.push(listener)
   }
 
+  // The DRD refits; a table keeps its zoom (its padding follows the islands, decisionTable.css).
   setLeftInset(width: number): void {
     if (width === this.leftInset) return
     this.leftInset = width
-    this.fit()
+    if (this.drdCanvas()) fitActiveDrd(this.modeler, this.leftInset)
   }
 
+  // The DRD's zoom, or the open table's; a literal expression has none.
   zoom(): number | null {
+    if (this.activeView()?.type === 'decisionTable') return this.tableStage.currentZoom()
     return this.drdCanvas()?.zoom() ?? null
   }
 
   zoomTo(scale: number): void {
+    if (this.activeView()?.type === 'decisionTable') {
+      this.tableStage.zoomTo(scale)
+      return this.emit('zoom')
+    }
     const canvas = this.drdCanvas()
     if (!canvas) return
     const { outer } = canvas.viewbox()
     canvas.zoom(scale, { x: (this.leftInset + outer.width) / 2, y: outer.height / 2 })
   }
 
+  // The DRD into the free canvas; a table back to its native size (100 %).
   fit(): void {
     if (this.drdCanvas()) fitActiveDrd(this.modeler, this.leftInset)
+    else if (this.activeView()?.type === 'decisionTable') this.zoomTo(1)
   }
 
   // Back to the DRD from a decision, when the file draws one.

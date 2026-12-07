@@ -249,15 +249,43 @@ describe('DmnModelerSession', () => {
     expect(session.location()).toEqual([{ id: 'Dish', label: 'Dish' }])
   })
 
-  it('zooms the DRD and has no zoom on a table', async () => {
+  it('zooms the DRD, and a table by its font from 100 %, which Fit restores', async () => {
     const session = await DmnModelerSession.open('<xml/>', { canvas })
     expect(session.zoom()).toBe(0.8)
+    const changes: string[] = []
+    session.onChange(change => changes.push(change))
 
     modeler.getActiveView.mockReturnValue(TABLE_VIEW)
     modeler.getActiveViewer.mockReturnValue(viewerOf('table'))
+    expect(session.zoom()).toBe(1)
+
+    session.zoomTo(1.5)
+    expect(session.zoom()).toBe(1.5)
+    expect(canvas.style.getPropertyValue('--dmn-table-zoom')).toBe('1.5')
+    expect(changes).toEqual(['zoom'])
+
+    session.fit()
+    expect(session.zoom()).toBe(1)
+  })
+
+  it('keeps a table\'s zoom when the islands on the left change (the outline opens)', async () => {
+    const session = await DmnModelerSession.open('<xml/>', { canvas })
+    modeler.getActiveView.mockReturnValue(TABLE_VIEW)
+    modeler.getActiveViewer.mockReturnValue(viewerOf('table'))
+    session.zoomTo(1.5)
+
+    session.setLeftInset(280)
+
+    expect(session.zoom()).toBe(1.5)
+  })
+
+  it('has no zoom on a literal expression', async () => {
+    const session = await DmnModelerSession.open('<xml/>', { canvas })
+
+    modeler.getActiveView.mockReturnValue({ type: 'literalExpression', element: { id: 'Literal' } })
+    modeler.getActiveViewer.mockReturnValue(viewerOf('table'))
 
     expect(session.zoom()).toBeNull()
-    expect(() => session.fit()).not.toThrow()
   })
 
   it('reports edits and the view change, also from the viewer of a view opened later', async () => {

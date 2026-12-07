@@ -41,3 +41,33 @@
   --diagram-js-tile-border: none;
   --diagram-js-tile-shadow: none;
 }
+
+/* The toolkit draws every <table> as a card (styles/table.css, anchored on #slideshow); dmn-js' decision tables keep
+   their own look. Drop this once the toolkit leaves `.tjs-table` alone. */
+:is(#slideshow, #print-container) .tjs-table {
+  margin: 0;
+  font-family: inherit;
+  font-size: 1em;
+  line-height: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
+}
+
+:is(#slideshow, #print-container) .tjs-table :is(th, td) {
+  color: inherit;
+  text-align: inherit;
+  border-bottom: 0;
+}
+
+:is(#slideshow, #print-container) .tjs-table thead th {
+  font-weight: normal;
+  background: transparent;
+  border-bottom: 3px double var(--table-head-border-color);
+}
+
+:is(#slideshow, #print-container) .tjs-table tbody tr:nth-child(even) td:not(:first-child) {
+  background: transparent;
+}

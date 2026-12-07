@@ -358,7 +358,7 @@ const outlineEntries = computed<OutlineEntry[]>(() => {
   void revision.value
   return isOutlineOpen.value ? session.value?.outline() ?? [] : []
 })
-// The zoom panel and its keys: on the canvas, where the open view zooms (a decision table does not).
+// The zoom panel and its keys: on the canvas, where the open view zooms (a literal expression does not).
 const isZoomPanelShown = computed(() => view.value === 'visual' && zoomLevel.value !== null)
 const modes = computed<readonly WorkspaceMode[]>(() => session.value?.modes ?? [])
 const overlay = computed(() => session.value?.overlay ?? null)
@@ -735,7 +735,7 @@ function onKeyDown(event: KeyboardEvent): void {
 
 // The zoom keys act once, on the panel's steps: this capture listener runs before diagram-js, which knows ⌘+, ⌘− and ⌘0
 // itself (on its focused canvas, with steps of its own), and before the slide. While the panel shows, the browser never
-// zooms the page, also at the panel's limits. While typing, under a dialog and where no panel shows (a decision table,
+// zooms the page, also at the panel's limits. While typing, under a dialog and where no panel shows (a literal expression,
 // the source view), the keys stay the browser's; ⇧1 then types `!`.
 function onZoomKey(event: KeyboardEvent): void {
   const shortcut = zoomShortcutOf(event)
@@ -1534,9 +1534,13 @@ onUnmounted(close)
   outline: none;
 }
 
-/* A decision table fills the canvas and scrolls inside it, above the bottom row (12 + 32 + 12): the bpmn.io mark and
-   the data pill never lie on a rule. */
-.diagram-workspace .workspace-canvas .dmn-decision-table-container,
+/* A decision table fills the canvas and scrolls inside it (src/dmn/decisionTable.css), above the bottom row: the
+   bpmn.io mark and the simulation's inputs never lie on a rule. */
+.diagram-workspace .workspace-canvas .dmn-decision-table-container {
+  position: absolute;
+  inset: 0;
+}
+
 .diagram-workspace .workspace-canvas .dmn-literal-expression-container {
   position: absolute;
   inset: 0;

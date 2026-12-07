@@ -20,6 +20,7 @@ import { DecisionSimulation } from '../../../src/dmn/DecisionSimulation'
 import { DecisionTableNotation } from '../../../src/dmn/DecisionTableNotation'
 import { DecisionTableViewer } from '../../../src/dmn/DecisionTableViewer'
 import { DiagramTheme } from '../../../src/shared/lib/DiagramTheme'
+import { OpenButtonAnchor } from '../../../src/shared/lib/OpenButtonAnchor'
 
 const DRD_VIEW = { type: 'drd' }
 const FIRST_TABLE = { type: 'decisionTable', element: { id: 'Decision_First' } }
@@ -78,6 +79,18 @@ describe('DecisionTableViewer', () => {
     await shown
 
     expect(attach).not.toHaveBeenCalled()
+  })
+
+  it('fits the table above the tile\'s bottom row and announces its head row for Open', () => {
+    const heard = vi.fn()
+    container.addEventListener(OpenButtonAnchor.event, event => heard(OpenButtonAnchor.rowOf(event)))
+    const tableViewer = new DecisionTableViewer(container, simulation)
+
+    tableViewer.fit(30)
+
+    expect(container.style.getPropertyValue('--dmn-table-bottom-row')).toBe('30px')
+    // jsdom draws no head row: Open stays in its corner.
+    expect(heard).toHaveBeenCalledWith(null)
   })
 
   it('imports the source and opens the first decision table', async () => {

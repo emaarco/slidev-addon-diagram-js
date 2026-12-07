@@ -6,7 +6,7 @@
     :theme="props.theme"
     :style="{ width: props.width, height: props.height }"
   >
-    <div class="diagram-modeler-preview" :style="{ '--dj-pill-room': `${pillHeight}px` }">
+    <div ref="previewRef" class="diagram-modeler-preview">
       <LiveDiagram
         v-if="previewNotation.rendering === 'live'"
         :notation="previewNotation"
@@ -27,12 +27,13 @@
         @rendered="rememberRenderedSource"
       />
 
-      <!-- One way in. With `save`, a dot after Open while the tile holds edits that are not in its file. -->
+      <!-- One way in, top-right or in the head row the preview draws (a decision table's). With `save`, a dot after Open
+           while the tile holds edits that are not in its file. -->
       <ToolbarButton
         v-if="props.openable && renderedSource !== null"
         :title="isUnsaved ? 'Open. The tile has unsaved changes.' : 'Open'"
         :label="isUnsaved ? 'Open · unsaved' : 'Open'"
-        :position="{ top: TILE_INSET, right: TILE_INSET, zIndex: 10 }"
+        :position="{ top: openPlace?.top ?? TILE_INSET, right: openPlace?.right ?? TILE_INSET, zIndex: 10 }"
         @click="openWorkspace"
       >
         <template #icon>
@@ -75,6 +76,7 @@ import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { DiagramFile } from '../lib/DiagramFile'
 import type { DiagramThemeName } from '../lib/DiagramTheme'
 import type { ModelerNotation, PreviewNotation, WorkspaceMode } from '../lib/notation'
+import { OpenButtonAnchor, type OpenButtonPlace } from '../lib/OpenButtonAnchor'
 import { PillRoom } from '../lib/PillRoom'
 import { TILE_INSET, type TileFrame } from '../lib/TileFrame'
 import DiagramTile from './DiagramTile.vue'
@@ -116,9 +118,12 @@ const renderedSource = ref<string | null>(null)
 const workspaceSource = ref('')
 const isWorkspaceOpen = ref(false)
 const tileRef = ref<InstanceType<typeof DiagramTile> | null>(null)
+const previewRef = ref<HTMLDivElement | null>(null)
+// Open's place in the head row the preview announces; null: the top-right corner.
+const openPlace = ref<OpenButtonPlace | null>(null)
 const file = new DiagramFile(props.filePath, props.notation.fileExtension)
 // The islands of the tile's bottom-left row measure the room they take at the bottom; the live preview fits the diagram
-// above it, a decision table scrolls above it (--dj-pill-room).
+// (a decision table) above it.
 const pillRoom = new PillRoom()
 provide(PillRoom.key, pillRoom)
 const pillHeight = pillRoom.height
@@ -139,7 +144,13 @@ function askBeforeLeaving(event: BeforeUnloadEvent): void {
 
 onMounted(() => {
   if (props.save) void file.detectDeck()
+  previewRef.value?.addEventListener(OpenButtonAnchor.event, placeOpenButton)
 })
+
+function placeOpenButton(event: Event): void {
+  const row = OpenButtonAnchor.rowOf(event)
+  openPlace.value = row && previewRef.value ? OpenButtonAnchor.placeIn(previewRef.value, row) : null
+}
 
 function rememberRenderedSource(source: string): void {
   // The first render is what the tile started from: the file's text (the base of Save's conflict check) or the blank.
