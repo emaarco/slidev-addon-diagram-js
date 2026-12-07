@@ -14,6 +14,8 @@
     "test:watch": "vitest",
     "lint:deps": "depcruise components src --config .dependency-cruiser.cjs --output-type err",
     "lint:bpmn": "bpmnlint public/newsletter.bpmn public/bike-order.bpmn public/bike-order-groups.bpmn && bpmnlint -c .bpmnlintrc.camunda7.json public/loan-approval.bpmn",
+    "verify": "node tools/verify-deck.mjs",
+    "verify:source": "slidev-validator",
     "knip": "knip",
     "knip:fix": "knip --fix",
     "lint": "oxlint components src setup"
@@ -42,8 +44,10 @@
   },
   "devDependencies": {
     "@miragon/bpmnlint-plugin-rules": "0.24.1",
-    "@miragon/slidev-toolkit": "2.8.1",
+    "@miragon/slidev-toolkit": "2.9.0",
+    "@miragon/slidev-validator": "0.9.4",
     "@slidev/cli": "53.2.0",
+    "@slidev/parser": "53.2.0",
     "@vitejs/plugin-vue": "6.0.11",
     "@vue/test-utils": "2.6.0",
     "bpmnlint": "12.2.0",

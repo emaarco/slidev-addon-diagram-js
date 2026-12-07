@@ -39,11 +39,17 @@ npm run knip
 
 # Lint the demo BPMN models (bpmnlint + @miragon/bpmnlint-plugin-rules, strict)
 npm run lint:bpmn
+
+# Check the example deck against the Miragon slide template (@miragon/slidev-validator): source rules only
+npm run verify:source
+
+# ... plus the rendered rules in Chromium (starts `slidev example.md` on a free port; `-- --pages 4-6` for some slides)
+npm run verify
 ```
 
 ## Code Hygiene
 
-Four static-analysis gates run in the `Build` CI workflow (`.github/workflows/build.yml`):
+Five static-analysis gates run in the `Build` CI workflow (`.github/workflows/build.yml`):
 
 - **`lint`** (oxlint, config in `.oxlintrc.json`) — correctness rules, `max-classes-per-file: 1`, and
   `architecture/no-top-level-functions` (`tools/oxlint/architecture-plugin.mjs`).
@@ -51,10 +57,9 @@ Four static-analysis gates run in the `Build` CI workflow (`.github/workflows/bu
 - **`knip`** (config in `knip.ts`) — flags unused files, exports and dependencies.
   Entry points are `setup/main.ts` (Slidev auto-loads it to register the components)
   and `components/**/*.vue` (the published surface external decks import). `@slidev/client`
-  and `@slidev/types` come from the `@slidev/cli` peer dependency, and
-  `@miragon/slidev-toolkit` is the theme in `example.md`'s frontmatter — all three are
-  imported outside what knip can see, so they're listed under `ignoreDependencies`
-  (as is `@miragon/bpmnlint-plugin-rules`, which only `.bpmnlintrc` names).
+  and `@slidev/types` come from the `@slidev/cli` peer dependency, so they're listed under
+  `ignoreDependencies` (as is `@miragon/bpmnlint-plugin-rules`, which only `.bpmnlintrc` names).
+  `@miragon/slidev-toolkit` (the theme) and `@slidev/parser` count as used: both are peers of the validator.
 - **`lint:bpmn`** (bpmnlint) — the demo models in `public/` against `bpmnlint:recommended`,
   `@miragon/rules/strict` and the engine's `camunda-compat` layer: Zeebe models with `.bpmnlintrc`,
   Camunda 7 models with `.bpmnlintrc.camunda7.json` (one config cannot load both moddle extensions).
@@ -62,6 +67,14 @@ Four static-analysis gates run in the `Build` CI workflow (`.github/workflows/bu
   `no-inclusive-gateway` is off: the bike order needs one to show the data simulation's OR join.
   Change models with the bpmn CLI (`npx -y @miragon/bpmn-cli`), not by hand; renaming an element
   also renames it in the `*.scenarios.json` next to the model (task results are keyed by element id).
+- **`verify:source`** (`@miragon/slidev-validator`, default config: `recommended`) — the example deck against the
+  Miragon slide template: sanctioned layouts, no raw HTML (only components, so `setup/` registers the deck's own
+  `DarkModeToggle` and `DarkBackdrop`), no em-dashes or emoji, single-line headings. The validator only reads
+  `deck/slides.md`, which imports `example.md`. The rendered rules (`element-overflow`, `overlay-safe-area`,
+  `heading-black`, `card-white`) run as `npm run verify` in the `verify-deck` job: `tools/verify-deck.mjs` starts
+  `slidev example.md` itself, because the validator would start `slidev deck/slides.md`, whose root (`deck/`) has none
+  of the addon's components. Fit a slide rather than lower a rule: shorter cells, a smaller `height`, detail in the
+  speaker notes.
 
 **Classes first, helpers in `utils/`.** Behaviour in `.ts` files lives in classes, one per file,
 named like the file. Stateless helper functions live in a `utils/` folder of their layer
@@ -145,8 +158,11 @@ src/                    all other production code, published with the package
       WorkspaceToasts.vue       the toasts bottom centre; WorkspaceDialog.vue the dialog (Esc, focus trap)
       WorkspaceIcon.vue         a Lucide icon at stroke 2.5
     server/                   Node only: the Vite plugin `vite.config.ts` registers (DiagramSaveEndpoint, PublicDiagramFiles)
-setup/main.ts           demo deck only (Slidev auto-loads <deck root>/setup/): registers the BPMN components
+setup/main.ts           demo deck only (Slidev auto-loads <deck root>/setup/): registers the BPMN components and the
+                        deck's DarkModeToggle / DarkBackdrop (setup/*.vue), which stand in for raw HTML
+deck/slides.md          imports example.md: the entry @miragon/slidev-validator reads
 tools/oxlint/           the architecture lint rule
+tools/verify-deck.mjs   npm run verify: the validator's rendered rules against `slidev example.md`
 tests/                  mirrors components/ and src/
 ```
 
@@ -513,8 +529,8 @@ implementing `StaticNotation` and `ModelerNotation`.
   and status surfaces are mixed from them; the accent falls back to `--slidev-theme-primary`. The accent feeds
   `--bds-path-taken`, the token simulation (`AccentScopeColors`, its primary), the transaction boundaries, the
   `ToolbarButton` icon, the mode switch, and the data pill. A deck template maps its brand onto the public variables on `:root` (the workspace is
-  teleported to `<body>`); the example deck's root `style.css` does it for Miragon, and turns the card off inside the
-  toolkit's `.mg-frame`, until the toolkit does both (Miragon/brand-toolbox#347).
+  teleported to `<body>`); `@miragon/slidev-toolkit` >= 2.9 does it for Miragon and turns the card off inside its
+  `DiagramFrame` and `window` layout.
   `tests/src/shared/ui/diagramRoles.test.ts` keeps brand tokens, the brand font and brand hex out of the components.
   Add a role only together with its first user. Public docs: `components/README.md#frame-and-accent`.
 - The `engine` props are typed per modeler as the keys of its registry (`bpmnEngines`:
@@ -531,13 +547,13 @@ The npm package includes only:
 - `src/` directory (`shared/` — including the Node-only `server/` that `vite.config.ts` imports — plus one folder per modeler with its notation classes, `engines/*`, `utils/*` and the `bpmn.css` / `dmn.css` stylesheets)
 - `vite.config.ts` (required Vite configuration)
 
-Everything else (`example.md`, `public/`, `docs/`, `setup/`, `tests/`, `tools/`) is excluded via the `files` field in package.json.
+Everything else (`example.md`, `deck/`, `public/`, `docs/`, `setup/`, `tests/`, `tools/`) is excluded via the `files` field in package.json.
 
 ## Testing
 
 `npm test` runs the vitest suites under `tests/`. Use `example.md` as the manual test deck — it demonstrates every component with sample diagrams (`public/newsletter.bpmn`, `public/example.dmn`, `public/hit-policies/*.dmn`, `public/dinner.dmn` (a required decision), `public/online-shop.tt`, `public/tea-shop.owm`, `public/order-checkout.storm`).
 
-The toolkit theme has `bpmn` and `dmn` layouts but none for the other notations. Their demo slides use the toolkit's `mermaid` layout: it puts the default slot into a `DiagramFrame` and takes a `::caption::`, which gives the same framed look.
+The toolkit theme has `bpmn` and `dmn` layouts. Without `diagram:`, `bpmn` frames the slide's own addon component and takes a `::caption::`: the Team Topologies, Wardley Maps and Event Storming slides use it. A `theme="dark"` diagram on the light deck sits in the deck's `<DarkBackdrop>`.
 
 ## Development Process
 - When working with this repository, always use semantic commit-messages (e.g. feat: add bpmn component)

@@ -282,6 +282,5 @@ Status colours stay: amber warnings, red errors.
 }
 ```
 
-Once the Miragon toolkit sets these and turns the card off inside its `DiagramFrame` (layouts `bpmn`, `dmn`,
-`mermaid`; Miragon/brand-toolbox#347), a toolkit deck needs nothing. Until then add both to the deck's `style.css`, as
-this repo's example deck does.
+The Miragon toolkit (`@miragon/slidev-toolkit` 2.9 and later) sets these and turns the card off inside its
+`DiagramFrame` (layouts `bpmn`, `dmn`, `mermaid`) and its `window` layout, so a toolkit deck needs nothing.

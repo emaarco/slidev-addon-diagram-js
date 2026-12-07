@@ -30,7 +30,9 @@ accent: blue
 
 | Notation | Static | Simulation | Modeler |
 |---|---|---|---|
-| BPMN | `Bpmn` | `BpmnTokenSimulation`<br>`BpmnPathSimulation`<br>`BpmnExplore` | `BpmnModeler` |
+| BPMN | `Bpmn` | `BpmnTokenSimulation` | `BpmnModeler` |
+| | | `BpmnPathSimulation` | |
+| | | `BpmnExplore` | |
 | DMN | `DmnDrd`, `DmnTable` | `DmnSimulate` | `DmnModeler` |
 | Team Topologies | `TeamTopologies` | | `TeamTopologiesModeler` |
 | Wardley Maps | `WardleyMap` | `WardleyMapExplore` | `WardleyMapModeler` |
@@ -47,40 +49,15 @@ eyebrow: Overview
 accent: blue
 ---
 
-<script setup>
-function toggleDeckDarkMode() {
-  document.documentElement.classList.toggle('dark')
-}
-</script>
+Without a `theme`, every diagram is dark while `<html>` has the `dark` class (Slidev's dark mode) and redraws when it switches. <DarkModeToggle />
 
-Without a `theme`, every diagram is dark while `<html>` has the `dark` class (Slidev's dark mode) and redraws when it switches. <button class="dark-mode-toggle" @click="toggleDeckDarkMode">Toggle dark mode</button>
+<SplitView>
+<template #visual>
+<Bpmn bpmnFilePath="/newsletter.bpmn" height="260px" />
+</template>
 
-<div class="dark-mode-demo">
-  <Bpmn bpmnFilePath="/newsletter.bpmn" height="260px" />
-  <TeamTopologies teamTopologiesFilePath="/online-shop.tt" height="260px" />
-</div>
-
-<style>
-.dark-mode-toggle {
-  padding: 2px 10px;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  font-size: 0.8em;
-}
-
-.dark-mode-demo {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 8px;
-  border-radius: 12px;
-}
-
-html.dark .dark-mode-demo {
-  background: #1e1e1e;
-}
-</style>
+<TeamTopologies teamTopologiesFilePath="/online-shop.tt" height="260px" />
+</SplitView>
 
 ---
 layout: section
@@ -131,7 +108,7 @@ mode: token
 height: 325px
 ---
 
-Animated token flow makes the process instantly clear to your audience: **Simulate**, then ▶ starts at the start event.
+Animated token flow makes the process clear to your audience: **Simulate**, then play on the start event.
 
 ---
 layout: content
@@ -140,7 +117,7 @@ eyebrow: Bpmn-Token-Simulation
 accent: blue
 ---
 
-Plays an animated token through the process: **Simulate** bottom-left, then ▶, reset, speed and the log. Open runs it in the workspace; Stop there edits the process.
+Plays an animated token through the process: **Simulate** bottom-left, then play, reset, speed and the log. Open runs it in the workspace; Stop there edits the process.
 
 | Prop | Type | Description |
 |---|---|---|
@@ -158,9 +135,9 @@ eyebrow: Bpmn-Token-Simulation
 accent: blue
 ---
 
-With `engine="zeebe"`, FEEL decides the path from the data in the pill; **Simulate**, then ▶ starts with it. `{ }` shows the run's variables.
+With `engine="zeebe"`, FEEL decides the path from the data in the pill; **Simulate**, then play starts with it. `{ }` shows the run's variables.
 
-<BpmnTokenSimulation bpmnFilePath="/bike-order.bpmn" engine="zeebe" scenariosFilePath="/bike-order.scenarios.json" height="300px" />
+<BpmnTokenSimulation bpmnFilePath="/bike-order.bpmn" engine="zeebe" scenariosFilePath="/bike-order.scenarios.json" height="290px" />
 
 ---
 layout: content
@@ -259,11 +236,14 @@ Marks the path the gateways take for the given data, without a token.
 | `engine` | `zeebe`, `camunda7` | FEEL or JUEL conditions |
 | `variables` | object | The data to start from |
 | `scenariosFilePath` | string | Or a scenario file |
-| `scenario` | id, `none` | Start scenario, or empty controls |
-| `controls` | `auto`, `none`, list | Controls in the data pill |
-| `steps` | object[] | Variables per slide click |
+| `scenario` | id, `none` | The scenario to start with |
+| `controls` | list | The data pill's inputs |
 
 `<BpmnPathSimulation bpmnFilePath="/bike-order.bpmn" height="300px" />`
+
+<!--
+Two more props: `controls` also takes `auto` (the default) and `none`, and `steps` sets the variables per slide click (see "Path simulation on clicks").
+-->
 
 ---
 layout: content
@@ -274,9 +254,9 @@ accent: blue
 
 With `theme="dark"`, strokes and labels turn light on transparent fills, for dark slides.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <Bpmn bpmnFilePath="/newsletter.bpmn" height="300px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
 layout: bpmn
@@ -302,14 +282,17 @@ A full modeler canvas for workshops. Set an `engine` for its properties panel.
 
 | Prop | Type | Description |
 |---|---|---|
-| `bpmnFilePath` | string | Path to the file (omit for blank canvas) |
-| `engine` | zeebe / camunda7 | Adds the matching properties panel |
+| `bpmnFilePath` | string | The file (omit for a blank canvas) |
+| `engine` | `zeebe`, `camunda7` | Adds the matching properties panel |
 | `tokenSimulation` | boolean | Simulate on the tile and in the workspace |
-| `transactionBoundaries` | boolean | Overlay Camunda 7 boundaries |
-| `frame` | card / none | Its own card, or none and fit to the diagram |
+| `frame` | `card`, `none` | Its own card, or none and fit to the diagram |
 | `save` | boolean | Save and Save as… in the workspace |
 
-`<BpmnModeler bpmnFilePath="/newsletter.bpmn" engine="zeebe" height="325px" />`
+`<BpmnModeler bpmnFilePath="/newsletter.bpmn" engine="zeebe" />`
+
+<!--
+One more prop: `transactionBoundaries` overlays the Camunda 7 transaction boundaries (with engine="camunda7").
+-->
 
 ---
 layout: content
@@ -320,9 +303,9 @@ accent: blue
 
 With `theme="dark"`, the workspace behind Open turns dark too: window, canvas, palette, menus and properties panel.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <BpmnModeler bpmnFilePath="/newsletter.bpmn" engine="zeebe" tokenSimulation height="270px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
 layout: content
@@ -342,9 +325,9 @@ eyebrow: Bpmn-Modeler
 accent: blue
 ---
 
-With `save`, the workspace behind Open offers Save, and Save as… in its More menu. In `slidev dev` Save writes the file in `public/` and Save as asks where: into the deck or onto this computer; a built deck keeps a copy on this computer. This one starts blank, so Save asks where to put it.
+With `save`, Save in the workspace behind Open writes the tile's file into `public/` (in `slidev dev`), and Save as… in its More menu asks where. This one starts blank, so Save asks too.
 
-<BpmnModeler save height="260px" />
+<BpmnModeler save height="240px" />
 
 ---
 layout: section
@@ -396,9 +379,9 @@ accent: blue
 
 With `theme="dark"`, strokes and labels of the DRD turn light, for dark slides.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <DmnDrd dmnFilePath="/example.dmn" height="300px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
 layout: dmn
@@ -425,10 +408,10 @@ Renders a decision table directly as HTML, so the rules stay crisp and readable.
 | Prop | Type | Description |
 |---|---|---|
 | `dmnFilePath` | string | Path to the file (required) |
-| `decisionId` | string | Which decision to show (default first found) |
-| `showAnnotations` | boolean | Show the annotations column when a rule has one (default false) |
+| `decisionId` | string | Which decision to show (default the first) |
+| `showAnnotations` | boolean | Show the annotations column (default false) |
 | `showDrdButton` | boolean | Add a View DRD button (default false) |
-| `fontSize`, `height` | string | Table font size (default 12px), height (default auto) |
+| `fontSize`, `height` | string | Font size (12px), height (auto) |
 
 `<DmnTable dmnFilePath="/example.dmn" />`
 
@@ -457,13 +440,16 @@ Feed inputs in, evaluate them with FEEL, highlight the firing rule.
 | Prop | Type | Description |
 |---|---|---|
 | `dmnFilePath` | string | Path to the file (required) |
-| `decisionId` | string | Which decision to evaluate (default first found) |
-| `showDrdButton` | boolean | Add a View DRD button (default false) |
-| `showAnnotations` | boolean | Show the annotations column when a rule has one (default false) |
-| `fontSize` | string | Table font size |
+| `decisionId` | string | Which decision to evaluate (default the first) |
+| `showDrdButton` | boolean | Add a View DRD button |
+| `showAnnotations` | boolean | Show the annotations column |
 | `save` | boolean | Save the edited table from the workspace |
 
 `<DmnSimulate dmnFilePath="/example.dmn" height="300px" />`
+
+<!--
+One more prop: `fontSize` sets the table's font size.
+-->
 
 ---
 layout: content
@@ -487,9 +473,9 @@ accent: blue
 
 With `theme="dark"`, decision tables turn light on dark, for dark slides.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <DmnTable dmnFilePath="/example.dmn" height="300px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
 layout: content
@@ -500,9 +486,9 @@ accent: green
 
 `<DmnSimulate>` takes the same `theme="dark"`: the simulation's inputs and the highlighted rule follow along.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <DmnSimulate dmnFilePath="/example.dmn" height="210px" fontSize="10px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
 layout: dmn
@@ -544,9 +530,9 @@ accent: blue
 
 With `theme="dark"`, the DRD preview turns light on dark, and the workspace behind Open follows: requirement diagram, decision tables and properties panel.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <DmnModeler dmnFilePath="/example.dmn" engine="camunda" height="270px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
 layout: section
@@ -559,7 +545,7 @@ accent: blue
 A static diagram or a live modeler for your teams and how they interact.
 
 ---
-layout: mermaid
+layout: bpmn
 title: Static Team Topologies diagrams
 eyebrow: Team-Topologies
 accent: blue
@@ -598,12 +584,12 @@ accent: blue
 
 With `theme="dark"`, text, lines and grid turn light on a dark canvas. Notation colours stay as they are.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <TeamTopologies teamTopologiesFilePath="/online-shop.tt" height="270px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
-layout: mermaid
+layout: bpmn
 title: Live Team Topologies modeler
 eyebrow: Team-Topologies-Modeler
 accent: blue
@@ -642,9 +628,9 @@ accent: blue
 
 With `theme="dark"`, the workspace behind Open turns dark too: window, canvas, palette and context pad.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <TeamTopologiesModeler teamTopologiesFilePath="/online-shop.tt" height="270px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
 layout: section
@@ -657,7 +643,7 @@ accent: blue
 A static map or a live modeler for your value chain and how it evolves.
 
 ---
-layout: mermaid
+layout: bpmn
 title: Static Wardley Maps
 eyebrow: Wardley-Map
 accent: blue
@@ -696,12 +682,12 @@ accent: blue
 
 With `theme="dark"`, text, lines and grid turn light on a dark canvas. Notation colours stay as they are.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <WardleyMap wardleyMapFilePath="/tea-shop.owm" height="270px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
-layout: mermaid
+layout: bpmn
 title: Walk through a Wardley Map
 eyebrow: Wardley-Map-Explore
 accent: blue
@@ -736,7 +722,7 @@ Builds a map up with the slide's clicks, starting at one component.
 `reveal`: `'dependencies'` or `'dependents'`, with `chain: true` the whole chain.
 
 ---
-layout: mermaid
+layout: bpmn
 title: Live Wardley Map modeler
 eyebrow: Wardley-Map-Modeler
 accent: blue
@@ -775,9 +761,9 @@ accent: blue
 
 With `theme="dark"`, the workspace behind Open turns dark too: window, canvas, palette and context pad.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <WardleyMapModeler wardleyMapFilePath="/tea-shop.owm" height="270px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
 layout: section
@@ -790,7 +776,7 @@ accent: blue
 A static board or a live modeler for the events, commands and policies of your domain.
 
 ---
-layout: mermaid
+layout: bpmn
 title: Static Event Storming boards
 eyebrow: Event-Storming
 accent: blue
@@ -822,7 +808,7 @@ Renders an Event Storming board as a static, inline SVG. Ideal for print and PDF
 `<EventStorming eventStormingFilePath="/order-checkout.storm" />`
 
 ---
-layout: mermaid
+layout: bpmn
 title: Without type captions
 eyebrow: Event-Storming
 accent: blue
@@ -843,12 +829,12 @@ accent: blue
 
 With `theme="dark"`, text, lines and grid turn light on a dark canvas. Notation colours stay as they are.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <EventStorming eventStormingFilePath="/order-checkout.storm" height="270px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
-layout: mermaid
+layout: bpmn
 title: Live Event Storming modeler
 eyebrow: Event-Storming-Modeler
 accent: blue
@@ -887,9 +873,9 @@ accent: blue
 
 With `theme="dark"`, the workspace behind Open turns dark too: window, canvas, palette and context pad.
 
-<div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
+<DarkBackdrop>
   <EventStormingModeler eventStormingFilePath="/order-checkout.storm" height="270px" theme="dark" />
-</div>
+</DarkBackdrop>
 
 ---
 layout: section
@@ -1014,4 +1000,4 @@ accent: blue
 side: left
 ---
 
-Open-source engineer building solutions around BPMN, DMN and process automation in general, as **emaarco**. Find me on [<carbon-logo-linkedin/>LinkedIn](https://linkedin.com/in/schaeckm), [<carbon-logo-medium />Medium](https://medium.com/@emaarco) and [<carbon-logo-github />GitHub](https://github.com/emaarco).
+Open-source engineer building solutions around BPMN, DMN and process automation in general, as **emaarco**. Find me on [<CarbonLogoLinkedin />LinkedIn](https://linkedin.com/in/schaeckm), [<CarbonLogoMedium />Medium](https://medium.com/@emaarco) and [<CarbonLogoGithub />GitHub](https://github.com/emaarco).
