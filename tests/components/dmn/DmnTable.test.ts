@@ -97,6 +97,8 @@ const tileServices: Record<string, unknown> = {
     }),
     isActive: () => tileSimulation.active,
     isAvailable: () => true,
+    getValues: () => ({}),
+    setValues: vi.fn(),
   },
 }
 

@@ -151,10 +151,12 @@ accent band with a bar on its number; a rule that matched but the hit policy dro
 chip under it (`dish = "Steak"`), and drilling into a decision in the workspace keeps the simulation on and shows that
 run's rows. A diagram without a decision or an input data offers no Simulate.
 
-The workspace opens in the tile's state, and a table there starts with the values typed on the tile; Done takes the
-workspace's values back to the tile. A table shows only its own columns: a column a required decision answers is an
-input of its own there (the requirement diagram chains them). The values of a requirement diagram are not carried: the
-workspace starts without them, and the tile loses them when it is drawn again (a theme switch, an edit brought back). The library's colours, font, radii and shadows come from the addon's variables (see
+The workspace opens in the tile's state and with the values typed on the tile, on a table as on a requirement
+diagram; Done takes the workspace's values back to the tile, also those of the diagram while a decision is drilled
+into. A tile drawn again (a theme switch, an edit brought back) keeps its values. Values belong to an input of the DMN
+file (its id), not to a variable: a value typed into one table does not fill another table's input of the same name.
+A table shows only its own columns: a column a required decision answers is an input of its own there (the
+requirement diagram chains them). The library's colours, font, radii and shadows come from the addon's variables (see
 [Frame and accent](#frame-and-accent)); its `--dmn-sim-*` variables are set on the tile and the workspace, so a
 `--dmn-sim-*` set on `:root` does not reach it.
 

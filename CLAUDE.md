@@ -385,14 +385,16 @@ and `components/wardley-maps/`.
   `.availability` on the view's bus): `active`, `available` (a table always, a DRD with a decision and an input data,
   a literal expression never), `toggle()`. The on/off state belongs to the dmn-js (the library's bridge), so drilling
   into a decision keeps it and the table reflects the DRD run. The tile starts on with `pair(true)` and keeps its state
-  over a rebuilt viewer; the workspace opens in the tile's state. **Values:** every table view's `simulationStore` (the
-  library's exported `SimulationStore`, registered under that name; a test guards it) is followed, its values
-  remembered by variable (expression, else label, else id); a new dmn-js (the rebuilt tile, the workspace opening the
-  tile's table) gives the table it opens on the remembered values when it holds none (`setValue`, then `run()`), and
-  the workspace's detach (Done) writes them into the tile's table. A table drilled into later keeps what a DRD run
-  reflected. dmn-js shows every table in one viewer, so one store: the blank values of another table are not
-  remembered, and the same table with a new model (an edit; the library drops the result) is evaluated again. A DRD's
-  values are out of reach (its store is no service): the workspace's DRD starts empty, a rebuilt tile DRD loses them.
+  over a rebuilt viewer; the workspace opens in the tile's state. **Values:** each view's
+  `dmnSimulation` service reads and sets them by input id (`getValues()` / `setValues()`: a table's `<input>`, the
+  DRD's `<inputData>`), so tile and workspace share one map of id → value per pair. It is filled from the followed
+  view as dmn-js opens another (`import.render.start`, while the view it leaves still holds its values: the DRD left
+  for a table, a table left for another; jsdom draws no DRD, so only the browser covers the DRD case), on `detach()` (before the dmn-js is destroyed), and from the tile when the workspace
+  attaches. A new dmn-js (the rebuilt tile, the workspace opening) gives the view it opens on the remembered values
+  when it holds none; the workspace's detach (Done) writes them into the tile's view (`setValues` evaluates at once, a
+  reset reaches the tile too). Inside one dmn-js the library keeps them: a DRD over a drill-down and back, a table over
+  an edit (re-evaluated). A table drilled into shows the DRD's run and is left alone. Values reach only the inputs of
+  their id, not another table's input of the same variable nor the DRD's input data.
   `available` survives a detach, so a rebuilt tile keeps its Simulate in place. A table does not chain required decisions (a
   column a required decision answers is a plain input); the DRD does. `src/dmn/ui/DecisionSimulationControls.vue` is
   the `data` slot of all three: `SimulateSwitch` while `available`, then the inputs island (glass, 22px / 32px, radius

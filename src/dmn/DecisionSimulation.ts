@@ -1,18 +1,18 @@
 import { type Ref, readonly, ref } from 'vue'
 import type {
-  DecisionModel,
-  DmnInput,
   DmnSimulation,
   DmnSimulationAvailabilityEvent,
   DmnSimulationConfig,
   DmnSimulationToggleEvent,
   RawValue,
-  SimulationStore,
 } from '@emaarco/dmn-js-simulation'
 
 // The library's events on the bus of each view's viewer.
 const TOGGLED = 'dmnSimulation.toggle'
 const AVAILABILITY_CHANGED = 'dmnSimulation.availability'
+// dmn-js about to open a view (the view it leaves still holds its values), and done: `views.changed` comes later.
+const VIEW_OPENING = 'import.render.start'
+const VIEW_OPENED = 'import.render.complete'
 
 interface EventBus {
   on(event: string, listener: (event: any) => void): void
@@ -42,9 +42,9 @@ export interface DecisionSimulations {
  * `@emaarco/dmn-js-simulation` modules in the place's dmn-js Viewer or Modeler, which render their own inputs, result
  * and rule highlight. The viewer (or the modeler session) attaches its dmn-js and detaches it when it goes, so the
  * button keeps its state while the viewer behind it is rebuilt (a theme switch, an edited source). The library renders
- * its row into `inputsHost`, an element of this object that the controls move into their island. A decision table's
- * values are remembered by variable, so a new table (the rebuilt tile, the workspace opening the tile's table) starts
- * from the values the other one had. An edit of the table evaluates it again (the library drops the result).
+ * its row into `inputsHost`, an element of this object that the controls move into their island. The values of a
+ * view (a table's inputs, a DRD's input data) are remembered by the input's id in the DMN file, so a new dmn-js of the
+ * same file (the rebuilt tile, the workspace opening) starts from the values the other one had.
  */
 export class DecisionSimulation {
   // The element the library renders into: a decision table's inline form, the DRD's input-data fields.
@@ -57,9 +57,8 @@ export class DecisionSimulation {
   readonly available: Readonly<Ref<boolean>> = readonly(this.isAvailable)
   private dmnJs: DmnJs | null = null
   private viewer: ViewViewer | null = null
-  // The model each followed table store had at its last change, and how to stop following it.
-  private followedStores = new Map<SimulationStore, { model: DecisionModel | null, unsubscribe: () => void }>()
-  // Called once this place lets go of its dmn-js (the workspace's Done).
+  // Called before this place takes a dmn-js (the workspace opening) and once it lets go of it (the workspace's Done).
+  private onAttaching: () => void = () => {}
   private onDetached: () => void = () => {}
 
   private constructor(
@@ -75,11 +74,13 @@ export class DecisionSimulation {
   }
 
   // A tile and its workspace, sharing their values. The tile starts on with `startsActive` (`DmnSimulate`), the
-  // workspace in the state the tile is in at Open; on Done the tile takes the values the workspace ended with.
+  // workspace in the state the tile is in at Open and with its values; on Done the tile takes the values the workspace
+  // ended with.
   static pair(startsActive = false): DecisionSimulations {
     const values = new Map<string, RawValue>()
     const tile = new DecisionSimulation(values, startsActive)
     const workspace = new DecisionSimulation(values, false, () => tile.active.value)
+    workspace.onAttaching = () => tile.rememberValues()
     workspace.onDetached = () => tile.restoreValues({ overwrite: true })
     return { tile, workspace }
   }
@@ -97,23 +98,29 @@ export class DecisionSimulation {
     }
   }
 
-  // A new dmn-js (the rebuilt tile, the workspace opening) starts from the remembered values: the table it opens on
-  // gets them, unless it holds values already. A table drilled into later keeps what a DRD run reflected into it.
+  // A new dmn-js (the rebuilt tile, the workspace opening), imported and on its view, starts from the remembered
+  // values: the view it opens on gets them, unless it holds values already. A view opened later keeps its own (a
+  // drilled-in table shows the DRD's run, the DRD keeps its values over a drill-down).
   attach(dmnJs: DmnJs): void {
     if (this.dmnJs) this.detach(this.dmnJs)
+    this.onAttaching()
     this.dmnJs = dmnJs
     dmnJs.on('views.changed', this.followActiveView)
+    dmnJs.on(VIEW_OPENED, this.followActiveView)
+    dmnJs.on(VIEW_OPENING, this.rememberValues)
     this.followActiveView()
     this.restoreValues({ overwrite: false })
   }
 
-  // Only the attached dmn-js lets go: a viewer built in the meantime may already have taken its place.
+  // Only the attached dmn-js lets go, with the values of its view: a viewer built in the meantime may already have
+  // taken its place.
   detach(dmnJs: DmnJs): void {
     if (this.dmnJs !== dmnJs) return
+    this.rememberValues()
     dmnJs.off('views.changed', this.followActiveView)
+    dmnJs.off(VIEW_OPENED, this.followActiveView)
+    dmnJs.off(VIEW_OPENING, this.rememberValues)
     this.stopFollowingViewer()
-    for (const { unsubscribe } of this.followedStores.values()) unsubscribe()
-    this.followedStores = new Map()
     this.dmnJs = null
     // `available` stays until the next dmn-js says otherwise: a rebuilt tile keeps its Simulate in place.
     this.onDetached()
@@ -132,7 +139,6 @@ export class DecisionSimulation {
       const eventBus = this.eventBus()
       eventBus?.on(TOGGLED, this.onToggled)
       eventBus?.on(AVAILABILITY_CHANGED, this.onAvailabilityChanged)
-      this.follow(this.tableStore())
     }
     const service = this.service()
     this.isAvailable.value = service?.isAvailable() ?? false
@@ -153,42 +159,19 @@ export class DecisionSimulation {
     this.viewer = null
   }
 
-  // Every value a decision table's store takes (an input, Reset) is remembered by variable.
-  private follow(store: SimulationStore | null): void {
-    if (!store || this.followedStores.has(store)) return
-    const unsubscribe = store.subscribe(() => this.storeChanged(store))
-    this.followedStores.set(store, { model: store.getModel(), unsubscribe })
+  // The followed view's values, by input id. As dmn-js is about to open another view, the followed one is still the
+  // view it leaves (it follows the new one once that has opened): the DRD left for a table, a table left for another.
+  private readonly rememberValues = (): void => {
+    for (const [inputId, value] of Object.entries(this.service()?.getValues() ?? {})) this.rememberedValues.set(inputId, value)
   }
 
-  // dmn-js shows every table in one viewer, so one store: another table's values start blank and are not remembered.
-  // The same table edited gets a new model and no result: it is evaluated again, as it would be on an input.
-  private storeChanged(store: SimulationStore): void {
-    const followed = this.followedStores.get(store)!
-    const model = store.getModel()
-    const previous = followed.model
-    followed.model = model
-    if (model !== previous && model?.decisionId !== previous?.decisionId) return
-    this.remember(store)
-    if (model !== previous && store.getResult() === null && !DecisionSimulation.isUntouched(store)) store.run()
-  }
-
-  private remember(store: SimulationStore): void {
-    const values = store.getValues()
-    store.getModel()?.inputs.forEach((input, index) => this.rememberedValues.set(DecisionSimulation.keyOf(input), values[index] ?? ''))
-  }
-
-  // The open table takes the remembered values and shows its result at once; with `overwrite: false` only a table
-  // without values and result. Every value is read before the first is set: setting one remembers the store's others.
+  // The followed view takes the remembered values of its inputs (the library ignores the others) and evaluates them;
+  // with `overwrite: false` only a view without values (a new dmn-js shows no result without values). Values all empty
+  // are values too: a reset in the workspace reaches the tile, whose view then evaluates them.
   private restoreValues({ overwrite }: { overwrite: boolean }): void {
-    const store = this.tableStore()
-    if (!store?.getModel() || (!overwrite && !DecisionSimulation.isUntouched(store))) return
-    const current = store.getValues()
-    const restored = store.getModel()!.inputs.map(input => this.rememberedValues.get(DecisionSimulation.keyOf(input)))
-    const changes = restored.flatMap((value, index) => value === undefined || value === current[index] ? [] : [{ index, value }])
-    if (!changes.length) return
-    for (const { index, value } of changes) store.setValue(index, value)
-    store.run()
-    store.cancelPendingRun()
+    const service = this.service()
+    if (!service || (!overwrite && Object.values(service.getValues()).some(DecisionSimulation.isSet))) return
+    service.setValues(Object.fromEntries(this.rememberedValues))
   }
 
   private service(): DmnSimulation | null {
@@ -199,18 +182,7 @@ export class DecisionSimulation {
     return this.viewer?.get('eventBus', false) ?? null
   }
 
-  // A decision table's view registers the store of its inputs and result; a DRD has none.
-  private tableStore(): SimulationStore | null {
-    return this.viewer?.get('simulationStore', false) ?? null
-  }
-
-  // A table's values are shared by variable: its expression, else its label, else its id.
-  private static keyOf(input: DmnInput): string {
-    return input.expression || input.label || input.id
-  }
-
-  // No value and no result yet: neither the user nor a DRD run (reflected into a drilled-in table) has set one.
-  private static isUntouched(store: SimulationStore): boolean {
-    return store.getResult() === null && store.getValues().every(value => value === '' || value === null || value === undefined)
+  private static isSet(value: RawValue): boolean {
+    return value !== '' && value !== null && value !== undefined
   }
 }
