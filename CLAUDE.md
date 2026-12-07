@@ -43,7 +43,7 @@ npm run lint:bpmn
 # Check the example deck against the Miragon slide template (@miragon/slidev-validator): source rules only
 npm run verify:source
 
-# ... plus the rendered rules in Chromium (starts `slidev example.md` on a free port; `-- --pages 4-6` for some slides)
+# ... plus the rendered rules in Chromium (starts `slidev example.md` on port 3131; `-- --pages 4-6` for some slides)
 npm run verify
 ```
 
@@ -69,13 +69,14 @@ Five static-analysis gates run in the `Build` CI workflow (`.github/workflows/bu
   also renames it in the `*.scenarios.json` next to the model (task results are keyed by element id).
 - **`verify:source`** (`@miragon/slidev-validator`, default config: `recommended`) — the example deck against the
   Miragon slide template: sanctioned layouts, no raw HTML (only components, so `setup/` registers the deck's own
-  `DarkModeToggle` and `DarkBackdrop`), no em-dashes or emoji, single-line headings. The validator only reads
-  `deck/slides.md`, which imports `example.md`. The rendered rules (`element-overflow`, `overlay-safe-area`,
-  `heading-black`, `card-white`) run as `npm run verify` in the `verify-deck` job: `tools/verify-deck.mjs` starts
-  `slidev example.md` itself, because the validator would start `slidev deck/slides.md`, whose root (`deck/`) has none
-  of the addon's components. It starts with a fresh Vite cache and opens `/overview` first: Vite reloads the page for
-  every dependency it optimises late, which would pull the deck from under the validator. Fit a slide rather than lower a rule: shorter cells, a smaller `height`, detail in the
-  speaker notes.
+  `DarkModeToggle` and `DarkBackdrop`), no em-dashes or emoji, single-line headings. Both scripts pass
+  `--entry example.md`. The rendered rules (`element-overflow`, `overlay-safe-area`, `heading-black`, `card-white`,
+  `window-size-independent`) run as `npm run verify` in the `verify-deck` job: the validator starts `slidev example.md`
+  on port 3131 (or reuses a server already answering there, even another worktree's: stop it or pass `-- --port N`;
+  the validator's own server can outlive the run) and measures every slide fully revealed in a 990x557
+  window; `window-size-independent` compares it with a 1920x1200 one, so nothing on a slide may size itself from the
+  window (viewport units, window media queries). Fit a slide rather than lower a rule: shorter cells, a smaller
+  `height`, detail in the speaker notes.
 
 **Classes first, helpers in `utils/`.** Behaviour in `.ts` files lives in classes, one per file,
 named like the file. Stateless helper functions live in a `utils/` folder of their layer
@@ -161,9 +162,7 @@ src/                    all other production code, published with the package
     server/                   Node only: the Vite plugin `vite.config.ts` registers (DiagramSaveEndpoint, PublicDiagramFiles)
 setup/main.ts           demo deck only (Slidev auto-loads <deck root>/setup/): registers the BPMN components and the
                         deck's DarkModeToggle / DarkBackdrop (setup/*.vue), which stand in for raw HTML
-deck/slides.md          imports example.md: the entry @miragon/slidev-validator reads
 tools/oxlint/           the architecture lint rule
-tools/verify-deck.mjs   npm run verify: the validator's rendered rules against `slidev example.md`
 tests/                  mirrors components/ and src/
 ```
 
@@ -548,7 +547,7 @@ The npm package includes only:
 - `src/` directory (`shared/` — including the Node-only `server/` that `vite.config.ts` imports — plus one folder per modeler with its notation classes, `engines/*`, `utils/*` and the `bpmn.css` / `dmn.css` stylesheets)
 - `vite.config.ts` (required Vite configuration)
 
-Everything else (`example.md`, `deck/`, `public/`, `docs/`, `setup/`, `tests/`, `tools/`) is excluded via the `files` field in package.json.
+Everything else (`example.md`, `public/`, `docs/`, `setup/`, `tests/`, `tools/`) is excluded via the `files` field in package.json.
 
 ## Testing
 
