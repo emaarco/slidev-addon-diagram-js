@@ -147,7 +147,7 @@
         </div>
 
         <div class="workspace-work">
-          <div ref="viewsRef" class="workspace-views" :class="{ 'has-zoom': showsZoom }">
+          <div ref="viewsRef" class="workspace-views" :style="{ '--workspace-islands-right': `${leftIslandsRight}px` }">
             <div ref="canvasRef" class="workspace-canvas" :class="{ 'is-covered': view === 'source' }"></div>
             <WorkspaceSource
               v-if="view === 'source'"
@@ -184,16 +184,34 @@
                 <slot name="data" :mode="mode" />
               </div>
             </div>
-            <div v-if="showsZoom && zoomLevel !== null" class="workspace-zoom" role="group" aria-label="Zoom">
-              <button type="button" title="Zoom out" :aria-disabled="zoomLevel <= ZOOM_STEPS[0]" @click="zoomBy(-1)">
+            <div v-if="isZoomPanelShown && zoomLevel !== null" class="workspace-zoom" role="group" aria-label="Zoom">
+              <button
+                type="button"
+                :title="`Zoom out (${ZOOM_KEYS.out.label})`"
+                :aria-keyshortcuts="ZOOM_KEYS.out.aria"
+                :aria-disabled="zoomLevel <= ZOOM_STEPS[0]"
+                @click="zoomBy(-1)"
+              >
                 <WorkspaceIcon name="minus" :size="14" />
               </button>
-              <button type="button" class="workspace-zoom-level" title="Zoom to 100 %" @click="session?.zoomTo(1)">{{ Math.round(zoomLevel * 100) }}%</button>
-              <button type="button" title="Zoom in" :aria-disabled="zoomLevel >= ZOOM_STEPS[ZOOM_STEPS.length - 1]" @click="zoomBy(1)">
+              <button
+                type="button"
+                class="workspace-zoom-level"
+                :title="`Zoom to 100 % (${ZOOM_KEYS.to100.label})`"
+                :aria-keyshortcuts="ZOOM_KEYS.to100.aria"
+                @click="session?.zoomTo(1)"
+              >{{ Math.round(zoomLevel * 100) }}%</button>
+              <button
+                type="button"
+                :title="`Zoom in (${ZOOM_KEYS.in.label})`"
+                :aria-keyshortcuts="ZOOM_KEYS.in.aria"
+                :aria-disabled="zoomLevel >= ZOOM_STEPS[ZOOM_STEPS.length - 1]"
+                @click="zoomBy(1)"
+              >
                 <WorkspaceIcon name="plus" :size="14" />
               </button>
               <span class="workspace-zoom-divider"></span>
-              <button type="button" title="Fit to view" @click="session?.fit()">
+              <button type="button" :title="`Fit to view (${ZOOM_KEYS.fit.label})`" :aria-keyshortcuts="ZOOM_KEYS.fit.aria" @click="session?.fit()">
                 <WorkspaceIcon name="scan" :size="14" />
               </button>
             </div>
@@ -244,6 +262,7 @@ import type { LocationStep, ModelerNotation, ModelerSession, OutlineEntry, Sessi
 import { PageStylesheet } from '../../lib/PageStylesheet'
 import { ToastStack } from '../../lib/ToastStack'
 import { changedAgo } from '../../lib/utils/changedAgo'
+import { zoomShortcutOf } from '../../lib/utils/zoomShortcut'
 import SaveAsDialog from './SaveAsDialog.vue'
 import WorkspaceDialog from './WorkspaceDialog.vue'
 import WorkspaceIcon from './WorkspaceIcon.vue'
@@ -263,6 +282,13 @@ const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(naviga
 const SAVE_KEYS = IS_MAC ? '⌘S' : 'Ctrl+S'
 const SAVE_AS_KEYS = IS_MAC ? '⇧⌘S' : 'Ctrl+Shift+S'
 const OUTLINE_KEYS = IS_MAC ? '⌘K' : 'Ctrl+K'
+// The zoom panel's keys (zoomShortcutOf): the label for the title, the keys (not the characters) for screen readers.
+const ZOOM_KEYS = {
+  out: { label: IS_MAC ? '⌘−' : 'Ctrl+Minus', aria: IS_MAC ? 'Meta+-' : 'Control+-' },
+  to100: { label: IS_MAC ? '⌘0' : 'Ctrl+0', aria: IS_MAC ? 'Meta+0' : 'Control+0' },
+  in: { label: IS_MAC ? '⌘+' : 'Ctrl+Plus', aria: IS_MAC ? 'Meta+= Meta+Plus' : 'Control+= Control+Plus' },
+  fit: { label: IS_MAC ? '⇧1' : 'Shift+1', aria: 'Shift+1' },
+}
 const MODE_LABELS: Record<WorkspaceMode, string> = { model: 'Model', simulate: 'Simulate', path: 'Path' }
 const MODE_ICONS: Record<WorkspaceMode, LucideIconName> = { model: 'pencil', simulate: 'play', path: 'route' }
 
@@ -331,13 +357,17 @@ const outlineEntries = computed<OutlineEntry[]>(() => {
   void revision.value
   return isOutlineOpen.value ? session.value?.outline() ?? [] : []
 })
-const showsZoom = computed(() => view.value === 'visual')
+// The zoom panel and its keys: on the canvas, where the open view zooms (a decision table does not).
+const isZoomPanelShown = computed(() => view.value === 'visual' && zoomLevel.value !== null)
 const modes = computed<readonly WorkspaceMode[]>(() => session.value?.modes ?? [])
 const overlay = computed(() => session.value?.overlay ?? null)
 const canGoBack = computed(() => { void revision.value; return !!session.value?.canGoBack?.() })
 // The outline opens right of the palette; over the source, which has none, at the left edge. The source then starts
 // right of it.
 const outlineLeft = computed(() => (view.value === 'source' ? ISLAND_GAP : paletteRight.value) + ISLAND_GAP)
+// The right edge of the islands on the left of the canvas, the palette and the open outline: a DRD's name box sits
+// right of them.
+const leftIslandsRight = computed(() => paletteRight.value + (isOutlineOpen.value ? ISLAND_GAP + OUTLINE_WIDTH : 0))
 const hasEdits = computed(() => props.file.hasUnsavedEdits.value)
 const isWriting = computed(() => props.file.saving.value)
 const target = computed(() => props.file.target.value)
@@ -366,6 +396,7 @@ async function openSession(): Promise<void> {
   isPropertiesOpen.value = !!props.propertiesPanelOpen
   modelerStylesheet?.attach()
   document.addEventListener('keydown', onKeyDown)
+  document.addEventListener('keydown', onZoomKey, true)
   document.addEventListener('pointerdown', closeMoreOnOutsideClick, true)
   await nextTick()
 
@@ -436,7 +467,7 @@ function keepIslandsFree(): void {
     .filter(rect => rect.width > 0)
     .map(rect => rect.right - left)
   paletteRight.value = rights.length ? Math.max(...rights) : NO_PALETTE_INSET
-  session.value.setLeftInset(paletteRight.value + (isOutlineOpen.value ? ISLAND_GAP + OUTLINE_WIDTH : 0))
+  session.value.setLeftInset(leftIslandsRight.value)
 }
 
 function palettes(): HTMLElement[] {
@@ -650,6 +681,7 @@ function close(): void {
   latestOpenRequest++
   latestEditCheck++
   document.removeEventListener('keydown', onKeyDown)
+  document.removeEventListener('keydown', onZoomKey, true)
   document.removeEventListener('pointerdown', closeMoreOnOutsideClick, true)
   canvasObserver?.disconnect()
   canvasObserver = null
@@ -704,6 +736,22 @@ function onKeyDown(event: KeyboardEvent): void {
   else if (isOutlineOpen.value) closeOutline()
   else if (view.value === 'source') view.value = 'visual'
   else if (!isTyping(event.target)) void done()
+}
+
+// The zoom keys act once, on the panel's steps: this capture listener runs before diagram-js, which knows ⌘+, ⌘− and ⌘0
+// itself (on its focused canvas, with steps of its own), and before the slide. While the panel shows, the browser never
+// zooms the page, also at the panel's limits. While typing, under a dialog and where no panel shows (a decision table,
+// the source view), the keys stay the browser's; ⇧1 then types `!`.
+function onZoomKey(event: KeyboardEvent): void {
+  const shortcut = zoomShortcutOf(event)
+  if (!shortcut || isDialogOpen.value || isTyping(event.target)) return
+  event.stopPropagation()
+  if (!isZoomPanelShown.value) return
+  event.preventDefault()
+  if (shortcut === 'zoom-in') zoomBy(1)
+  else if (shortcut === 'zoom-out') zoomBy(-1)
+  else if (shortcut === 'zoom-to-100') session.value?.zoomTo(1)
+  else session.value?.fit()
 }
 
 onUnmounted(close)
@@ -1170,7 +1218,7 @@ onUnmounted(close)
 .diagram-workspace .workspace-bottom-left {
   position: absolute;
   left: 12px;
-  right: 180px;
+  right: calc(var(--workspace-corner-right) + 168px);
   bottom: 12px;
   z-index: 15;
   display: flex;
@@ -1229,9 +1277,18 @@ onUnmounted(close)
   outline-offset: 2px;
 }
 
+/* The bottom-right corner: the zoom panel, left of the bpmn.io mark where the modeler draws one (8px between them). */
+.diagram-workspace .workspace-views {
+  --workspace-corner-right: 12px;
+}
+
+.diagram-workspace .workspace-views:has(.bjs-powered-by) {
+  --workspace-corner-right: 67px;
+}
+
 .diagram-workspace .workspace-zoom {
   position: absolute;
-  right: 12px;
+  right: var(--workspace-corner-right);
   bottom: 12px;
   z-index: 15;
   display: inline-flex;
@@ -1398,23 +1455,70 @@ onUnmounted(close)
   line-height: 1;
 }
 
+/* The DRD's name box: an island right of the palette. dmn-js edits name and id in place. */
+.diagram-workspace .workspace-canvas .dmn-drd-container .dmn-definitions {
+  top: 12px;
+  left: calc(var(--workspace-islands-right, 4px) + 8px);
+  padding: 6px 12px;
+  font-family: var(--dj-font);
+  color: var(--dj-text);
+  background: color-mix(in srgb, var(--dj-raised) 84%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--dj-line);
+  border-radius: var(--dj-radius-md);
+  box-shadow: var(--dj-shadow-1);
+}
+
+/* Name and id keep their place while hovered or edited: dmn-js adds a border and padding there. */
+.diagram-workspace .workspace-canvas .dmn-drd-container .dmn-definitions > [contenteditable] {
+  margin: 0 -3px;
+  padding: 0 2px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--dj-radius-sm);
+}
+
+.diagram-workspace .workspace-canvas .dmn-drd-container .dmn-definitions > [contenteditable]:hover,
+.diagram-workspace .workspace-canvas .dmn-drd-container .dmn-definitions > [contenteditable]:focus {
+  background: var(--dj-surface);
+  border-color: var(--dj-line);
+}
+
+/* An id dmn-js rejects (invalid or taken). */
+.diagram-workspace .workspace-canvas .dmn-drd-container .dmn-definitions > .dmn-definitions-error {
+  background: var(--dj-danger-surface);
+  border-color: var(--dj-danger);
+}
+
+.diagram-workspace .workspace-canvas .dmn-drd-container .dmn-definitions .dmn-definitions-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.diagram-workspace .workspace-canvas .dmn-drd-container .dmn-definitions .dmn-definitions-id {
+  font-family: var(--dj-font);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dj-text-muted);
+}
+
 .diagram-workspace .workspace-canvas .djs-palette .highlighted-entry {
   color: var(--dj-accent) !important;
   background: var(--dj-hover);
   box-shadow: inset 0 0 0 2px var(--dj-accent);
 }
 
-/* The bpmn.io mark sits right above the zoom panel. */
+/* The bpmn.io mark (visible and unaltered: the bpmn.io licence) at the right edge, centred on the bottom row; the zoom
+   panel sits left of it. bpmn-js and dmn-js place it inline. */
 .diagram-workspace .workspace-canvas .bjs-powered-by {
+  top: auto !important;
   left: auto !important;
   right: 14px !important;
-  bottom: 14px !important;
-  transform: scale(0.7);
-  transform-origin: bottom right;
-}
-
-.diagram-workspace .workspace-views.has-zoom .workspace-canvas .bjs-powered-by {
-  bottom: 52px !important;
+  bottom: 28px !important;
+  display: flex;
+  transform: translateY(50%) scale(0.85);
+  transform-origin: right center;
 }
 
 .diagram-workspace .djs-parent {
@@ -1435,13 +1539,14 @@ onUnmounted(close)
   outline: none;
 }
 
-/* A decision table fills the canvas and scrolls inside it. */
+/* A decision table fills the canvas and scrolls inside it, above the bottom row (12 + 32 + 12): the bpmn.io mark and
+   the data pill never lie on a rule. */
 .diagram-workspace .workspace-canvas .dmn-decision-table-container,
 .diagram-workspace .workspace-canvas .dmn-literal-expression-container {
   position: absolute;
   inset: 0;
   overflow: auto;
-  padding: 24px;
+  padding: 24px 24px 56px;
   background: var(--dj-ground);
 }
 

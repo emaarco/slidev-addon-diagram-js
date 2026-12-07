@@ -111,10 +111,4 @@ function focusCurrentShot(durationMs: number): void {
   color: #cd1839;
   font-size: 0.8em;
 }
-
-/* bpmn.io watermark; shrink so it stays subordinate, as in the modeler preview. */
-.bpmn-explore :deep(.bjs-powered-by) {
-  transform: scale(0.6);
-  transform-origin: bottom right;
-}
 </style>

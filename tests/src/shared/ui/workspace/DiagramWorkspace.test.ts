@@ -115,6 +115,7 @@ describe('DiagramWorkspace.vue', () => {
 
       expect(document.body.querySelector('.workspace-outline-row')!.textContent).toBe('Order Placed')
       expect(session.setLeftInset).toHaveBeenLastCalledWith(4 + 8 + 280)
+      expect(document.body.querySelector<HTMLElement>('.workspace-views')!.style.getPropertyValue('--workspace-islands-right')).toBe('292px')
     })
 
     it('opens with Cmd+K, the filter focused, and reveals what the filter finds', async () => {
@@ -453,6 +454,70 @@ describe('DiagramWorkspace.vue', () => {
       expect(slideNavigation).not.toHaveBeenCalled()
       document.removeEventListener('keydown', modelerShortcuts)
       window.removeEventListener('keydown', slideNavigation)
+    })
+
+    it('zooms with the zoom keys, once per press and before the canvas sees them, never the page', async () => {
+      session.zoom.mockReturnValue(0.8)
+      await openWorkspace()
+      const canvasKeys = vi.fn()
+      const canvas = document.body.querySelector('.workspace-canvas')!
+      canvas.addEventListener('keydown', canvasKeys)
+
+      const presses = [
+        press('=', { code: 'Equal', metaKey: true }, canvas),
+        press('-', { code: 'Minus', ctrlKey: true }, canvas),
+        press('0', { code: 'Digit0', metaKey: true }, canvas),
+        press('!', { code: 'Digit1', shiftKey: true }, canvas),
+      ]
+
+      expect(session.zoomTo.mock.calls).toEqual([[0.9], [0.75], [1]])
+      expect(session.fit).toHaveBeenCalledOnce()
+      expect(presses.every(event => event.defaultPrevented)).toBe(true)
+      expect(canvasKeys).not.toHaveBeenCalled()
+    })
+
+    it('keeps the page from zooming at the panel\'s limit', async () => {
+      session.zoom.mockReturnValue(4)
+      await openWorkspace()
+
+      const event = press('+', { code: 'Equal', metaKey: true, shiftKey: true })
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(session.zoomTo).not.toHaveBeenCalled()
+    })
+
+    it('leaves the zoom keys to an input and to a view without zoom', async () => {
+      await openWorkspace()
+      const input = document.createElement('input')
+      document.body.querySelector('.workspace-canvas')!.appendChild(input)
+
+      const typed = [press('!', { code: 'Digit1', shiftKey: true }, input), press('=', { code: 'Equal', metaKey: true }, input)]
+      session.zoom.mockReturnValue(null)
+      fire('view')
+      await flushPromises()
+      const withoutZoom = press('=', { code: 'Equal', metaKey: true })
+
+      expect([...typed, withoutZoom].some(event => event.defaultPrevented)).toBe(false)
+      expect(session.zoomTo).not.toHaveBeenCalled()
+      expect(session.fit).not.toHaveBeenCalled()
+    })
+
+    it('leaves the zoom keys to the browser over the source', async () => {
+      await openWorkspace()
+
+      button('Storm source')!.click()
+      await flushPromises()
+      const event = press('0', { code: 'Digit0', metaKey: true })
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(session.zoomTo).not.toHaveBeenCalled()
+    })
+
+    it('names the zoom keys on the panel\'s buttons', async () => {
+      await openWorkspace()
+
+      expect(button('Fit')!.getAttribute('aria-keyshortcuts')).toBe('Shift+1')
+      expect(button('Zoom in')!.getAttribute('aria-keyshortcuts')).toMatch(/^(Meta|Control)\+= (Meta|Control)\+Plus$/)
     })
 
     it('says that saving is off on Cmd+S instead of the browser saving the page', async () => {

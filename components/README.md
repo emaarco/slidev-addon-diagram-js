@@ -69,6 +69,8 @@ It opens a window over the slide: a tab with the file name (a dot after an edit)
 diagram's name, the selected element), the canvas with the palette top-left and a zoom panel bottom-right (− · % · + ·
 fit), the properties panel on the right where the component has an `engine`, and **Done**. Esc or Done return to the
 slide; edits re-render the tile. While the window is open the keys go to the modeler, not to the slide navigation.
+⌘ / Ctrl + `+`, `-` and `0` zoom the diagram in the panel's steps and to 100 %, ⇧1 fits it; while a text field has
+the focus they stay the browser's.
 
 The row above the canvas also holds:
 
@@ -206,8 +208,8 @@ Restyle it from your deck's `style.css`, no `:deep` or `!important` needed:
 it and shrinks the tile to the width of the drawn diagram, centred, so the
 controls sit at the diagram's corners. Where the diagram already fills the
 width (a wide diagram, the decision tables of `DmnTable` and `DmnSimulate`),
-`none` only drops the card. The bpmn.io watermark stays visible either way; on
-a decision table it sits in a strip of its own below the rules.
+`none` only drops the card. The bpmn.io watermark stays visible either way, in
+the bottom-right corner on the data pill's row; a decision table's rules end above it.
 
 **Accent, colours and font.** The addon ships neutral defaults and no brand. Its controls (Open, the
 data pill, `DmnSimulate`'s value row, the workspace window with its toasts and dialogs) and the marked path

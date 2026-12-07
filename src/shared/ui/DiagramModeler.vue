@@ -185,10 +185,4 @@ onUnmounted(() => window.removeEventListener('beforeunload', askBeforeLeaving))
   border-radius: 50%;
   background: var(--dj-text-muted);
 }
-
-/* bpmn.io watermark of a live preview; shrink so it stays subordinate in small tiles. */
-.diagram-modeler :deep(.bjs-powered-by) {
-  transform: scale(0.7);
-  transform-origin: bottom right;
-}
 </style>
