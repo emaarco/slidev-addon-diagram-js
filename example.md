@@ -411,7 +411,7 @@ height: 275px
 fontSize: 10px
 ---
 
-The decision table itself, every rule laid out row by row.
+The decision table itself, every rule laid out row by row. **Simulate** bottom-left tries it out.
 
 ---
 layout: content
@@ -443,7 +443,7 @@ height: 250px
 fontSize: 9px
 ---
 
-Pick the inputs under the header and watch the matching rule light up. **Open** it to change a rule and see the result follow.
+Pick the inputs next to **Stop** and watch the matching rule light up. **Open** it to change a rule and see the result follow.
 
 ---
 layout: content
@@ -468,14 +468,14 @@ Feed inputs in, evaluate them with FEEL, highlight the firing rule.
 ---
 layout: content
 title: Decisions that build on each other
-eyebrow: Dmn-Simulate
+eyebrow: Dmn-Modeler
 accent: green
 ---
 
-Beverages needs Dish: its column shows Dish's answer, Dish's own inputs sit in the pill.
+Beverages needs Dish. **Simulate** the diagram: each decision that fires shows its answer.
 
 <DiagramFrame padding="compact">
-<DmnSimulate dmnFilePath="/dinner.dmn" decisionId="Decision_Beverages" height="260px" />
+<DmnModeler dmnFilePath="/dinner.dmn" height="270px" />
 </DiagramFrame>
 
 ---
@@ -498,7 +498,7 @@ eyebrow: Dmn-Simulate
 accent: green
 ---
 
-`<DmnSimulate>` takes the same `theme="dark"`: value row and highlighted rules follow along.
+`<DmnSimulate>` takes the same `theme="dark"`: the simulation's inputs and the highlighted rule follow along.
 
 <div style="background: #1e1e1e; color: #e6e6e6; border-radius: 12px; padding: 8px">
   <DmnSimulate dmnFilePath="/example.dmn" height="210px" fontSize="10px" theme="dark" />

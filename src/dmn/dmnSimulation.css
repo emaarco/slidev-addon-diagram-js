@@ -1,0 +1,145 @@
+/* @emaarco/dmn-js-simulation on the addon's roles. The library reads only its public --dmn-sim-* variables (each falls
+   back to dmn-js' --bio-* tokens); here every one it uses comes from a --dj-* role, so tiles and the workspace follow
+   the deck's accent, light and dark (.dj-scope.diagram-theme-dark switches the roles). The compact sizes of the inline
+   row are set on its island (src/dmn/ui/DecisionSimulationControls.vue). */
+.dj-scope {
+  --dmn-sim-font: var(--dj-font);
+  --dmn-sim-font-mono: var(--dj-font-mono);
+  --dmn-sim-surface: var(--dj-surface);
+  --dmn-sim-ink: var(--dj-text);
+  --dmn-sim-muted: var(--dj-text-muted);
+  --dmn-sim-line: var(--dj-line);
+  --dmn-sim-disabled-ink: var(--dj-contour);
+  --dmn-sim-output-bg: transparent;
+  --dmn-sim-panel-bg: var(--dj-raised);
+  --dmn-sim-accent: var(--dj-accent);
+  --dmn-sim-accent-ink: var(--dj-accent);
+  --dmn-sim-accent-soft: color-mix(in srgb, var(--dj-accent) 16%, transparent);
+  --dmn-sim-on-accent: var(--dj-on-accent);
+  --dmn-sim-success: var(--dj-success);
+  --dmn-sim-success-soft: var(--dj-success-surface);
+  --dmn-sim-warning: var(--dj-warning);
+  --dmn-sim-warning-soft: var(--dj-warning-surface);
+  --dmn-sim-danger: var(--dj-danger);
+  --dmn-sim-danger-soft: var(--dj-danger-surface);
+  /* The matched rule: an accent band with a 3px accent bar on its index cell; a rule the hit policy dropped: grey. */
+  --dmn-sim-match-bg: color-mix(in srgb, var(--dj-accent) 9%, var(--dj-surface));
+  --dmn-sim-match-accent: var(--dj-accent);
+  --dmn-sim-candidate-bg: color-mix(in srgb, var(--dj-text) 6%, var(--dj-surface));
+  --dmn-sim-fired: var(--dj-accent);
+  --dmn-sim-radius-lg: var(--dj-radius-md);
+  --dmn-sim-radius-pill: var(--dj-radius-pill);
+  --dmn-sim-shadow-1: var(--dj-shadow-1);
+  --dmn-sim-shadow-2: var(--dj-shadow-2);
+  --dmn-sim-shadow-3: var(--dj-shadow-3);
+  --dmn-sim-motion-fast: var(--dj-motion-fast);
+  --dmn-sim-ease: var(--dj-ease);
+}
+
+/* The matched rule's number reads as the row's label. */
+.dj-scope tbody tr.dmn-sim-match td.rule-index {
+  color: var(--dj-text);
+  font-weight: 600;
+}
+
+/* The inline row in its island: one line (the island scrolls sideways), labels quiet, fields boxed. */
+.dj-scope .decision-simulation-inputs :is(.dmn-sim--inline, .dmn-sim-inputs, .dmn-sim-decision-requirements-diagram-fields) {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.dj-scope .decision-simulation-inputs .dmn-sim-field-label {
+  font-size: 1em;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.dj-scope .decision-simulation-inputs .dmn-sim-input {
+  box-sizing: border-box;
+  height: 1.8em;
+  min-height: 0;
+  width: auto;
+  max-width: 10em;
+  padding: 0 0.45em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.dj-scope .decision-simulation-inputs input.dmn-sim-input {
+  width: 6em;
+}
+
+.dj-scope .decision-simulation-inputs .dmn-sim-reset--icon {
+  width: 2em;
+  height: 2em;
+  min-height: 0;
+  padding: 0;
+  color: var(--dj-text-muted);
+}
+
+.dj-scope .decision-simulation-inputs .dmn-sim-reset--icon:hover {
+  color: var(--dj-text);
+  background: var(--dj-hover);
+}
+
+.dj-scope .decision-simulation-inputs .dmn-sim-reset--icon svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+/* The result is text in the row (→ output = value · Rule n), no box: the table or the DRD shows it in colour. */
+.dj-scope .decision-simulation-inputs .dmn-sim-result {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding: 0;
+  color: var(--dj-text);
+  background: none;
+  border: 0;
+}
+
+.dj-scope .decision-simulation-inputs .dmn-sim-arrow {
+  font-weight: 400;
+  color: var(--dj-text-muted);
+}
+
+.dj-scope .decision-simulation-inputs .dmn-sim-output {
+  padding: 0;
+  font-family: var(--dj-font-mono);
+}
+
+.dj-scope .decision-simulation-inputs .dmn-sim-output strong {
+  font-weight: 700;
+}
+
+.dj-scope .decision-simulation-inputs .dmn-sim-rule {
+  padding: 0 0.6em;
+  font-size: 1em;
+  line-height: 1.5;
+  color: var(--dj-text-muted);
+  border: 1px solid var(--dj-line);
+  border-radius: var(--dj-radius-pill);
+  opacity: 1;
+}
+
+.dj-scope .decision-simulation-inputs .dmn-sim-result--miss {
+  color: var(--dj-danger);
+}
+
+.dj-scope .decision-simulation-inputs .dmn-sim-violation {
+  color: var(--dj-warning);
+}
+
+/* A decision that fired: an accent outline and band; its result in an outlined chip under it (`name = value`). */
+.dj-scope .djs-element.dmn-sim-fired .djs-visual > :first-child {
+  fill: var(--dmn-sim-match-bg) !important;
+}
+
+.dj-scope .dmn-sim-badge {
+  padding: 4px 9px;
+  font: 600 11px/1 var(--dj-font-mono);
+  color: var(--dj-text);
+  background: var(--dj-surface);
+  border: 1.5px solid var(--dj-accent);
+  border-radius: var(--dj-radius-pill);
+  box-shadow: var(--dj-shadow-1);
+}

@@ -151,7 +151,7 @@ describe('BpmnTokenSimulation.vue', () => {
     it('switches the tile\'s simulation on and off with Simulate bottom-left, its controls next to it', async () => {
       mockFetchSuccess()
       const wrapper = await mountAndRender()
-      const simulate = wrapper.find('.diagram-modeler-bottom-left .token-simulation-switch')
+      const simulate = wrapper.find('.diagram-modeler-bottom-left .simulation-switch')
       expect(simulate.text()).toBe('Simulate')
       expect(wrapper.find('.token-simulation-controls').exists()).toBe(false)
 
@@ -175,11 +175,11 @@ describe('BpmnTokenSimulation.vue', () => {
       giveSize(wrapper.find('.live-diagram-canvas').element, 800, 500)
       await settle()
       expect(bpmnJs.lastViewer()).not.toBe(lightViewer)
-      await wrapper.find('.token-simulation-switch').trigger('click')
+      await wrapper.find('.simulation-switch').trigger('click')
 
       expect(bpmnJs.lastViewer().toggleMode.toggleMode).toHaveBeenLastCalledWith(true)
       expect(lightViewer.toggleMode.toggleMode).not.toHaveBeenCalled()
-      expect(wrapper.find('.token-simulation-switch').text()).toBe('Stop')
+      expect(wrapper.find('.simulation-switch').text()).toBe('Stop')
     })
 
     it('caps the fit at maxScale', async () => {
@@ -270,7 +270,7 @@ describe('BpmnTokenSimulation.vue', () => {
       expect(modeler.toggleMode.toggleMode).toHaveBeenLastCalledWith(true)
       // The simulation is no mode: with Model alone there is no switch, Stop sits bottom-left.
       expect(document.body.querySelector('.workspace-modes')).toBeNull()
-      expect(workspace()!.querySelector('.workspace-bottom-left .token-simulation-switch')?.textContent?.trim()).toBe('Stop')
+      expect(workspace()!.querySelector('.workspace-bottom-left .simulation-switch')?.textContent?.trim()).toBe('Stop')
     })
 
     it('draws the tile and the workspace dark with theme="dark"', async () => {

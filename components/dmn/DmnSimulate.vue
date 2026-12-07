@@ -1,6 +1,5 @@
 <template>
   <DiagramModeler
-    ref="tileRef"
     class="dmn-table-wrapper dmn-simulate"
     :class="{ 'hide-annotations': !props.showAnnotations, 'hide-drd-button': !props.showDrdButton, 'dmn-theme-dark': theme === 'dark' }"
     :style="{ '--dmn-table-font-size': props.fontSize }"
@@ -13,30 +12,22 @@
     :frame="props.frame"
     :save="props.save"
     :workspaceClass="{ 'dmn-theme-dark': theme === 'dark' }"
-    openMode="simulate"
-    @rendered="simulateOnTile"
   >
-    <!-- On the tile the inputs sit in a value row under the table's header, a required decision's own inputs in the
-         data pill; in the workspace, while Simulate runs, every input sits in the pill (the table there is the editor). -->
-    <template #data="{ placement, mode }">
-      <template v-if="placement === 'tile'">
-        <DecisionValueRow :data="data" :view="data.tile" :root="tileElement" :renderCount="renderCount" />
-        <DecisionDataPill :data="data" :view="data.tile" besideValueRow placement="tile" />
-      </template>
-      <DecisionDataPill v-else-if="mode === 'simulate'" :data="data" :view="data.workspace" placement="workspace" />
+    <!-- Bottom-left, on the tile and in the workspace: Simulate, on from the start, and the library's inputs beside it;
+         the result marks the table's rules. -->
+    <template #data="{ placement }">
+      <DecisionSimulationControls :simulation="simulations[placement]" :placement="placement" />
     </template>
   </DiagramModeler>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import '../../src/dmn/dmn.css'
-import { DecisionData } from '../../src/dmn/DecisionData'
+import { DecisionSimulation } from '../../src/dmn/DecisionSimulation'
 import { DecisionTableNotation } from '../../src/dmn/DecisionTableNotation'
 import { DmnModelerNotation } from '../../src/dmn/DmnModelerNotation'
-import { RuleHighlighter } from '../../src/dmn/RuleHighlighter'
-import DecisionDataPill from '../../src/dmn/ui/DecisionDataPill.vue'
-import DecisionValueRow from '../../src/dmn/ui/DecisionValueRow.vue'
+import DecisionSimulationControls from '../../src/dmn/ui/DecisionSimulationControls.vue'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
 import type { TileFrame } from '../../src/shared/lib/TileFrame'
@@ -67,34 +58,11 @@ const props = withDefaults(defineProps<{
 })
 
 const theme = new DocumentTheme(() => props.theme).name
-// The input values, shared by the tile's table and the workspace's.
-const data = new DecisionData()
-const tileRef = ref<{ $el: HTMLElement } | null>(null)
-const tileElement = computed(() => tileRef.value?.$el ?? null)
-// Counts the renders of the tile's table: the value row is added to every newly rendered table.
-const renderCount = ref(0)
-const preview = computed(() => new DecisionTableNotation(props.decisionId, new DiagramTheme(theme.value)))
-// Open starts the workspace in Simulate on the same table: the dmn-js editor, evaluated on every edit.
-const notation = computed(() => new DmnModelerNotation({ data, opensTable: true, decisionId: props.decisionId }, new DiagramTheme(theme.value)))
-
-watch(data.tile.result, highlightTile, { flush: 'post' })
-
-// Every rendered table (the file, a theme switch, an edit handed back on Done) is simulated anew and marked again.
-function simulateOnTile(source: string): void {
-  data.tile.open(source, props.decisionId)
-  renderCount.value++
-  highlightTile()
-}
-
-// The result is the table: the reported rules, and those that matched but the hit policy dropped.
-function highlightTile(): void {
-  const root = tileRef.value?.$el
-  if (!root) return
-  const highlighter = new RuleHighlighter(root)
-  const result = data.tile.result.value
-  if (result) highlighter.highlight(result.reportedRuleIndices, result.matchedRuleIndices)
-  else highlighter.clear()
-}
+// The simulation of the tile, on from the start, and of the workspace, which opens in the tile's state with its values.
+const simulations = DecisionSimulation.pair(true)
+const preview = computed(() => new DecisionTableNotation(simulations.tile, props.decisionId, new DiagramTheme(theme.value)))
+// Open shows the same table in the DMN modeler: the dmn-js editor, simulated as it is edited.
+const notation = computed(() => new DmnModelerNotation({ simulations, opensTable: true, decisionId: props.decisionId }, new DiagramTheme(theme.value)))
 </script>
 
 <style>

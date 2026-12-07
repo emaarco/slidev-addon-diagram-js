@@ -10,36 +10,32 @@
     <div v-if="!isOpen" ref="pillRef" class="data-pill" role="group" aria-label="Data">
       <span class="data-pill-icon" title="Data"><WorkspaceIcon name="sliders-horizontal" :size="iconSize" /></span>
 
-      <slot v-if="$slots.lead" name="lead" />
-      <template v-else>
-        <span v-if="props.scenarios.length" class="data-pill-select data-pill-scenario">
-          <select aria-label="Scenario" :value="props.scenarioId" @change="selectScenario">
-            <option v-for="scenario in props.scenarios" :key="scenario.id" :value="scenario.id">{{ scenario.label }}</option>
-          </select>
-          <WorkspaceIcon name="chevron-down" :size="chevronSize" />
-        </span>
-        <span v-if="props.scenarios.length && inlineFields.length" class="data-pill-separator"></span>
+      <span v-if="props.scenarios.length" class="data-pill-select data-pill-scenario">
+        <select aria-label="Scenario" :value="props.scenarioId" @change="selectScenario">
+          <option v-for="scenario in props.scenarios" :key="scenario.id" :value="scenario.id">{{ scenario.label }}</option>
+        </select>
+        <WorkspaceIcon name="chevron-down" :size="chevronSize" />
+      </span>
+      <span v-if="props.scenarios.length && inlineFields.length" class="data-pill-separator"></span>
 
-        <div
-          v-for="(field, index) in inlineFields"
-          :key="field.name"
-          class="data-pill-var"
-          :data-name="field.name"
-          :hidden="index >= shownCount"
-        >
-          <span class="data-pill-name" :title="field.hint">{{ field.label }}</span>
-          <DataFieldControl :field="field" @update="(value) => emit('update', field.name, value)" />
-          <span v-if="field.changed" class="data-pill-dot" title="Changed from the scenario"></span>
-        </div>
+      <div
+        v-for="(field, index) in inlineFields"
+        :key="field.name"
+        class="data-pill-var"
+        :data-name="field.name"
+        :hidden="index >= shownCount"
+      >
+        <span class="data-pill-name" :title="field.hint">{{ field.label }}</span>
+        <DataFieldControl :field="field" @update="(value) => emit('update', field.name, value)" />
+        <span v-if="field.changed" class="data-pill-dot" title="Changed from the scenario"></span>
+      </div>
 
-        <template v-if="hiddenCount > 0">
-          <span v-if="props.scenarios.length || shownCount > 0" class="data-pill-separator data-pill-separator--more"></span>
-          <button type="button" class="data-pill-more" title="All data" aria-expanded="false" @click="open">
-            {{ shownCount > 0 ? `+${hiddenCount}` : `${hiddenCount} ${hiddenCount === 1 ? 'input' : 'inputs'}` }}
-            <span v-if="hiddenChanged" class="data-pill-dot" aria-hidden="true"></span>
-          </button>
-        </template>
-        <span v-if="!props.fields.length && props.emptyNote" class="data-pill-note">{{ props.emptyNote }}</span>
+      <template v-if="hiddenCount > 0">
+        <span v-if="props.scenarios.length || shownCount > 0" class="data-pill-separator data-pill-separator--more"></span>
+        <button type="button" class="data-pill-more" title="All data" aria-expanded="false" @click="open">
+          {{ shownCount > 0 ? `+${hiddenCount}` : `${hiddenCount} ${hiddenCount === 1 ? 'input' : 'inputs'}` }}
+          <span v-if="hiddenChanged" class="data-pill-dot" aria-hidden="true"></span>
+        </button>
       </template>
 
       <span v-if="props.notice" class="data-pill-notice" role="status" :title="props.notice">{{ props.notice }}</span>
@@ -76,7 +72,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { DataField, DataScenario } from '../lib/dataPill'
 import { PillRoom } from '../lib/PillRoom'
 import DataFieldControl from './DataFieldControl.vue'
@@ -95,7 +91,6 @@ const props = withDefaults(defineProps<{
   inline: readonly string[] | 'none'
   scenarios?: readonly DataScenario[]
   scenarioId?: string
-  emptyNote?: string
   // A problem with the data itself, e.g. a scenario file that cannot be loaded.
   notice?: string | null
   // The bottom-left row it sits in: the tile's (inside the tile), or the workspace canvas's (below the palette).
@@ -113,7 +108,6 @@ const emit = defineEmits<{
   reset: []
 }>()
 
-const slots = useSlots()
 // On a tile the pill tells the tile how much of its bottom it takes, so the diagram fits above it.
 const pillRoom = props.placement === 'tile' ? inject(PillRoom.key, null) : null
 const anchorRef = ref<HTMLDivElement | null>(null)
@@ -123,7 +117,7 @@ const fittingCount = ref(Number.POSITIVE_INFINITY)
 const roomWidth = ref<number | null>(null)
 const roomHeight = ref<number | null>(null)
 
-const isShown = computed(() => props.fields.length > 0 || props.scenarios.length > 0 || !!slots.lead || !!props.notice || !!props.emptyNote)
+const isShown = computed(() => props.fields.length > 0 || props.scenarios.length > 0 || !!props.notice)
 const iconSize = computed(() => (props.placement === 'tile' ? 12 : 14))
 const chevronSize = computed(() => (props.placement === 'tile' ? 8 : 11))
 
@@ -490,37 +484,13 @@ watch(() => props.fields.length, (count) => {
   background: var(--dj-hover);
 }
 
-.data-pill-anchor .data-pill-note,
 .data-pill-anchor .data-pill-notice {
   flex: 0 1 auto;
   min-width: 0;
   padding: 0 0.45em;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--dj-text-muted);
-}
-
-.data-pill-anchor .data-pill-notice {
   color: var(--dj-danger);
-}
-
-/* Buttons a lead (e.g. DMN's "pick a decision") puts into the pill. */
-.data-pill-anchor .data-pill-button {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  height: calc(100% - 4px);
-  padding: 0 0.6em;
-  font: inherit;
-  color: var(--dj-text);
-  background: transparent;
-  border: 1px solid var(--dj-line);
-  border-radius: var(--dj-radius-sm);
-  cursor: pointer;
-}
-
-.data-pill-anchor .data-pill-button:hover {
-  background: var(--dj-hover);
 }
 
 /* Expanded: the drawer grows upward from the pill's corner over the lower part of the diagram. */

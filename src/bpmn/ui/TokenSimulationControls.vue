@@ -1,16 +1,12 @@
 <template>
-  <button
+  <SimulateSwitch
     ref="switchRef"
-    type="button"
-    class="token-simulation-switch"
-    :class="placementClass"
-    :aria-pressed="isActive"
-    :title="switchTitle"
-    :aria-label="isActive ? 'Stop simulating' : 'Simulate'"
-    @click="props.simulation.toggle()"
-  >
-    <WorkspaceIcon :name="isActive ? 'square' : 'play'" :size="iconSize" />{{ isActive ? 'Stop' : 'Simulate' }}
-  </button>
+    :active="isActive"
+    :placement="props.placement"
+    :paused="props.simulation.paused.value"
+    :shortcut="props.placement === 'workspace' ? 'T' : null"
+    @toggle="props.simulation.toggle()"
+  />
 
   <div v-if="isActive" class="token-simulation-controls" :class="placementClass" role="group" aria-label="Simulation">
     <button
@@ -60,7 +56,6 @@
     </button>
   </div>
 
-  <span v-if="isActive" class="token-simulation-frame" :class="[placementClass, { 'is-paused': props.simulation.paused.value }]" aria-hidden="true"></span>
   <TokenSimulationLog
     v-if="isActive && openPanel === 'log'"
     :trail="props.simulation.trail.value"
@@ -76,16 +71,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
-import { PillRoom } from '../../shared/lib/PillRoom'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { isTyping } from '../../shared/lib/utils/isTyping'
+import SimulateSwitch from '../../shared/ui/SimulateSwitch.vue'
 import WorkspaceIcon from '../../shared/ui/workspace/WorkspaceIcon.vue'
 import type { TokenSimulation } from '../TokenSimulation'
 import TokenSimulationLog from './TokenSimulationLog.vue'
 import TokenSimulationVariables from './TokenSimulationVariables.vue'
 
-// The token simulation's part of the bottom-left row: Simulate / Stop, and while it is on its controls (▶/❚❚, reset,
-// speed, the log, with data the variables) and a frame around the view. The plugin's own chrome is hidden (bpmn.css).
+// The token simulation's part of the bottom-left row: Simulate / Stop (SimulateSwitch), and while it is on its controls (▶/❚❚, reset,
+// speed, the log, with data the variables) and the open panel. The plugin's own chrome is hidden (bpmn.css).
 const props = withDefaults(defineProps<{
   simulation: TokenSimulation
   placement?: 'tile' | 'workspace'
@@ -93,7 +88,7 @@ const props = withDefaults(defineProps<{
   placement: 'tile',
 })
 
-const switchRef = ref<HTMLButtonElement | null>(null)
+const switchRef = ref<InstanceType<typeof SimulateSwitch> | null>(null)
 const isActive = computed(() => props.simulation.active.value)
 const openPanel = computed(() => props.simulation.panel.value)
 const isPlaying = computed(() => props.simulation.running.value && !props.simulation.paused.value)
@@ -104,7 +99,6 @@ const speedLabel = computed(() => `${props.simulation.speed.value === 0.5 ? '½'
 function withKey(title: string, key: string | null): string {
   return props.placement === 'workspace' && key ? `${title} (${key})` : title
 }
-const switchTitle = computed(() => withKey(isActive.value ? 'Stop simulating' : 'Simulate', 'T'))
 const playLabel = computed(() => {
   if (!props.simulation.running.value) return 'Start at the start event'
   return props.simulation.paused.value ? 'Resume' : 'Pause'
@@ -112,97 +106,26 @@ const playLabel = computed(() => {
 // Space pauses and resumes a run; it does not start one.
 const playKey = computed(() => (props.simulation.running.value ? 'Space' : null))
 
-// On a tile the button takes its room at the bottom, so the diagram fits above it even without a data pill.
-const pillRoom = props.placement === 'tile' ? inject(PillRoom.key, null) : null
-let measuredButton: HTMLButtonElement | null = null
-let resizeObserver: ResizeObserver | null = null
-
 // In the workspace Esc closes the open panel before the window; a dialog over the window (Save as) and the data pill's
 // open drawer in the same row take it first, and it does nothing while typing (the Variables' JSON editor).
 function closePanelOnEscape(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || !openPanel.value || !isActive.value || isTyping(event)) return
+  const button = switchRef.value?.button
   const dialog = (event.target as Element | null)?.closest?.('[role="dialog"]')
-  if (dialog && switchRef.value && !dialog.contains(switchRef.value)) return
-  if (switchRef.value?.parentElement?.querySelector('.data-pill-drawer')) return
+  if (dialog && button && !dialog.contains(button)) return
+  if (button?.parentElement?.querySelector('.data-pill-drawer')) return
   props.simulation.closePanel()
   event.stopImmediatePropagation()
 }
 
 onMounted(() => {
-  const button = switchRef.value
-  if (pillRoom && button) {
-    measuredButton = button
-    pillRoom.measure(button)
-    // A preloaded slide lays the tile out later: measure again once the button has its size.
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => pillRoom.measure(button))
-      resizeObserver.observe(button)
-    }
-  }
   if (props.placement === 'workspace') document.addEventListener('keydown', closePanelOnEscape, true)
 })
 
-onUnmounted(() => {
-  resizeObserver?.disconnect()
-  if (measuredButton) pillRoom?.release(measuredButton)
-  document.removeEventListener('keydown', closePanelOnEscape, true)
-})
+onUnmounted(() => document.removeEventListener('keydown', closePanelOnEscape, true))
 </script>
 
 <style>
-/* Simulate / Stop: an island of its own, first in the bottom-left row. Off it is glass with an accent play icon, on it
-   is filled: on and off differ at a glance. Tile 22px (one family with Open and the data pill), workspace 32px. */
-.dj-scope .token-simulation-switch {
-  flex: none;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 8px 0 6px;
-  font: 500 9.5px/1 var(--dj-font);
-  color: var(--dj-text);
-  white-space: nowrap;
-  background: color-mix(in srgb, var(--dj-raised) 88%, transparent);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--dj-line);
-  border-radius: var(--dj-radius-sm);
-  box-shadow: var(--dj-shadow-1);
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.dj-scope .token-simulation-switch .workspace-icon {
-  color: var(--dj-accent);
-  fill: currentColor;
-}
-
-.dj-scope .token-simulation-switch:hover {
-  background: var(--dj-hover);
-}
-
-.dj-scope .token-simulation-switch[aria-pressed="true"] {
-  color: var(--dj-on-accent);
-  background: var(--dj-accent-fill);
-  border-color: var(--dj-accent-fill);
-}
-
-.dj-scope .token-simulation-switch[aria-pressed="true"] .workspace-icon {
-  color: var(--dj-on-accent);
-}
-
-.dj-scope .token-simulation-switch[aria-pressed="true"]:hover {
-  background: color-mix(in srgb, var(--dj-accent-fill) 88%, #000000);
-}
-
-.dj-scope .token-simulation-switch.token-simulation--workspace {
-  gap: 7px;
-  height: 32px;
-  padding: 0 14px 0 11px;
-  font-size: 13px;
-  border-radius: var(--dj-radius-md);
-}
-
 /* The run's controls: flat icon buttons like the zoom panel, hover only, no borders inside. */
 .dj-scope .token-simulation-controls {
   flex: none;
@@ -251,8 +174,7 @@ onUnmounted(() => {
   background: var(--dj-hover);
 }
 
-.dj-scope .token-simulation-controls button:focus-visible,
-.dj-scope .token-simulation-switch:focus-visible {
+.dj-scope .token-simulation-controls button:focus-visible {
   outline: 2px solid var(--dj-focus);
   outline-offset: 2px;
 }
@@ -299,23 +221,5 @@ onUnmounted(() => {
 .dj-scope .token-simulation-controls.token-simulation--workspace .token-simulation-divider {
   height: 14px;
   margin: 0 3px;
-}
-
-/* While the simulation is on: a 2px accent frame inside the view (the row is a layer over the whole view); muted while
-   paused. It never takes a click. */
-.dj-scope .token-simulation-frame {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  box-shadow: inset 0 0 0 2px var(--dj-accent);
-  pointer-events: none;
-}
-
-.dj-scope .token-simulation-frame.token-simulation--tile {
-  border-radius: calc(var(--diagram-js-tile-radius, var(--diagram-js-radius, 12px)) - 1px);
-}
-
-.dj-scope .token-simulation-frame.is-paused {
-  box-shadow: inset 0 0 0 2px var(--dj-contour);
 }
 </style>

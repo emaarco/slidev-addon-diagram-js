@@ -84,7 +84,7 @@ src/                    all other production code, published with the package
     lib/StaticSvgRenderer.ts  off-screen render: container, SVG clean-up, unique ids, padding, sizing
     lib/EmbeddedViewer.ts     lifecycle of a live viewer in a slide: wait for size, render once, refit, destroy
     lib/PillRoom.ts           the room a tile's bottom-left row takes (DiagramModeler provides it; each island, the
-                              data pill and Simulate, measures itself; the tallest counts)
+                              data pill and Simulate (SimulateSwitch), measures itself; the tallest counts)
     lib/PageStylesheet.ts     adds a stylesheet to the page and removes it again
     lib/DiagramTheme.ts       light/dark renderer colours for the bpmn-js and dmn-js previews and modelers (`theme` prop)
                               (the workspace's dark properties panel is one `--bio-*` token set in `ui/workspace/DiagramWorkspace.vue`)
@@ -116,6 +116,9 @@ src/                    all other production code, published with the package
     ui/DiagramModeler.vue     the interactive tile: preview (static or live, or a separate `preview` notation) + Open +
                               the `data` slot (inside the tile and in the workspace) + the workspace
     ui/ToolbarButton.vue      the tile's Open button: 22px glass, its label slides out while the tile is hovered
+    ui/SimulateSwitch.vue     Simulate / Stop, first in the bottom-left row of every simulation (BPMN tokens, DMN): 22px
+                              tile / 32px workspace, filled while on, the 2px accent frame over the view (muted while
+                              paused); on a tile it measures its button into `PillRoom`
     ui/DataPill.vue           the data pill (KONZEPT §13, variant A, Compact): an island of the bottom-left row, its
                               anchor takes the room the row leaves (flex 1); on a tile 22px, radius-sm; in the
                               workspace 32px, radius-md. Scenario ·
@@ -197,7 +200,7 @@ Export (PNG, SVG) · Copy <format>; it closes on an outside click.
 `DiagramModeler` is the interactive tile. It picks the preview from the `rendering` discriminant (or a separate
 `preview` notation: `BpmnTokenSimulation`'s simulation viewer, `DmnTable`'s decision table), shows one **Open** button
 top-right (`openable`, default true) and opens the `DiagramWorkspace` on the rendered source, in the slide's
-`openMode` when the session offers it (`BpmnPathSimulation` → Path, `DmnSimulate` → Simulate, the rest → Model); it
+`openMode` when the session offers it (`BpmnPathSimulation` → Path, the rest → Model); it
 emits `rendered` for every source the tile renders. The workspace hands the
 modeler a properties-panel container exactly when the notation declares `hasPropertiesPanel`; the sessions configure a
 panel only when they get one. The `data` slot (Simulate, the data pill) renders twice: in the tile's bottom-left row
@@ -207,8 +210,8 @@ and mode. Both rows are a layer over the whole view (`.diagram-modeler-bottom-le
 at the inset, flex, items at the bottom, pointer events off; each island takes them back for itself), so an island can
 also place a panel or a frame against the view. Nothing hangs below the tile: it is exactly `height` tall. Done awaits
 `exportChanges()` and re-renders the tile only for a new source; it never saves. **Modes** (KONZEPT §1): a segmented
-switch in the location row when the session offers more than Model; switching to Simulate or Path leaves the source
-view. dmn-js' View DRD is hidden (the back arrow replaces it). An open that fails shows its error in the window.
+switch in the location row when the session offers more than Model (only BPMN's Path: the token and the DMN
+simulation run over Model); switching to Path leaves the source view. dmn-js' View DRD is hidden (the back arrow replaces it). An open that fails shows its error in the window.
 
 **Save** (`save` prop, off by default) lives in the workspace: a Save slot left of Done with one element per state
 (KONZEPT §15.3: `Save` with edits, a quiet `Saved`, `Saving…`, `Save…` for a new diagram, `Save as…` for a built deck
@@ -254,7 +257,7 @@ and `components/wardley-maps/`.
   (`panel`: `'log'` · `'variables'` · null, `togglePanel()`, `closePanel()`): Stop closes it, the plugin switching itself
   off and on keeps it, a detach closes it. In the workspace `L` toggles the log (a `keyboard` listener at 10001, before
   the plugin's own keys, so its hidden log never opens). `src/bpmn/ui/TokenSimulationControls.vue`
-  renders the `data` slot's Simulate / Stop (`aria-pressed`), while on the toolbar (▶/❚❚ · ↺ · speed · Log · with data
+  renders the `data` slot's Simulate / Stop (`src/shared/ui/SimulateSwitch.vue`, `aria-pressed`), while on the toolbar (▶/❚❚ · ↺ · speed · Log · with data
   Variables), a 2px accent frame over the view (muted while paused) and the open panel; in the workspace the titles name
   the keys (T, Space, R, L). Both panels are `TokenSimulationPanel.vue` (raised surface, accent head with icon, title, ×):
   `TokenSimulationLog.vue` and `TokenSimulationVariables.vue`. Esc closes the open one in the workspace; on a tile the
@@ -337,39 +340,50 @@ and `components/wardley-maps/`.
 - **`DmnDrd.vue`** — static SVG of the DRD via `DrdDiagramNotation` (opens the `drd` view, `fontSize` prop).
 - **`DmnTable.vue`** — `DiagramModeler` with a `DecisionTableNotation` preview: decision tables are HTML, not SVG,
   so they render in the DOM. Shows the table selected by `decisionId` (or the first one); Open starts the DMN modeler
-  on that table (`DmnModelerOptions.opensTable`), Model · Simulate. The table's classes and font size sit on the tile,
-  so they never reach the teleported workspace. Shared table styling is `src/dmn/decisionTable.css`.
-- **`DmnSimulate.vue`** — `DiagramModeler` with a `DecisionTableNotation` preview and a value row under the table's
-  header (`src/dmn/ui/DecisionValueRow.vue`, KONZEPT §13.3): it is added to dmn-js' `<thead>` after every render, one
-  cell per header cell, and the controls are teleported in: an input column gets its control, a column a required
-  decision answers shows that decision's value, an output column the result, the index cell holds Reset. A required
-  decision's own inputs (no column of their own) go into the data pill (`DecisionDataPill`, `besideValueRow`), as does a
-  broken hit policy (its notice). The result is the highlighted rule, evaluated as soon as every input has a value; no
-  Simulate button. Open starts the workspace in Simulate on the same table with the same values; there every input sits
-  in the data pill, because the workspace's table is dmn-js' editor, evaluated on every edit; Done hands the edited
-  table back and the tile simulates it. `DecisionSimulation` wraps `DmnXmlReader` / `DecisionTableEvaluator` from
-  [`@emaarco/dmn-js-simulation`](https://github.com/emaarco/dmn-simulation) (FEEL via `feelin`, full
-  DMN hit-policy set; the evaluator coerces the text to the column's type), with values keyed by variable
-  (`DecisionSimulation.keyOf`), and chains required decisions: a column a required decision answers (by output name or
-  decision name) is evaluated from it first. `DecisionData` holds the values the tile and the workspace share, each
-  input's `DataField` (`fieldOf`: the tested values or true/false as suggestions of a free field, else a field, a number marked
-  while it is no number) and one `DecisionView`
-  each (the decision it simulates, a readable `error` when it cannot, the choices on a DRD, the live `run` and its
-  `result`). `RuleHighlighter` gives reported rules the `sim-match` class and rules that matched but were dropped by the
-  hit policy `sim-candidate` (colours in `decisionTable.css`). One demo slide per hit policy lives in the appendix of
-  `example.md` (`public/hit-policies/*.dmn`); `public/dinner.dmn` shows a required decision.
+  on that table (`DmnModelerOptions.opensTable`). The table's classes and font size sit on the tile,
+  so they never reach the teleported workspace. Shared table styling is `src/dmn/decisionTable.css`. Simulate on the
+  tile, off until clicked (see the simulation below).
+- **`DmnSimulate.vue`** — `DmnTable` with the simulation switched on from the start (`DecisionSimulation.pair(true)`).
+  One demo slide per hit policy lives in the appendix of `example.md` (`public/hit-policies/*.dmn`).
 - **`DmnModeler.vue`** — `DiagramModeler` with `DmnModelerNotation`: live DRD preview
-  (`DrdLiveViewer`, never enlarged past native size) and a `dmn-js/lib/Modeler` in the workspace. With
+  (`DrdLiveViewer`, never enlarged past native size, fitted above the bottom row) and a `dmn-js/lib/Modeler` in the
+  workspace. With
   `engine="camunda"` `DmnModelerSession` mounts `dmn-js-properties-panel`: a `DmnEngine`'s
   `drdModules` are nested under the modeler's **`drd:` key** (dmn-js modelers are composed of
   per-view editors), with `moddleExtensions` at the top level. Without a `dmnFilePath`
   it starts from a blank DMN. The workspace opens on the DRD (a file without DMNDI on its first table) and drills into
   a decision with dmn-js' icon or the outline (which then lists the table's rules first); the back arrow returns with
-  the decision selected. Simulate (all three DMN modelers pass a `DecisionData`) evaluates the open table over the
-  values in the data pill (`DecisionDataPill`, the `data` slot in Simulate) and again after every edit.
-  Entering Simulate on a DRD drills into its only decision; with several, or back on the DRD, it asks to pick one (the
-  pill's buttons, or a click on a decision's box); a DRD without a table says so. All three DMN tiles pass `workspaceClass` `dmn-theme-dark`, so a dark window draws its
-  tables dark too.
+  the decision selected. All three DMN tiles pass `workspaceClass` `dmn-theme-dark`, so a dark window draws its
+  tables dark too. `public/dinner.dmn` shows a DRD with a required decision.
+- **The simulation** is [`@emaarco/dmn-js-simulation`](https://github.com/emaarco/dmn-js-simulation)'s, UI included:
+  its modules `DmnSimulationModule.decisionTable` / `.decisionRequirementsDiagram` in each dmn-js (the tile's
+  `DecisionTableViewer` / `DrdLiveViewer`, the workspace's modeler under both keys, the DRD's after the engine's
+  modules), its options under dmn-js' `common.dmnSimulation` (`DecisionSimulation.config()`: `container` a function
+  returning `inputsHost`, `layout: 'inline'`, `evaluateOn: 'input'`, `resetButton: 'icon'`, `badgeLabel: 'named'`,
+  `badgeAlign: 'center'`, `active` = the place's state). Each component creates `DecisionSimulation.pair()`
+  (`{ tile, workspace }`, like BPMN's `TokenSimulation`); the viewer or `DmnModelerSession` `attach()`es its dmn-js and
+  `detach()`es it when it goes (a viewer destroyed while it imported never attaches). `DecisionSimulation` follows the
+  active view's viewer (`views.changed`; the library's `dmnSimulation` service, `dmnSimulation.toggle` /
+  `.availability` on the view's bus): `active`, `available` (a table always, a DRD with a decision and an input data,
+  a literal expression never), `toggle()`. The on/off state belongs to the dmn-js (the library's bridge), so drilling
+  into a decision keeps it and the table reflects the DRD run. The tile starts on with `pair(true)` and keeps its state
+  over a rebuilt viewer; the workspace opens in the tile's state. **Values:** every table view's `simulationStore` (the
+  library's exported `SimulationStore`, registered under that name; a test guards it) is followed, its values
+  remembered by variable (expression, else label, else id); a new dmn-js (the rebuilt tile, the workspace opening the
+  tile's table) gives the table it opens on the remembered values when it holds none (`setValue`, then `run()`), and
+  the workspace's detach (Done) writes them into the tile's table. A table drilled into later keeps what a DRD run
+  reflected. dmn-js shows every table in one viewer, so one store: the blank values of another table are not
+  remembered, and the same table with a new model (an edit; the library drops the result) is evaluated again. A DRD's
+  values are out of reach (its store is no service): the workspace's DRD starts empty, a rebuilt tile DRD loses them.
+  `available` survives a detach, so a rebuilt tile keeps its Simulate in place. A table does not chain required decisions (a
+  column a required decision answers is a plain input); the DRD does. `src/dmn/ui/DecisionSimulationControls.vue` is
+  the `data` slot of all three: `SimulateSwitch` while `available`, then the inputs island (glass, 22px / 32px, radius
+  sm / md, nowrap, scrolls sideways) that `inputsHost` is moved into; it shows only while the library renders a row in
+  it. `src/dmn/dmnSimulation.css` (after the library's sheet in `dmn.css`) sets every `--dmn-sim-*` from a `--dj-*`
+  role on `.dj-scope` (the island sets the compact sizes): the matched rule an accent band (accent 9 % on the surface)
+  with the library's 3px accent bar on its index cell, a dropped candidate grey, the result as text (`→ output = value`
+  mono, `Rule n` outlined), a fired decision accent with its result in an outlined chip (surface, 1.5px accent border,
+  mono 600). No mode: the session offers Model only.
 
 ### Team Topologies, Wardley Maps and Event Storming
 

@@ -24,8 +24,8 @@
    cells would otherwise ignore the `font-size` set on the container above and the
    rows would never shrink.
    The rules scroll above the tile's bottom row (its inset plus 22px, less LiveDiagram's 5px margin): the bpmn.io
-   watermark sits in that row's corner (DiagramTile) instead of over the output of the last rule the tile shows, and a
-   data pill (DmnSimulate's required inputs) in its room, which DiagramModeler hands over as --dj-pill-room. */
+   watermark sits in that row's corner (DiagramTile) instead of over the output of the last rule the tile shows, and
+   Simulate with the simulation's inputs in its room, which DiagramModeler hands over as --dj-pill-room. */
 .dmn-table-wrapper .tjs-container {
   width: 100% !important;
   font-size: var(--dmn-table-font-size, 12px) !important;
@@ -74,27 +74,6 @@
 /* The workspace's back arrow is the way back to the DRD. */
 .diagram-workspace .view-drd {
   display: none !important;
-}
-
-/* A simulated decision (RuleHighlighter): the reported rules, and the ones that matched but the hit policy dropped. */
-.dmn-decision-table-container tbody tr.sim-match td {
-  background: #fef9c3 !important;
-  box-shadow: inset 0 0 0 9999px rgba(250, 204, 21, 0.18);
-}
-
-.dmn-decision-table-container tbody tr.sim-candidate td {
-  background: #f1f5f9 !important;
-  box-shadow: inset 0 0 0 9999px rgba(148, 163, 184, 0.14);
-}
-
-.dmn-theme-dark .dmn-decision-table-container tbody tr.sim-match td {
-  background: rgba(250, 204, 21, 0.25) !important;
-  box-shadow: none;
-}
-
-.dmn-theme-dark .dmn-decision-table-container tbody tr.sim-candidate td {
-  background: rgba(148, 163, 184, 0.18) !important;
-  box-shadow: none;
 }
 
 .dmn-theme-dark {

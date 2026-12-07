@@ -1,19 +1,19 @@
-import { type WatchStopHandle, watch } from 'vue'
 import DmnModeler from 'dmn-js/lib/Modeler'
+import DmnSimulationModule from '@emaarco/dmn-js-simulation'
 import { DiagramTheme } from '../shared/lib/DiagramTheme'
 import { CanvasHint } from '../shared/lib/CanvasHint'
-import type { LocationStep, ModelerContainers, ModelerSession, OutlineEntry, SessionChange, WorkspaceMode } from '../shared/lib/notation'
+import type { LocationStep, ModelerContainers, ModelerSession, OutlineEntry, SessionChange } from '../shared/lib/notation'
 import { StaticSvgRenderer } from '../shared/lib/StaticSvgRenderer'
-import type { DecisionData } from './DecisionData'
+import type { DecisionSimulation, DecisionSimulations } from './DecisionSimulation'
 import { DrdDiagramNotation } from './DrdDiagramNotation'
 import { type Engine, dmnEngines } from './engines/dmnEngines'
-import { RuleHighlighter } from './RuleHighlighter'
 import { fitActiveDrd } from './utils/fitActiveDrd'
 
 export interface DmnModelerOptions {
   engine?: Engine
-  // The tile's simulation data; with it the workspace offers Simulate.
-  data?: DecisionData
+  // The simulations of the tile and of the workspace (@emaarco/dmn-js-simulation): Simulate in the bottom-left row, on
+  // the DRD and the tables.
+  simulations?: DecisionSimulations
   // The workspace opens on a decision table (the one a DmnTable shows): `decisionId`, else the first one.
   opensTable?: boolean
   decisionId?: string
@@ -47,42 +47,31 @@ const RULES_GROUP = 'Rules'
 /**
  * A dmn-js modeler in the workspace. dmn-js switches between one viewer per view (the DRD, a decision table, a literal
  * expression), each with its own event bus: the session follows whichever is active. A file opens on its DRD and
- * drills into a decision (dmn-js' own icon, or the outline); the back arrow returns. With the tile's data, Simulate
- * evaluates the open table on every edit and marks the matched rules.
+ * drills into a decision (dmn-js' own icon, or the outline); the back arrow returns. With a simulation the DRD and the
+ * tables carry @emaarco/dmn-js-simulation: Simulate switches it on over Model (no mode of its own), on for the whole
+ * modeler, so drilling into a decision keeps it and the table shows the DRD run's rows.
  */
 export class DmnModelerSession implements ModelerSession {
-  readonly modes?: readonly WorkspaceMode[]
   private readonly listeners: ((change: SessionChange) => void)[] = []
   private readonly watchedViewers = new WeakSet<object>()
   private leftInset = 0
   private readonly canvasHint = new CanvasHint()
-  private readonly ruleHighlighter: RuleHighlighter
-  private readonly stopHighlighting: WatchStopHandle | null
-  private currentMode: WorkspaceMode = 'model'
   // The rule the outline revealed on the open table.
   private revealedRuleId: string | null = null
-  // Only the latest simulation sync counts: an edit may export while the next one starts, Done may close meanwhile.
-  private latestSync = 0
-  private destroyed = false
 
   private constructor(
     private readonly modeler: any,
     private readonly container: HTMLElement,
     private readonly importedXml: string,
-    private readonly data: DecisionData | undefined,
+    private readonly simulation: DecisionSimulation | undefined,
   ) {
-    this.modes = data ? ['model', 'simulate'] : undefined
-    this.ruleHighlighter = new RuleHighlighter(container)
-    this.stopHighlighting = data
-      // dmn-js redraws the rows after an edit: mark them once it has.
-      ? watch(data.workspace.result, () => requestAnimationFrame(() => this.highlightRules()))
-      : null
     modeler.on('views.changed', () => this.onViewChanged())
     this.watchActiveViewer()
+    simulation?.attach(modeler)
   }
 
   static async open(source: string, containers: ModelerContainers, options: DmnModelerOptions = {}, theme = new DiagramTheme()): Promise<DmnModelerSession> {
-    const modeler = new DmnModeler(DmnModelerSession.modelerConfig(containers, options.engine, theme))
+    const modeler = new DmnModeler(DmnModelerSession.modelerConfig(containers, options, theme))
     try {
       await modeler.importXML(source)
       const startView = DmnModelerSession.startView(modeler, options)
@@ -92,7 +81,7 @@ export class DmnModelerSession implements ModelerSession {
       throw err
     }
     fitActiveDrd(modeler)
-    return new DmnModelerSession(modeler, containers.canvas, await DmnModelerSession.serialize(modeler), options.data)
+    return new DmnModelerSession(modeler, containers.canvas, await DmnModelerSession.serialize(modeler), options.simulations?.workspace)
   }
 
   async exportChanges(): Promise<string | null> {
@@ -206,16 +195,6 @@ export class DmnModelerSession implements ModelerSession {
     if (this.drdCanvas()) fitActiveDrd(this.modeler, this.leftInset)
   }
 
-  mode(): WorkspaceMode {
-    return this.currentMode
-  }
-
-  setMode(mode: WorkspaceMode): void {
-    if (!this.modes?.includes(mode) || mode === this.currentMode) return
-    this.currentMode = mode
-    void this.syncSimulation(true)
-  }
-
   // Back to the DRD from a decision, when the file draws one.
   canGoBack(): boolean {
     return this.activeView()?.type !== 'drd' && !!this.drdView()
@@ -237,10 +216,7 @@ export class DmnModelerSession implements ModelerSession {
   }
 
   destroy(): void {
-    this.latestSync++
-    this.destroyed = true
-    this.stopHighlighting?.()
-    this.data?.workspace.clear()
+    this.simulation?.detach(this.modeler)
     this.modeler.destroy()
   }
 
@@ -259,47 +235,6 @@ export class DmnModelerSession implements ModelerSession {
     })
   }
 
-  // Simulate needs a decision table: an open one is simulated over the tile's values. Entering Simulate on the DRD
-  // drills into its only one; back on the DRD (the arrow, the outline) it asks to pick one. Model clears the simulation.
-  private async syncSimulation(drillsIntoOnlyTable = false): Promise<void> {
-    const decisionView = this.data?.workspace
-    if (!decisionView) return
-    const sync = ++this.latestSync
-    const view = this.activeView()
-    if (this.currentMode !== 'simulate') {
-      decisionView.clear()
-      this.ruleHighlighter.clear()
-      return
-    }
-    if (view?.type === 'decisionTable') {
-      const xml = await this.exportSource()
-      if (sync === this.latestSync) decisionView.open(xml, view.element.id)
-      return
-    }
-    const tables = this.tableViews()
-    if (drillsIntoOnlyTable && view?.type === 'drd' && tables.length === 1) return this.openView(tables[0])
-    if (!tables.length) return decisionView.cannotSimulate('this diagram has no decision table')
-    decisionView.askToPick(
-      tables.map(table => ({ id: table.element.id, name: table.element.name || table.element.id })),
-      id => void this.reveal(id),
-    )
-  }
-
-  // The rules the run reports, and the ones it matched but dropped, once every input has a value.
-  private highlightRules(): void {
-    const result = this.data?.workspace.result.value
-    if (result) this.ruleHighlighter.highlight(result.reportedRuleIndices, result.matchedRuleIndices)
-    else this.ruleHighlighter.clear()
-  }
-
-  // Simulate on the DRD: a click on a decision's box picks it.
-  private drillIntoPickedDecision(id: string | undefined): void {
-    if (this.currentMode !== 'simulate' || this.activeView()?.type !== 'drd' || !id) return
-    const table = this.tableViews().find(view => view.element.id === id)
-    // After dmn-js has handled the click; by then the window may be closed or back in Model.
-    if (table) setTimeout(() => { if (!this.destroyed && this.currentMode === 'simulate') void this.openView(table) }, 0)
-  }
-
   // The DRD's canvas; a decision table has none.
   private drdCanvas(): any {
     return this.activeView()?.type === 'drd' ? this.modeler.getActiveViewer()?.get('canvas', false) ?? null : null
@@ -310,7 +245,6 @@ export class DmnModelerSession implements ModelerSession {
     this.revealedRuleId = null
     this.watchActiveViewer()
     if (this.activeView()?.type === 'drd') requestAnimationFrame(() => this.fit())
-    void this.syncSimulation()
     this.emit('view')
   }
 
@@ -320,12 +254,8 @@ export class DmnModelerSession implements ModelerSession {
     if (!viewer || this.watchedViewers.has(viewer)) return
     this.watchedViewers.add(viewer)
     const eventBus = viewer.get('eventBus')
-    eventBus.on('commandStack.changed', () => {
-      this.emit('model')
-      if (this.currentMode === 'simulate') void this.syncSimulation()
-    })
+    eventBus.on('commandStack.changed', () => this.emit('model'))
     eventBus.on('selection.changed', () => this.emit('selection'))
-    eventBus.on('element.click', ({ element }: { element?: { id: string } } = {}) => this.drillIntoPickedDecision(element?.id))
     eventBus.on('canvas.viewbox.changed', () => this.emit('zoom'))
   }
 
@@ -367,13 +297,20 @@ export class DmnModelerSession implements ModelerSession {
     return !!modeler.getDefinitions()?.dmnDI
   }
 
-  private static modelerConfig(containers: ModelerContainers, engine: Engine | undefined, theme: DiagramTheme): Record<string, unknown> {
+  // The simulation's options go into dmn-js' `common`, which reaches every view; its modules into each view's.
+  private static modelerConfig(containers: ModelerContainers, { engine, simulations }: DmnModelerOptions, theme: DiagramTheme): Record<string, unknown> {
+    const simulation = simulations?.workspace
+    const engineConfig = engine ? dmnEngines[engine] : null
+    const drdModules = [...engineConfig?.drdModules ?? [], ...simulation ? [DmnSimulationModule.decisionRequirementsDiagram] : []]
     const drd: Record<string, unknown> = { drdRenderer: theme.rendererColors() }
+    if (drdModules.length) drd.additionalModules = drdModules
     const config: Record<string, unknown> = { container: containers.canvas, drd }
-    if (!engine) return config
+    if (simulation) {
+      config.common = { dmnSimulation: simulation.config() }
+      config.decisionTable = { additionalModules: [DmnSimulationModule.decisionTable] }
+    }
+    if (!engineConfig) return config
 
-    const engineConfig = dmnEngines[engine]
-    drd.additionalModules = engineConfig.drdModules
     if (containers.propertiesPanel) drd.propertiesPanel = { parent: containers.propertiesPanel }
     config.moddleExtensions = engineConfig.moddleExtensions
     return config

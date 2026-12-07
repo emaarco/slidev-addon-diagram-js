@@ -10,11 +10,11 @@
     :save="props.save"
     :class="{ 'dmn-theme-dark': theme === 'dark' }"
     :workspaceClass="{ 'dmn-theme-dark': theme === 'dark' }"
-    openMode="model"
   >
-    <!-- Simulate in the workspace: the open decision's inputs in the data pill, or the decisions to pick on a DRD. -->
-    <template #data="{ placement, mode }">
-      <DecisionDataPill v-if="placement === 'workspace' && mode === 'simulate'" :data="data" :view="data.workspace" placement="workspace" />
+    <!-- Bottom-left, on the tile's DRD and in the workspace: Simulate and, while it is on, the inputs of the DRD's input
+         data (or of the open table); the decisions that fired show their result. -->
+    <template #data="{ placement }">
+      <DecisionSimulationControls :simulation="simulations[placement]" :placement="placement" />
     </template>
   </DiagramModeler>
 </template>
@@ -22,10 +22,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import '../../src/dmn/dmn.css'
-import { DecisionData } from '../../src/dmn/DecisionData'
+import { DecisionSimulation } from '../../src/dmn/DecisionSimulation'
 import { DmnModelerNotation } from '../../src/dmn/DmnModelerNotation'
 import type { Engine } from '../../src/dmn/engines/dmnEngines'
-import DecisionDataPill from '../../src/dmn/ui/DecisionDataPill.vue'
+import DecisionSimulationControls from '../../src/dmn/ui/DecisionSimulationControls.vue'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
 import type { TileFrame } from '../../src/shared/lib/TileFrame'
@@ -48,8 +48,8 @@ const props = withDefaults(defineProps<{
 })
 
 const theme = new DocumentTheme(() => props.theme).name
-// Simulate in the workspace: the decision it has open, over values of its own.
-const data = new DecisionData()
-const notation = computed(() => new DmnModelerNotation({ engine: props.engine, data }, new DiagramTheme(theme.value)))
+// The simulation of the tile's DRD, off until Simulate, and of the workspace, which opens in the tile's state.
+const simulations = DecisionSimulation.pair()
+const notation = computed(() => new DmnModelerNotation({ engine: props.engine, simulations }, new DiagramTheme(theme.value)))
 </script>
 

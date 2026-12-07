@@ -12,11 +12,10 @@
     :frame="props.frame"
     :save="props.save"
     :workspaceClass="{ 'dmn-theme-dark': theme === 'dark' }"
-    openMode="model"
   >
-    <!-- Simulate in the workspace: the open decision's inputs in the data pill, or the decisions to pick on a DRD. -->
-    <template #data="{ placement, mode }">
-      <DecisionDataPill v-if="placement === 'workspace' && mode === 'simulate'" :data="data" :view="data.workspace" placement="workspace" />
+    <!-- Bottom-left, on the tile and in the workspace: Simulate and, while it is on, the library's inputs beside it. -->
+    <template #data="{ placement }">
+      <DecisionSimulationControls :simulation="simulations[placement]" :placement="placement" />
     </template>
   </DiagramModeler>
 </template>
@@ -24,10 +23,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import '../../src/dmn/dmn.css'
-import { DecisionData } from '../../src/dmn/DecisionData'
+import { DecisionSimulation } from '../../src/dmn/DecisionSimulation'
 import { DecisionTableNotation } from '../../src/dmn/DecisionTableNotation'
 import { DmnModelerNotation } from '../../src/dmn/DmnModelerNotation'
-import DecisionDataPill from '../../src/dmn/ui/DecisionDataPill.vue'
+import DecisionSimulationControls from '../../src/dmn/ui/DecisionSimulationControls.vue'
 import { DiagramTheme, type DiagramThemeName } from '../../src/shared/lib/DiagramTheme'
 import { DocumentTheme } from '../../src/shared/lib/DocumentTheme'
 import type { TileFrame } from '../../src/shared/lib/TileFrame'
@@ -55,10 +54,10 @@ const props = withDefaults(defineProps<{
 
 const containerHeight = computed(() => props.height === 'auto' ? '500px' : props.height)
 const theme = new DocumentTheme(() => props.theme).name
-const preview = computed(() => new DecisionTableNotation(props.decisionId, new DiagramTheme(theme.value)))
-// Simulate in the workspace, over values of its own.
-const data = new DecisionData()
+// The simulation of the tile, off until Simulate, and of the workspace, which opens in the tile's state.
+const simulations = DecisionSimulation.pair()
+const preview = computed(() => new DecisionTableNotation(simulations.tile, props.decisionId, new DiagramTheme(theme.value)))
 // A decision table is as wide as its tile: `frame="none"` only drops the card. Open shows the same table in the DMN
-// modeler, with Simulate next to Model.
-const notation = computed(() => new DmnModelerNotation({ data, opensTable: true, decisionId: props.decisionId }, new DiagramTheme(theme.value)))
+// modeler.
+const notation = computed(() => new DmnModelerNotation({ simulations, opensTable: true, decisionId: props.decisionId }, new DiagramTheme(theme.value)))
 </script>

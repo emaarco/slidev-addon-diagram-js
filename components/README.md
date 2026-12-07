@@ -49,9 +49,9 @@ end users should mount it directly.
 | `bpmn/BpmnExplore.vue` | Process walked through click by click, zooming from one `bpmn:Group` to the next |
 | `bpmn/BpmnModeler.vue` | Live BPMN modeler; optional `engine` prop mounts a properties panel |
 | `dmn/DmnDrd.vue` | Static SVG rendering of the DRD (off-screen render, best for PDF export) |
-| `dmn/DmnTable.vue` | Renders a DMN decision table directly in the DOM |
-| `dmn/DmnSimulate.vue` | Renders a decision table with a row of inputs under its header; evaluates it with FEEL and highlights the matched rule (DMN's answer to BPMN token simulation) |
-| `dmn/DmnModeler.vue` | Live DMN modeler; optional `engine` prop mounts a properties panel |
+| `dmn/DmnTable.vue` | Renders a DMN decision table directly in the DOM, with Simulate |
+| `dmn/DmnSimulate.vue` | Renders a decision table simulated from the start: its inputs bottom-left, the matched rule highlighted (DMN's answer to BPMN token simulation) |
+| `dmn/DmnModeler.vue` | Live DMN modeler with Simulate on its DRD; optional `engine` prop mounts a properties panel |
 | `team-topologies/TeamTopologies.vue` | Static SVG rendering of a Team Topologies document |
 | `team-topologies/TeamTopologiesModeler.vue` | Preview plus the Team Topologies modeler behind Open |
 | `wardley-maps/WardleyMap.vue` | Static SVG rendering of a Wardley Map |
@@ -74,14 +74,12 @@ the focus they stay the browser's.
 
 The row above the canvas also holds:
 
-- **Modes**: a switch when the slide offers more than editing. **Model** edits the diagram; **Simulate** evaluates the
-  open decision table (DMN, on every edit); **Path** marks the path the data takes and follows every edit (BPMN). In
-  Path the **data pill** sits bottom-left, the same pill as on the tile (see [The data pill](#the-data-pill)); a DMN
-  decision's inputs sit in the same pill in Simulate. The BPMN token simulation is no mode: see
-  [The token simulation](#the-token-simulation).
+- **Modes**: a switch when the slide offers more than editing. **Model** edits the diagram; **Path** marks the path the
+  data takes and follows every edit (BPMN). In Path the **data pill** sits bottom-left, the same pill as on the tile
+  (see [The data pill](#the-data-pill)). The BPMN token simulation and the DMN simulation are no mode: see
+  [The token simulation](#the-token-simulation) and [The DMN simulation](#the-dmn-simulation).
 - **Back** (DMN): a DMN file opens on its requirement diagram (a file without one on its table). dmn-js' drill-down
-  icon or the outline opens a decision's table, the arrow returns. Simulate on a diagram with one decision opens it,
-  with several it asks which one.
+  icon or the outline opens a decision's table, the arrow returns.
 - **Outline** (left, ⌘K / Ctrl+K opens it with its filter focused): the diagram's elements grouped by kind — BPMN
   groups, pools, lanes, events, sub-processes, tasks and gateways; DMN decisions (a click opens the table), input data,
   knowledge sources and business knowledge models, on a table its rules first;
@@ -98,10 +96,10 @@ and shows them.
 Esc closes a dialog first, then the data pill's drawer, the simulation's log or Variables panel, the More menu, the
 outline and the source, then the window.
 
-Where Open starts: `BpmnTokenSimulation` in Model with the token simulation switched on, `DmnSimulate` in Simulate (on
-its table with the values typed on the tile, the table editable), `BpmnPathSimulation` in Path with its data, the
-modelers and `DmnTable` in Model (`DmnTable` on its table). `BpmnModeler` shows the Simulate button with `tokenSimulation`
-and offers Path with `pathSimulation`.
+Where Open starts: `BpmnTokenSimulation` in Model with the token simulation switched on, `BpmnPathSimulation` in Path
+with its data, the modelers in Model. The DMN components open in Model with the simulation in the state the tile is
+in (`DmnSimulate` and `DmnTable` on their table, with the values typed on the tile).
+`BpmnModeler` shows the Simulate button with `tokenSimulation` and offers Path with `pathSimulation`.
 `BpmnTokenSimulation`'s `:fullscreen="false"` hides Open; the Explore components have no Open. Done hands the edits
 back to the tile: `DmnSimulate` then simulates the edited table.
 
@@ -137,11 +135,28 @@ The result is the diagram: the marked path, and on a gateway that waits for a va
 marker whose tooltip says why (`Credit OK? needs orderTotal`). The token simulation's ▶ starts at once with the pill's
 scenario and values; on **No data** it runs as the plain click-through.
 
-`DmnSimulate` keeps its inputs in a row under the table's header instead, with Reset in the row's first cell and the
-result in the output column; only a required decision's own inputs (they have no column) and a broken hit policy go
-into the pill. The matched rule lights up as soon as every input has a value. In the workspace (Simulate on
-`DmnSimulate`, `DmnTable` and `DmnModeler`) every input of the open decision sits in the pill, which on a diagram with
-several decisions asks which one to simulate.
+The DMN components have no data pill: their inputs come from the simulation itself (see
+[The DMN simulation](#the-dmn-simulation)).
+
+## The DMN simulation
+
+`DmnSimulate`, `DmnTable` and `DmnModeler` simulate their decisions with
+[`@emaarco/dmn-js-simulation`](https://github.com/emaarco/dmn-js-simulation) (FEEL, every DMN hit policy, DRD chaining):
+its own inputs, result and highlight, in the addon's bottom-left row. **Simulate** comes first, the same button as the
+token simulation's (on from the start on `DmnSimulate`); while it is on, the view gets the thin accent frame and the
+library's row sits right of the button: one field per input (a select where the rules test for text values), then
+`→ output = value` and `Rule n`, and Reset (↺). It evaluates as you type. On a decision table the matched rule gets an
+accent band with a bar on its number; a rule that matched but the hit policy dropped is grey. On a requirement diagram
+(`DmnModeler`, its tile and the workspace) the fields are the input data, every decision that fired gets an outlined
+chip under it (`dish = "Steak"`), and drilling into a decision in the workspace keeps the simulation on and shows that
+run's rows. A diagram without a decision or an input data offers no Simulate.
+
+The workspace opens in the tile's state, and a table there starts with the values typed on the tile; Done takes the
+workspace's values back to the tile. A table shows only its own columns: a column a required decision answers is an
+input of its own there (the requirement diagram chains them). The values of a requirement diagram are not carried: the
+workspace starts without them, and the tile loses them when it is drawn again (a theme switch, an edit brought back). The library's colours, font, radii and shadows come from the addon's variables (see
+[Frame and accent](#frame-and-accent)); its `--dmn-sim-*` variables are set on the tile and the workspace, so a
+`--dmn-sim-*` set on `:root` does not reach it.
 
 ## Save
 
@@ -230,13 +245,14 @@ width (a wide diagram, the decision tables of `DmnTable` and `DmnSimulate`),
 the bottom-right corner on the data pill's row; a decision table's rules end above it.
 
 **Accent, colours and font.** The addon ships neutral defaults and no brand. Its controls (Open, the
-data pill, `DmnSimulate`'s value row, the workspace window with its toasts and dialogs) and the marked path
+data pill, Simulate with the DMN simulation's inputs, the workspace window with its toasts and dialogs), the marked path
+and the matched DMN rule
 read a few variables. Set them on `:root`: the workspace is teleported to `<body>`, so a variable set on a slide
 element does not reach it.
 
 | Variable | Default | Used for |
 |---|---|---|
-| `--diagram-js-accent` / `-accent-dark` | the theme's `--slidev-theme-primary` | icons, marked path, sliders, focus ring, primary buttons |
+| `--diagram-js-accent` / `-accent-dark` | the theme's `--slidev-theme-primary` | icons, marked path, matched DMN rule, sliders, focus ring, primary buttons |
 | `--diagram-js-surface` / `-surface-dark` | white / `#1E1F22` | buttons, forms, the workspace window, toasts, dialogs |
 | `--diagram-js-text` / `-text-dark` | `#1F2328` / `#ECEDEE` | text; muted text and contours are mixed from it |
 | `--diagram-js-line` / `-line-dark` | `#E2E4E8` / `#3A3C40` | hairlines and borders |
@@ -246,7 +262,7 @@ element does not reach it.
 | `--diagram-js-radius` | `12px` | panels; small controls take half |
 
 The `-dark` variables apply where a tile or the workspace is dark (`theme="dark"`, or the deck's dark mode).
-Status colours stay: amber warnings, red errors, DMN's green matched rule.
+Status colours stay: amber warnings, red errors.
 
 ```css
 /* Your brand, for example */

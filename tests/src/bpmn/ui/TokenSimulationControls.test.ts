@@ -43,24 +43,24 @@ describe('TokenSimulationControls.vue', () => {
   it('offers Simulate while the simulation is off, and nothing else', () => {
     const { wrapper } = mountControls()
 
-    const simulate = wrapper.find('.token-simulation-switch')
+    const simulate = wrapper.find('.simulation-switch')
     expect(simulate.text()).toBe('Simulate')
     expect(simulate.attributes()).toMatchObject({ 'aria-pressed': 'false', 'title': 'Simulate' })
     expect(wrapper.find('.token-simulation-controls').exists()).toBe(false)
-    expect(wrapper.find('.token-simulation-frame').exists()).toBe(false)
+    expect(wrapper.find('.simulation-frame').exists()).toBe(false)
   })
 
   it('switches the simulation on and shows Stop, its controls and the frame', async () => {
     const { fake, wrapper } = mountControls()
 
-    await wrapper.find('.token-simulation-switch').trigger('click')
+    await wrapper.find('.simulation-switch').trigger('click')
 
     expect(fake.toggle).toHaveBeenCalledOnce()
-    const stop = wrapper.find('.token-simulation-switch')
+    const stop = wrapper.find('.simulation-switch')
     expect(stop.text()).toBe('Stop')
     expect(stop.attributes()).toMatchObject({ 'aria-pressed': 'true', 'title': 'Stop simulating' })
     expect(wrapper.find('.token-simulation-controls[role="group"]').exists()).toBe(true)
-    expect(wrapper.find('.token-simulation-frame').exists()).toBe(true)
+    expect(wrapper.find('.simulation-frame').exists()).toBe(true)
   })
 
   it('starts at the start event without a run, pauses a running one and resumes a paused one', async () => {
@@ -80,7 +80,7 @@ describe('TokenSimulationControls.vue', () => {
     fake.paused.value = true
     await nextTick()
     expect(play().attributes('title')).toBe('Resume')
-    expect(wrapper.find('.token-simulation-frame').classes()).toContain('is-paused')
+    expect(wrapper.find('.simulation-frame').classes()).toContain('is-paused')
   })
 
   it('resets only a run there is, and cycles the speed', async () => {
@@ -186,7 +186,7 @@ describe('TokenSimulationControls.vue', () => {
       fake.active.value = true
       fake.running.value = true
       await nextTick()
-      return ['.token-simulation-switch', '.token-simulation-play', 'button[aria-label="Reset"]', 'button[aria-label="Log"]']
+      return ['.simulation-switch', '.token-simulation-play', 'button[aria-label="Reset"]', 'button[aria-label="Log"]']
         .map(selector => wrapper.find(selector).attributes('title'))
     }
 
@@ -201,7 +201,7 @@ describe('TokenSimulationControls.vue', () => {
     await wrapper.find('button[aria-label="Log"]').trigger('click')
     const drawer = document.createElement('div')
     drawer.className = 'data-pill-drawer'
-    wrapper.find('.token-simulation-switch').element.parentElement!.append(drawer)
+    wrapper.find('.simulation-switch').element.parentElement!.append(drawer)
 
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await nextTick()
@@ -260,7 +260,7 @@ describe('TokenSimulationControls.vue', () => {
     const room = new PillRoom()
     const measure = vi.spyOn(room, 'measure')
     const { wrapper } = mountControls('tile', { [PillRoom.key as symbol]: room })
-    const button = wrapper.find('.token-simulation-switch').element
+    const button = wrapper.find('.simulation-switch').element
 
     expect(measure).toHaveBeenCalledWith(button)
     const release = vi.spyOn(room, 'release')

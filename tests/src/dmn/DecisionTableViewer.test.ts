@@ -7,11 +7,16 @@ const { MockDmnViewer, viewer } = vi.hoisted(() => ({
     getViews: vi.fn(),
     open: vi.fn(),
     destroy: vi.fn(),
+    getActiveViewer: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
   },
 }))
 
 vi.mock('dmn-js/lib/Viewer', () => ({ default: MockDmnViewer }))
 
+import DmnSimulationModule from '@emaarco/dmn-js-simulation'
+import { DecisionSimulation } from '../../../src/dmn/DecisionSimulation'
 import { DecisionTableNotation } from '../../../src/dmn/DecisionTableNotation'
 import { DecisionTableViewer } from '../../../src/dmn/DecisionTableViewer'
 import { DiagramTheme } from '../../../src/shared/lib/DiagramTheme'
@@ -22,36 +27,68 @@ const SECOND_TABLE = { type: 'decisionTable', element: { id: 'Decision_Second' }
 
 describe('DecisionTableViewer', () => {
   let container: HTMLDivElement
+  let simulation: DecisionSimulation
 
   beforeEach(() => {
     container = document.createElement('div')
+    simulation = DecisionSimulation.pair().tile
     viewer.importXML.mockResolvedValue(undefined)
     viewer.getViews.mockReturnValue([DRD_VIEW, FIRST_TABLE, SECOND_TABLE])
     viewer.open.mockResolvedValue(undefined)
     MockDmnViewer.mockImplementation(function () { return viewer })
   })
 
-  it('creates a dmn-js viewer in the container', () => {
-    new DecisionTableViewer(container)
+  it('creates a dmn-js viewer in the container, its tables with the simulation, in the tile\'s state', () => {
+    new DecisionTableViewer(container, simulation)
 
-    expect(MockDmnViewer).toHaveBeenCalledWith({ container, drd: { drdRenderer: {} } })
+    expect(MockDmnViewer).toHaveBeenCalledWith({
+      container,
+      common: { dmnSimulation: expect.objectContaining({ active: false, layout: 'inline' }) },
+      drd: { drdRenderer: {} },
+      decisionTable: { additionalModules: [DmnSimulationModule.decisionTable] },
+    })
   })
 
   it('draws the DRD view in the dark theme', () => {
-    new DecisionTableViewer(container, undefined, new DiagramTheme('dark'))
+    new DecisionTableViewer(container, simulation, undefined, new DiagramTheme('dark'))
 
-    expect(MockDmnViewer).toHaveBeenCalledWith({ container, drd: { drdRenderer: new DiagramTheme('dark').rendererColors() } })
+    expect(MockDmnViewer.mock.lastCall![0].drd).toEqual({ drdRenderer: new DiagramTheme('dark').rendererColors() })
+  })
+
+  it('hands the shown table to the simulation, and takes it back when destroyed', async () => {
+    const attach = vi.spyOn(simulation, 'attach').mockImplementation(() => {})
+    const detach = vi.spyOn(simulation, 'detach').mockImplementation(() => {})
+    const tableViewer = new DecisionTableViewer(container, simulation)
+
+    await tableViewer.show('<definitions/>')
+    expect(attach).toHaveBeenCalledWith(viewer)
+    tableViewer.destroy()
+    expect(detach).toHaveBeenCalledWith(viewer)
+  })
+
+  it('never hands a viewer destroyed while it imported to the simulation', async () => {
+    const attach = vi.spyOn(simulation, 'attach').mockImplementation(() => {})
+    let finishImport: () => void = () => {}
+    viewer.importXML.mockReturnValue(new Promise<void>((resolve) => { finishImport = resolve }))
+    const tableViewer = new DecisionTableViewer(container, simulation)
+
+    const shown = tableViewer.show('<definitions/>')
+    tableViewer.destroy()
+    finishImport()
+    await shown
+
+    expect(attach).not.toHaveBeenCalled()
   })
 
   it('imports the source and opens the first decision table', async () => {
-    await new DecisionTableViewer(container).show('<definitions/>')
+    await new DecisionTableViewer(container, simulation).show('<definitions/>')
 
     expect(viewer.importXML).toHaveBeenCalledWith('<definitions/>')
     expect(viewer.open).toHaveBeenCalledWith(FIRST_TABLE)
   })
 
   it('opens the decision table selected by decisionId', async () => {
-    await new DecisionTableViewer(container, 'Decision_Second').show('<definitions/>')
+    await new DecisionTableViewer(container, simulation, 'Decision_Second').show('<definitions/>')
 
     expect(viewer.open).toHaveBeenCalledWith(SECOND_TABLE)
   })
@@ -59,16 +96,16 @@ describe('DecisionTableViewer', () => {
   it('throws when the file has no decision table', async () => {
     viewer.getViews.mockReturnValue([DRD_VIEW])
 
-    await expect(new DecisionTableViewer(container).show('<xml/>')).rejects.toThrow('No decision table view found')
+    await expect(new DecisionTableViewer(container, simulation).show('<xml/>')).rejects.toThrow('No decision table view found')
     expect(viewer.open).not.toHaveBeenCalled()
   })
 
   it('throws when no decision table has the requested decisionId', async () => {
-    await expect(new DecisionTableViewer(container, 'Decision_Missing').show('<xml/>')).rejects.toThrow('No decision table view found')
+    await expect(new DecisionTableViewer(container, simulation, 'Decision_Missing').show('<xml/>')).rejects.toThrow('No decision table view found')
   })
 
   it('destroys the dmn-js viewer', () => {
-    new DecisionTableViewer(container).destroy()
+    new DecisionTableViewer(container, simulation).destroy()
 
     expect(viewer.destroy).toHaveBeenCalledOnce()
   })
@@ -83,18 +120,18 @@ describe('DecisionTableNotation', () => {
   })
 
   it('identifies itself as DMN', () => {
-    expect(new DecisionTableNotation().kind).toBe('DMN')
+    expect(new DecisionTableNotation(DecisionSimulation.pair().tile).kind).toBe('DMN')
   })
 
   it('creates viewers that open its decision', async () => {
-    const tableViewer = await new DecisionTableNotation('Decision_Second').createViewer(document.createElement('div'))
+    const tableViewer = await new DecisionTableNotation(DecisionSimulation.pair().tile, 'Decision_Second').createViewer(document.createElement('div'))
     await tableViewer.show('<xml/>')
 
     expect(viewer.open).toHaveBeenCalledWith(SECOND_TABLE)
   })
 
   it('creates viewers in its theme', async () => {
-    await new DecisionTableNotation(undefined, new DiagramTheme('dark')).createViewer(document.createElement('div'))
+    await new DecisionTableNotation(DecisionSimulation.pair().tile, undefined, new DiagramTheme('dark')).createViewer(document.createElement('div'))
 
     expect(MockDmnViewer.mock.lastCall![0].drd.drdRenderer).toEqual(new DiagramTheme('dark').rendererColors())
   })
