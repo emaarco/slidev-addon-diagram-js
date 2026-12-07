@@ -106,7 +106,8 @@ src/                    all other production code, published with the package
     lib/ToastStack.ts         the workspace's toasts: up to three, one with an action stays
     lib/lucideIcons.ts        the Lucide icons of the tile and the workspace (drawn by `ui/workspace/WorkspaceIcon.vue`)
     lib/utils/                fittedViewbox/fitDiagram (pad, clamp, centre a canvas viewbox, left inset), shrinkWrapWidth,
-                              saveAsPath (Save as file field, path guard), changedAgo, SVG and URL helpers
+                              saveAsPath (Save as file field, path guard), changedAgo, zoomShortcut (the workspace's
+                              zoom keys), SVG and URL helpers
     ui/StaticDiagram.vue      renders a StaticNotation from a file or a given source as SVG
     ui/LiveDiagram.vue        renders a LiveNotation in a live viewer (EmbeddedViewer + onSlideEnter)
     ui/DiagramTile.vue        root of every interactive component: card, `frame`, shrink-wrap, a `.dj-scope` (see below)
@@ -127,8 +128,9 @@ src/                    all other production code, published with the package
       DiagramWorkspace.vue      window over the slide: tab (file name, dirty dot), location row (outline · back ·
                                 location · modes · source · Properties · More · Save slot · Done), canvas with the
                                 palette top-left, the bottom-left row (Boundaries chip, then the `data` slot) and the
-                                zoom panel bottom-right, properties docked right; key isolation, Esc,
-                                ⌘K, ⌘S / ⇧⌘S
+                                zoom panel bottom-right left of the bpmn.io mark (both centred on the bottom row),
+                                a DRD's name box right of the palette, properties docked right; key isolation, Esc,
+                                ⌘K, ⌘S / ⇧⌘S, the zoom keys
       WorkspaceOutline.vue      floating outline right of the palette: filter, groups, hover hint, click reveals
       WorkspaceSource.vue       read-only highlighted source over the canvas: line numbers, Show layout, Copy, the current
                                 element marked and scrolled to
@@ -386,8 +388,11 @@ implementing `StaticNotation` and `ModelerNotation`.
   token and data simulation, transaction boundaries, plus the `.bpmn-simulation-chrome` rules a `BpmnSimulationViewer`
   applies to its container) and `src/dmn/dmn.css` (dmn-js, properties panel, `decisionTable.css`).
   They pull the library CSS in via `@import`, which Vite resolves. A new library stylesheet goes
-  there, not into a component. `DiagramModeler` shrinks the bpmn.io watermark of a live preview; a decision table on a
-  tile gives it a strip of its own below the rules (`decisionTable.css`), so it never covers the last rule shown.
+  there, not into a component. The bpmn.io watermark (visible and unaltered: the bpmn.io licence) sits in the bottom
+  row's right corner: on a tile `DiagramTile` shrinks it to 70 % and centres it on the 22px row of Open and the data
+  pill, at the tile's inset; in the workspace it sits at the right edge, centred on the 32px row, with the zoom panel
+  left of it (`:has(.bjs-powered-by)`; the Miragon renderers draw none). A decision table's rules end above that row
+  (`decisionTable.css` on a tile, the canvas padding in the workspace), so the mark never covers a rule.
 
 ### Key Implementation Details
 
@@ -405,7 +410,11 @@ implementing `StaticNotation` and `ModelerNotation`.
 - **Key strokes:** the renderers handle shortcuts on `document`, Slidev navigates on `window`.
   While the workspace is open it stops `keydown` at `document`, so Delete, undo and the
   arrow keys reach the modeler without changing the slide. ⌘S saves and ⇧⌘S opens Save as (never the browser's
-  "Save page"), ⌘K / Ctrl+K opens the outline with its filter focused. Esc closes an open dialog first (its capture
+  "Save page"), ⌘K / Ctrl+K opens the outline with its filter focused. The zoom keys (`zoomShortcutOf`: ⌘ / Ctrl +
+  `+` `=`, `-` `_`, `0`, also with ⇧ and on the numpad, and ⇧1 to fit) take the zoom panel's steps, in a capture
+  listener on `document`: diagram-js, which knows ⌘+ ⌘- ⌘0 on its focused canvas, never sees them, so each press acts
+  once, and the page never zooms while the panel shows. While typing, under a dialog and where no panel shows (a
+  decision table, the source view) the keys stay the browser's. Esc closes an open dialog first (its capture
   listener), then the data pill's drawer (also a capture listener), then the More menu, the outline (also from its filter) and the source view, then the window (Done), but
   never while a drag, lasso or connection runs on the canvas (`.djs-drag-active`, diagram-js cancels it on keyup), with
   a popup menu open or when the modeler already handled the key (`defaultPrevented`), and the window not while typing.

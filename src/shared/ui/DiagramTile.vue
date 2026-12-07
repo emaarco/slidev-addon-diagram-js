@@ -67,4 +67,17 @@ defineExpose({ shrinkToDrawnDiagram, resetToFullWidth })
 .diagram-tile--frameless {
   margin-inline: auto;
 }
+
+/* The bpmn.io mark of a live preview (visible and unaltered: the bpmn.io licence) bottom-right at the tile's inset,
+   centred on the 22px row of Open and the data pill. bpmn-js and dmn-js place it inline in their container, which
+   LiveDiagram insets by 5px. */
+.diagram-tile :deep(.bjs-powered-by) {
+  top: auto !important;
+  left: auto !important;
+  right: calc(var(--diagram-js-tile-inset, 8px) - 5px) !important;
+  bottom: calc(var(--diagram-js-tile-inset, 8px) + 11px - 5px) !important;
+  display: flex;
+  transform: translateY(50%) scale(0.7);
+  transform-origin: right center;
+}
 </style>
