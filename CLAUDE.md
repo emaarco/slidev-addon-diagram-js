@@ -250,10 +250,21 @@ and `components/wardley-maps/`.
   `trail`: one step per element a token enters, a start or boundary event when signalled, in its instance's colour,
   the newest 500) and runs `toggle()` (`toggleMode`), `playPause()` (no run: the plugin's own start-pad action on the
   process's leftmost plain start event, so `TokenRunStart` and the data simulation's start apply; a run:
-  `pauseSimulation.toggle()`), `reset()` and `cycleSpeed()` (½ · 1 · 2). `src/bpmn/ui/TokenSimulationControls.vue`
-  renders the `data` slot's Simulate / Stop (`aria-pressed`, "Simulate (T)" in the workspace), while on the toolbar (▶/❚❚ · ↺ · speed ·
-  Log), a 2px accent frame over the view (muted while paused) and `TokenSimulationLog.vue`, the log panel docked right
-  (Esc closes it in the workspace); on a tile it measures its button into `PillRoom`. `bpmn.css` hides the plugin's
+  `pauseSimulation.toggle()`), `reset()` and `cycleSpeed()` (½ · 1 · 2). It also holds the one panel slot docked right
+  (`panel`: `'log'` · `'variables'` · null, `togglePanel()`, `closePanel()`): Stop closes it, the plugin switching itself
+  off and on keeps it, a detach closes it. In the workspace `L` toggles the log (a `keyboard` listener at 10001, before
+  the plugin's own keys, so its hidden log never opens). `src/bpmn/ui/TokenSimulationControls.vue`
+  renders the `data` slot's Simulate / Stop (`aria-pressed`), while on the toolbar (▶/❚❚ · ↺ · speed · Log · with data
+  Variables), a 2px accent frame over the view (muted while paused) and the open panel; in the workspace the titles name
+  the keys (T, Space, R, L). Both panels are `TokenSimulationPanel.vue` (raised surface, accent head with icon, title, ×):
+  `TokenSimulationLog.vue` and `TokenSimulationVariables.vue`. Esc closes the open one in the workspace; on a tile the
+  controls measure their button into `PillRoom`. **Variables:** with the data simulation mounted and switched on
+  (`hasVariables`, from `dataSimulation.isEnabled()` and `dataSimulation.toggle`) `DataVariablesPanel` reaches the
+  package's own panel (`dataSimulationPanel.panel`, a private field: a package API for it is a follow-up): while the
+  Variables box is mounted, the panel's shadow host moves into it, gets `dataVariablesPanel.css` adopted after the
+  package's sheet (no package head or position; the package's `--bds-*` tokens from the `--dj-*` roles, zoomed on a
+  tile) and goes back into the canvas when the box closes. The package hides its panel on every switch of the
+  simulation; `TokenSimulation` shows it again while the box is open. `bpmn.css` hides the plugin's
   toggle, palette (with the data simulation's Variables entry), speed bar, scopes, notifications, log, 4px frame and
   pause-point pads; its start, trigger and gateway pads stay. With `engine` + `scenariosFilePath` it adds
   `@emaarco/bpmn-js-data-simulation` and a `BpmnScenarioData` (the scenarios are loaded once): the data pill sits next
@@ -404,7 +415,8 @@ implementing `StaticNotation` and `ModelerNotation`.
   token and data simulation with the plugin's own chrome hidden, transaction boundaries) and `src/dmn/dmn.css` (dmn-js,
   properties panel, `decisionTable.css`).
   They pull the library CSS in via `@import`, which Vite resolves. A new library stylesheet goes
-  there, not into a component. The bpmn.io watermark (visible and unaltered: the bpmn.io licence) sits in the bottom
+  there, not into a component. The one exception is a sheet for a shadow root, which a page stylesheet cannot reach:
+  `src/bpmn/dataVariablesPanel.css`, imported `?inline` by `DataVariablesPanel`. The bpmn.io watermark (visible and unaltered: the bpmn.io licence) sits in the bottom
   row's right corner: on a tile `DiagramTile` shrinks it to 70 % and centres it on the 22px row of Open and the data
   pill, at the tile's inset; in the workspace it sits at the right edge, centred on the 32px row, with the zoom panel
   left of it (`:has(.bjs-powered-by)`; the Miragon renderers draw none). A decision table's rules end above that row
@@ -430,9 +442,10 @@ implementing `StaticNotation` and `ModelerNotation`.
   "Save page"), ⌘K / Ctrl+K opens the outline with its filter focused. The zoom keys (`zoomShortcutOf`: ⌘ / Ctrl +
   `+` `=`, `-` `_`, `0`, also with ⇧ and on the numpad, and ⇧1 to fit) take the zoom panel's steps, in a capture
   listener on `document`: diagram-js, which knows ⌘+ ⌘- ⌘0 on its focused canvas, never sees them, so each press acts
-  once, and the page never zooms while the panel shows. While typing, under a dialog and where no panel shows (a
+  once, and the page never zooms while the panel shows. While typing (the key's first target in `composedPath()`, so a
+  text field in a shadow root counts: the data simulation's Variables panel), under a dialog and where no panel shows (a
   decision table, the source view) the keys stay the browser's. Esc closes an open dialog first (its capture
-  listener), then the data pill's drawer and the simulation log (also capture listeners), then the More menu, the outline (also from its filter) and the source view, then the window (Done), but
+  listener), then the data pill's drawer and the simulation's open panel, log or Variables (also capture listeners), then the More menu, the outline (also from its filter) and the source view, then the window (Done), but
   never while a drag, lasso or connection runs on the canvas (`.djs-drag-active`, diagram-js cancels it on keyup), with
   a popup menu open or when the modeler already handled the key (`defaultPrevented`), and the window not while typing.
 - **Islands on the left:** the workspace measures the visible palette (`.djs-palette`; the token simulation hides it

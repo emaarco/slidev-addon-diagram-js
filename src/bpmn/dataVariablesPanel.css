@@ -1,0 +1,67 @@
+/* The data simulation's Variables panel in the shadow root it brings, adopted after the package's own sheet by
+   DataVariablesPanel. The addon's panel box around it draws the surface and the head (icon, title, ×), so the
+   package's head goes and the panel fills the box. Custom properties reach into a shadow root: the package's tokens take
+   the addon's roles from the .dj-scope around the box, light and dark. */
+:host {
+  --bds-font: var(--dj-font);
+  --bds-font-mono: var(--dj-font-mono);
+  --bds-surface: var(--dj-surface);
+  --bds-ink: var(--dj-text);
+  --bds-muted: var(--dj-text-muted);
+  --bds-line: var(--dj-line);
+  --bds-code-bg: color-mix(in srgb, var(--dj-text) 6%, transparent);
+  --bds-accent: var(--dj-accent);
+  --bds-accent-ink: var(--dj-accent);
+  --bds-accent-soft: color-mix(in srgb, var(--dj-accent) 14%, transparent);
+  --bds-on-accent: var(--dj-on-accent);
+  --bds-success: var(--dj-success);
+  --bds-warning: var(--dj-warning);
+  --bds-danger: var(--dj-danger);
+  --bds-danger-soft: color-mix(in srgb, var(--dj-danger) 12%, transparent);
+  --bds-radius-sm: var(--dj-radius-sm);
+  --bds-radius-md: var(--dj-radius-md);
+  --bds-shadow-1: var(--dj-shadow-1);
+  --bds-motion-fast: var(--dj-motion-fast);
+  --bds-ease: var(--dj-ease);
+}
+
+/* On a tile the box sets a zoom: the package sizes its text in px. */
+.bds-panel {
+  position: absolute;
+  inset: 0;
+  z-index: auto;
+  width: auto;
+  font-family: var(--dj-font);
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--dj-text);
+  text-align: left;
+  background: transparent;
+  border-radius: 0;
+  zoom: var(--token-simulation-variables-zoom, 1);
+}
+
+.bds-panel-header {
+  display: none;
+}
+
+.bds-panel-body {
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+}
+
+.bds-panel .bds-section {
+  background: var(--dj-ground);
+  border: 1px solid var(--dj-line);
+  border-radius: var(--dj-radius-sm);
+}
+
+.bds-button--primary {
+  background: var(--dj-accent-fill);
+  border-color: var(--dj-accent-fill);
+}
+
+.bds-button--primary:hover {
+  background: color-mix(in srgb, var(--dj-accent-fill) 88%, #000000);
+}

@@ -1,12 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TokenSimulation } from '../../../src/bpmn/TokenSimulation'
+import { mountDataSimulationPanel } from './fakeDataSimulationPanel'
 
 type Listener = (event?: any) => void
 
 const PROCESS = { id: 'Process_1', type: 'bpmn:Process' }
 
 // The plugin's services as far as the controls use them, with an event bus that fires like the plugin does.
-function fakePlugin(elements: object[] = []) {
+function fakePlugin(elements: object[] = [], extraServices: Record<string, any> = {}) {
   const listeners = new Map<string, Listener[]>()
   const fire = (event: string, payload?: object) => listeners.get(event)?.forEach(listener => listener(payload))
   const startAction = vi.fn()
@@ -28,6 +29,7 @@ function fakePlugin(elements: object[] = []) {
       // The trigger pad of a start event: one context, the root scope that subscribes to it.
       getHandlers: () => [{ createContextPads: (element: object) => [{ action: (contexts: unknown) => startAction(element, contexts), contexts: () => [{ scope: 'root' }] }] }],
     },
+    ...extraServices,
   }
   const simulation = new TokenSimulation()
   const service = (name: string) => services[name]
@@ -35,7 +37,54 @@ function fakePlugin(elements: object[] = []) {
   return { simulation, services, service, fire, startAction, listeners }
 }
 
+// The token simulation with the data simulation's real Variables panel on one event bus; the lookup throws for a
+// service that is not mounted (the keyboard), like diagram-js.
+function fakePluginWithData() {
+  const data = mountDataSimulationPanel()
+  Object.assign(data.services, {
+    toggleMode: { toggleMode: vi.fn((active: boolean) => data.fire('tokenSimulation.toggleMode', { active })) },
+    animation: { getAnimationSpeed: () => 1 },
+  })
+  // The package's DataSimulationToggle: a data switch restarts a running simulation, before the addon listens.
+  let simulating = false
+  data.services.eventBus.on('tokenSimulation.toggleMode', ({ active }: { active: boolean }) => { simulating = active })
+  data.services.eventBus.on('dataSimulation.toggle', () => {
+    if (!simulating) return
+    data.services.toggleMode.toggleMode(false)
+    data.services.toggleMode.toggleMode(true)
+  })
+  const simulation = new TokenSimulation()
+  simulation.attach(data.service)
+  const host = data.canvasContainer.querySelector<HTMLElement>('.bds-host')!
+  const panel = () => host.shadowRoot!.querySelector<HTMLElement>('.bds-panel')!
+  return { ...data, simulation, panel }
+}
+
+// A modeler's keyboard as diagram-js runs it: the highest priority first, a listener that returns true ends the key. The
+// plugin's own L (its hidden log) listens at 10000.
+function fakeKeyboard() {
+  const pluginLog = vi.fn(() => true)
+  const listeners: [number, (event: { keyEvent: KeyboardEvent }) => unknown][] = [[10000, ({ keyEvent }) => (keyEvent.key.toLowerCase() === 'l' ? pluginLog() : undefined)]]
+  return {
+    addListener: vi.fn((priority: number, listener: (event: { keyEvent: KeyboardEvent }) => unknown) => {
+      listeners.push([priority, listener])
+      listeners.sort(([first], [second]) => second - first)
+    }),
+    removeListener: vi.fn((listener: unknown) => listeners.splice(listeners.findIndex(([, other]) => other === listener), 1)),
+    // What the key's listeners returned, up to the one that ended it.
+    press: (key: string, init: KeyboardEventInit = {}) => {
+      const keyEvent = new KeyboardEvent('keydown', { key, ...init })
+      for (const [, listener] of listeners) if (listener({ keyEvent })) return true
+      return false
+    },
+    listeners,
+    pluginLog,
+  }
+}
+
 const instance = (overrides: object = {}) => ({ parent: null, element: { type: 'bpmn:Process' }, running: true, colors: { primary: '#0A84FF' }, ...overrides })
+
+afterEach(() => document.body.replaceChildren())
 
 describe('TokenSimulation', () => {
   it('is off and at 1x until the plugin says otherwise', () => {
@@ -204,5 +253,131 @@ describe('TokenSimulation', () => {
     expect(simulation.active.value).toBe(false)
     simulation.toggle()
     expect(second.services.toggleMode.toggleMode).not.toHaveBeenCalled()
+  })
+
+  it('opens one panel at a time, keeps it while the plugin restarts itself and closes it on Stop', () => {
+    const { simulation, fire } = fakePlugin()
+    simulation.toggle()
+
+    simulation.togglePanel('log')
+    expect(simulation.panel.value).toBe('log')
+    fire('tokenSimulation.toggleMode', { active: false })
+    fire('tokenSimulation.toggleMode', { active: true })
+    expect(simulation.panel.value).toBe('log')
+    simulation.togglePanel('log')
+    expect(simulation.panel.value).toBeNull()
+
+    simulation.togglePanel('log')
+    simulation.toggle()
+    expect(simulation.panel.value).toBeNull()
+  })
+
+  it('has no variables without the data simulation', () => {
+    const { simulation } = fakePlugin()
+
+    expect(simulation.hasVariables.value).toBe(false)
+    simulation.togglePanel('variables')
+    expect(simulation.panel.value).toBeNull()
+  })
+
+  it('opens the data simulation\'s variables in the log\'s place, while it runs with data', () => {
+    const { simulation, setEnabled } = fakePluginWithData()
+    simulation.toggle()
+    expect(simulation.hasVariables.value).toBe(true)
+
+    simulation.togglePanel('log')
+    simulation.togglePanel('variables')
+    expect(simulation.panel.value).toBe('variables')
+
+    setEnabled(false)
+    expect(simulation.hasVariables.value).toBe(false)
+    expect(simulation.panel.value).toBeNull()
+    setEnabled(true)
+    expect(simulation.hasVariables.value).toBe(true)
+  })
+
+  it('shows the variables in a box and again after the package hides them on a restart', () => {
+    const { simulation, fire, panel } = fakePluginWithData()
+    simulation.toggle()
+    simulation.togglePanel('variables')
+    const box = document.createElement('div')
+
+    simulation.showVariablesIn(box)
+    expect(box.querySelector('.bds-host')).not.toBeNull()
+    expect(panel().hidden).toBe(false)
+
+    fire('tokenSimulation.toggleMode', { active: false })
+    expect(panel().hidden).toBe(true)
+    fire('tokenSimulation.toggleMode', { active: true })
+    expect(panel().hidden).toBe(false)
+
+    simulation.hideVariables()
+    expect(box.querySelector('.bds-host')).toBeNull()
+    expect(panel().hidden).toBe(true)
+  })
+
+  it('closes the variables on "No data", which restarts the simulation, and the box gives the panel back', () => {
+    const { simulation, setEnabled, canvasContainer, panel } = fakePluginWithData()
+    simulation.toggle()
+    simulation.togglePanel('variables')
+    simulation.showVariablesIn(document.createElement('div'))
+
+    setEnabled(false)
+    expect(simulation.active.value).toBe(true)
+    expect(simulation.panel.value).toBeNull()
+    simulation.hideVariables()
+
+    expect(canvasContainer.querySelector(':scope > .bds-host')).not.toBeNull()
+    expect(panel().hidden).toBe(true)
+  })
+
+  it('leaves the new viewer\'s variables alone when the old one detaches late', () => {
+    const first = fakePluginWithData()
+    const second = fakePluginWithData()
+    const { simulation } = first
+    simulation.attach(second.service)
+    simulation.toggle()
+    simulation.togglePanel('variables')
+    simulation.showVariablesIn(document.createElement('div'))
+
+    simulation.detach(first.service)
+
+    expect(simulation.panel.value).toBe('variables')
+    expect(second.panel().hidden).toBe(false)
+  })
+
+  it('closes the variables and puts the package\'s panel back on detach', () => {
+    const { simulation, service, canvasContainer, panel } = fakePluginWithData()
+    simulation.toggle()
+    simulation.togglePanel('variables')
+    simulation.showVariablesIn(document.createElement('div'))
+
+    simulation.detach(service)
+
+    expect(simulation.panel.value).toBeNull()
+    expect(simulation.hasVariables.value).toBe(false)
+    expect(canvasContainer.querySelector(':scope > .bds-host')).not.toBeNull()
+    expect(panel().hidden).toBe(true)
+  })
+
+  it('toggles the log with L while it runs, before the plugin\'s own keys, and lets go of the key on detach', () => {
+    const keyboard = fakeKeyboard()
+    const { simulation, service } = fakePlugin([], { keyboard })
+    expect(keyboard.addListener).toHaveBeenCalledWith(10001, expect.any(Function))
+
+    keyboard.press('l')
+    expect(simulation.panel.value).toBeNull()
+
+    simulation.toggle()
+    keyboard.pluginLog.mockClear()
+    expect(keyboard.press('L')).toBe(true)
+    expect(simulation.panel.value).toBe('log')
+    expect(keyboard.press('l', { metaKey: true })).toBe(true)
+    expect(keyboard.press('x')).toBe(false)
+    expect(simulation.panel.value).toBe('log')
+    expect(keyboard.pluginLog).not.toHaveBeenCalled()
+
+    simulation.detach(service)
+    expect(keyboard.listeners).toHaveLength(1)
   })
 })

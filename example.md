@@ -158,7 +158,7 @@ eyebrow: Bpmn-Token-Simulation
 accent: blue
 ---
 
-With `engine="zeebe"`, FEEL decides the path from the data in the pill; **Simulate**, then ▶ starts with it.
+With `engine="zeebe"`, FEEL decides the path from the data in the pill; **Simulate**, then ▶ starts with it. `{ }` shows the run's variables.
 
 <BpmnTokenSimulation bpmnFilePath="/bike-order.bpmn" engine="zeebe" scenariosFilePath="/bike-order.scenarios.json" height="300px" />
 

@@ -10,11 +10,11 @@
   --transaction-boundary-background-color: var(--dj-accent);
 }
 
-/* The token simulation's own chrome is off on tiles and in the workspace: TokenSimulationControls (Simulate, ▶/❚❚,
-   reset, speed, the log) and its frame replace the plugin's toggle, palette (with the data simulation's Variables
-   entry), speed bar, scopes, notifications, log and 4px frame. Its pads stay where they move the run on: ▶ on a start
-   event, a waiting event or task, and the gateway pads where no data decides; its pause points (a pad that changes on
-   hover) go. */
+/* The token simulation's own chrome is off on tiles and in the workspace: TokenSimulationControls (Simulate,
+   ▶/❚❚, reset, speed, the log, the data simulation's Variables) and its frame replace the plugin's toggle, palette
+   (with the data simulation's Variables entry), speed bar, scopes, notifications, log and 4px frame. Its pads stay
+   where they move the run on: ▶ on a start event, a waiting event or task, and the gateway pads where no data decides;
+   its pause points (a pad that changes on hover) go. */
 .dj-scope :is(.bts-toggle-mode, .bts-palette, .bts-set-animation-speed, .bts-scopes, .bts-notifications, .bts-log) {
   display: none !important;
 }
