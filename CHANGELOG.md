@@ -26,6 +26,13 @@
 
 * deploy live demo to GitHub Pages ([#27](https://github.com/emaarco/slidev-addon-bpmn/issues/27)) ([31b93b5](https://github.com/emaarco/slidev-addon-bpmn/commit/31b93b5a2af1899027dff55001e8b58e93099156))
 
+## [2.19.1](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.19.0...v2.19.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* fit a decision table's last rule on its tile and keep the DRD clear of its name box ([#263](https://github.com/emaarco/slidev-addon-diagram-js/issues/263)) ([66cfe98](https://github.com/emaarco/slidev-addon-diagram-js/commit/66cfe98365f509a706391887d0b40036f3234c39))
+
 ## [2.19.0](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.18.0...v2.19.0) (2026-12-07)
 
 
