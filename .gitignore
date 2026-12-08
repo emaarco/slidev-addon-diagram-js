@@ -12,3 +12,6 @@ dist/
 
 # Playwright MCP session output
 .playwright-mcp/
+
+# Output of npm run export / screenshot
+slides-export*

@@ -8,75 +8,33 @@ This is a Slidev addon that displays diagram-js based models in presentations: B
 
 ## Development Commands
 
-```bash
-# Run the example deck through portless for a stable, git-worktree-aware .localhost URL.
-# One-time per machine: `npx portless service install` (needs sudo).
-npm run dev
-
-# Run the dev server directly, without portless (plain port, no stable URL)
-npm run dev:app
-
-# Build the example presentation
-npm run build
-
-# Export presentation to PDF
-npm run export
-
-# Export presentation to PNG screenshots
-npm run screenshot
-
-# Run the unit tests (vitest + jsdom)
-npm test
-
-# Lint the code (oxlint: correctness rules + the class-first rules below)
-npm run lint
-
-# Lint the module graph (layering + modeler isolation + utils leaves + no-circular rules)
-npm run lint:deps
-
-# Find unused files, exports and dependencies (knip)
-npm run knip
-
-# Lint the demo BPMN models (bpmnlint + @miragon/bpmnlint-plugin-rules, strict)
-npm run lint:bpmn
-
-# Check the example deck against the Miragon slide template (@miragon/slidev-validator): source rules only
-npm run verify:source
-
-# ... plus the rendered rules in Chromium (starts `slidev example.md` on port 3131; `-- --pages 4-6` for some slides)
-npm run verify
-```
+Every command (dev server, builds, export, tests, linters) and the one-time setup are in
+[CONTRIBUTING.md](./CONTRIBUTING.md#commands), the only place for them.
 
 ## Code Hygiene
 
-Five static-analysis gates run in the `Build` CI workflow (`.github/workflows/build.yml`):
+Four static-analysis gates run in the `Build` CI workflow (`.github/workflows/build.yml`), next to the tests and the demo
+build:
 
 - **`lint`** (oxlint, config in `.oxlintrc.json`) — correctness rules, `max-classes-per-file: 1`, and
   `architecture/no-top-level-functions` (`tools/oxlint/architecture-plugin.mjs`).
 - **`lint:deps`** (dependency-cruiser) — enforces the module boundaries in `.dependency-cruiser.cjs`.
 - **`knip`** (config in `knip.ts`) — flags unused files, exports and dependencies.
-  Entry points are `setup/main.ts` (Slidev auto-loads it to register the components)
-  and `components/**/*.vue` (the published surface external decks import). `@slidev/client`
-  and `@slidev/types` come from the `@slidev/cli` peer dependency, so they're listed under
-  `ignoreDependencies` (as is `@miragon/bpmnlint-plugin-rules`, which only `.bpmnlintrc` names).
-  `@miragon/slidev-toolkit` (the theme) and `@slidev/parser` count as used: both are peers of the validator.
-- **`lint:bpmn`** (bpmnlint) — the demo models in `public/` against `bpmnlint:recommended`,
+  The entry point is `components/**/*.vue` (the published surface external decks import). `@slidev/client`
+  comes from the `@slidev/cli` peer dependency, so it is listed under `ignoreDependencies` (as are
+  `@miragon/bpmnlint-plugin-rules`, which only `.bpmnlintrc` names, and `@slidev/theme-default`, which only the demo
+  deck's frontmatter names).
+- **`lint:bpmn`** (bpmnlint) — the demo models in `demo/public/` against `bpmnlint:recommended`,
   `@miragon/rules/strict` and the engine's `camunda-compat` layer: Zeebe models with `.bpmnlintrc`,
   Camunda 7 models with `.bpmnlintrc.camunda7.json` (one config cannot load both moddle extensions).
-  The script names each model, so a new `.bpmn` in `public/` goes into `lint:bpmn` under its engine.
+  The script names each model, so a new `.bpmn` in `demo/public/` goes into `lint:bpmn` under its engine.
   `no-inclusive-gateway` is off: the bike order needs one to show the data simulation's OR join.
   Change models with the bpmn CLI (`npx -y @miragon/bpmn-cli`), not by hand; renaming an element
   also renames it in the `*.scenarios.json` next to the model (task results are keyed by element id).
-- **`verify:source`** (`@miragon/slidev-validator`, default config: `recommended`) — the example deck against the
-  Miragon slide template: sanctioned layouts, no raw HTML (only components, so `setup/` registers the deck's own
-  `DarkModeToggle` and `DarkBackdrop`), no em-dashes or emoji, single-line headings. Both scripts pass
-  `--entry example.md`. The rendered rules (`element-overflow`, `overlay-safe-area`, `heading-black`, `card-white`,
-  `window-size-independent`) run as `npm run verify` in the `verify-deck` job: the validator starts `slidev example.md`
-  on port 3131 (or reuses a server already answering there, even another worktree's: stop it or pass `-- --port N`;
-  the validator's own server can outlive the run) and measures every slide fully revealed in a 990x557
-  window; `window-size-independent` compares it with a 1920x1200 one, so nothing on a slide may size itself from the
-  window (viewport units, window media queries). Fit a slide rather than lower a rule: shorter cells, a smaller
-  `height`, detail in the speaker notes.
+
+Its `build-packed` job runs **`build:packed`** (`tools/build-packed.mjs`): it packs the addon, installs the tarball into a
+copy of `demo/` that names `slidev-addon-diagram-js` instead of `'@/..'` and builds it, so a file missing from `files`
+fails it, as a broken `vite.config.ts` import does.
 
 **Classes first, helpers in `utils/`.** Behaviour in `.ts` files lives in classes, one per file,
 named like the file. Stateless helper functions live in a `utils/` folder of their layer
@@ -160,14 +118,13 @@ src/                    all other production code, published with the package
       WorkspaceToasts.vue       the toasts bottom centre; WorkspaceDialog.vue the dialog (Esc, focus trap)
       WorkspaceIcon.vue         a Lucide icon at stroke 2.5
     server/                   Node only: the Vite plugin `vite.config.ts` registers (DiagramSaveEndpoint, PublicDiagramFiles)
-setup/main.ts           demo deck only (Slidev auto-loads <deck root>/setup/): registers the BPMN components and the
-                        deck's DarkModeToggle / DarkBackdrop (setup/*.vue), which stand in for raw HTML
+demo/                   the demo deck (`slides.md`, Slidev's default theme, its own type in `style.css`) and its models (`public/`)
 tools/oxlint/           the architecture lint rule
+tools/build-packed.mjs  `npm run build:packed`: the demo deck against the packed addon
 tests/                  mirrors components/ and src/
 ```
 
-Only `components/` and `src/` ship; `setup/` is a Slidev convention of the demo deck, like
-`example.md` and `public/`.
+Only `components/` and `src/` ship (with `vite.config.ts`); `demo/` does not.
 
 The vue components have to live under `components/`: Slidev only registers components from
 `<root>/components` (subfolders included, by filename). Nothing but components may live there,
@@ -331,7 +288,7 @@ and `components/wardley-maps/`.
   current click to the registered total when the slide mounts, before the file has loaded, so a click count found
   after the import breaks deep links and the export with clicks (it showed only the overview). The camera animates
   only for `$renderContext` `slide`/`presenter` outside print mode and without `prefers-reduced-motion`; otherwise it
-  jumps, so an export shows each shot. The demo model is `public/bike-order-groups.bpmn`, a copy of the bike order with
+  jumps, so an export shows each shot. The demo model is `demo/public/bike-order-groups.bpmn`, a copy of the bike order with
   groups, so the other bike-order slides draw none.
 - **`BpmnModeler.vue`** — `DiagramModeler` with `BpmnModelerNotation`. `engine` (`"zeebe"` |
   `"camunda7"`) mounts the properties panel; the engine wiring lives in `src/bpmn/engines/`
@@ -377,10 +334,9 @@ and `components/wardley-maps/`.
   the head row stays on top and `.tjs-table-container` scrolls, so the bpmn.io mark keeps its corner and dmn-js'
   menus and editors stay at their cell. In the workspace the zoom panel scales the table from 100 % (Fit: back to
   100 %; the outline opening keeps the zoom and moves the table right of it). `decisionTable.css` keeps a deck's table
-  margin off `.tjs-table` (the toolkit gives every table one); the example deck's `style.css` keeps the rest of the
-  toolkit's table card off.
+  margin off `.tjs-table` (a theme may give every table one, as `@miragon/slidev-toolkit` does).
 - **`DmnSimulate.vue`** — `DmnTable` with the simulation switched on from the start (`DecisionSimulation.pair(true)`).
-  One demo slide per hit policy lives in the appendix of `example.md` (`public/hit-policies/*.dmn`).
+  One demo slide per hit policy lives in the appendix of `demo/slides.md` (`demo/public/hit-policies/*.dmn`).
 - **`DmnModeler.vue`** — `DiagramModeler` with `DmnModelerNotation`: live DRD preview
   (`DrdLiveViewer`, never enlarged past native size, fitted above the bottom row; without dmn-js' name box of the
   definitions, which covered a small graph, like a BPMN tile and the static `DmnDrd`) and a `dmn-js/lib/Modeler` in the
@@ -391,7 +347,7 @@ and `components/wardley-maps/`.
   it starts from a blank DMN. The workspace opens on the DRD (a file without DMNDI on its first table) and drills into
   a decision with dmn-js' icon or the outline (which then lists the table's rules first); the back arrow returns with
   the decision selected. All three DMN tiles pass `workspaceClass` `dmn-theme-dark`, so a dark window draws its
-  tables dark too. `public/dinner.dmn` shows a DRD with a required decision.
+  tables dark too. `demo/public/dinner.dmn` shows a DRD with a required decision.
 - **The simulation** is [`@emaarco/dmn-js-simulation`](https://github.com/emaarco/dmn-js-simulation)'s, UI included:
   its modules `DmnSimulationModule.decisionTable` / `.decisionRequirementsDiagram` in each dmn-js (the tile's
   `DecisionTableViewer` / `DrdLiveViewer`, the workspace's modeler under both keys, the DRD's after the engine's
@@ -535,7 +491,7 @@ implementing `StaticNotation` and `ModelerNotation`.
   teleported to `<body>`); `@miragon/slidev-toolkit` >= 2.9 does it for Miragon and turns the card off inside its
   `DiagramFrame` and `window` layout.
   `tests/src/shared/ui/diagramRoles.test.ts` keeps brand tokens, the brand font and brand hex out of the components.
-  Add a role only together with its first user. Public docs: `components/README.md#frame-and-accent`.
+  Add a role only together with its first user. Public docs: `docs/interactive.md#frame-and-accent`.
 - The `engine` props are typed per modeler as the keys of its registry (`bpmnEngines`:
   `'zeebe' | 'camunda7'`, `dmnEngines`: `'camunda'`).
 
@@ -550,13 +506,23 @@ The npm package includes only:
 - `src/` directory (`shared/` — including the Node-only `server/` that `vite.config.ts` imports — plus one folder per modeler with its notation classes, `engines/*`, `utils/*` and the `bpmn.css` / `dmn.css` stylesheets)
 - `vite.config.ts` (required Vite configuration)
 
-Everything else (`example.md`, `public/`, `docs/`, `setup/`, `tests/`, `tools/`) is excluded via the `files` field in package.json.
+Everything else (`demo/`, `docs/`, `tests/`, `tools/`) is excluded via the `files` field in package.json; `npm run build:packed`
+builds the demo deck against exactly that package.
 
 ## Testing
 
-`npm test` runs the vitest suites under `tests/`. Use `example.md` as the manual test deck — it demonstrates every component with sample diagrams (`public/newsletter.bpmn`, `public/example.dmn`, `public/hit-policies/*.dmn`, `public/dinner.dmn` (a required decision), `public/online-shop.tt`, `public/tea-shop.owm`, `public/order-checkout.storm`).
-
-The toolkit theme has `bpmn` and `dmn` layouts. Without `diagram:`, `bpmn` frames the slide's own addon component and takes a `::caption::`: the Team Topologies, Wardley Maps and Event Storming slides use it. A `theme="dark"` diagram on the light deck sits in the deck's `<DarkBackdrop>`.
+`npm test` runs the vitest suites under `tests/`. `demo/slides.md` is the manual test deck: every component on Slidev's
+default theme, without `setup/`; its `style.css` sets only type and layout (Geist via the `fonts:` frontmatter, an eyebrow
+`######` over each title, centred cover, chapter and closing slides) and no `--diagram-js-*` variable, so it shows the
+addon's defaults (what a theme would
+mask shows here). It loads the addon with `addons: ['@/..']` (the repository root, its `components/` and
+`vite.config.ts`), like a deck that installed it. Its models are in `demo/public/` (`newsletter.bpmn`, `bike-order.bpmn`
+with its scenarios, `loan-approval.bpmn`, `example.dmn`, `hit-policies/*.dmn`, `dinner.dmn` (a required decision),
+`online-shop.tt`, `tea-shop.owm`, `order-checkout.storm`); the save endpoint writes there in `slidev dev`. A slide shows
+a feature (one component, or a static and an interactive one side by side) with one sentence and links its section in
+`docs/`: props live only in `docs/`. A `theme="dark"` diagram
+on a light slide sits in a dark `<div>` (UnoCSS classes). The Miragon look (toolkit layouts, `DiagramFrame`, the
+validator) is shown and checked in Miragon/brand-toolbox (`kits/slidev/deck`, chapter `04-diagrams`).
 
 ## Development Process
 - When working with this repository, always use semantic commit-messages (e.g. feat: add bpmn component)
@@ -568,7 +534,7 @@ Releases are automated by the single `release-please.yml` workflow, built on
 commits on `main` (`feat:`, `fix:`, `feat!:`) — release-please opens a
 `chore(main): release X.Y.Z` PR with the version bump and `CHANGELOG.md` diff. Merging that
 PR tags the commit and publishes a GitHub Release; the same workflow then runs its gated
-`publish` job (`npm publish --provenance`) and `deploy-pages` job (publish the example to
+`publish` job (`npm publish --provenance`) and `deploy-pages` job (publish the demo deck to
 GitHub Pages). The workflow exposes a `dry_run` input via `workflow_dispatch` that runs a
 `publish-dry-run` job (`npm publish --dry-run`) without creating a release or publishing.
 

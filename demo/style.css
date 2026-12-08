@@ -1,0 +1,73 @@
+/*
+ * The demo deck's own typography and layout, on top of Slidev's default theme. It sets no --diagram-js-* variable:
+ * every diagram shows the addon's defaults.
+ */
+
+.slidev-layout {
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+.slidev-layout h1 {
+  font-size: 2.1rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  margin-bottom: 0.5rem;
+}
+
+.slidev-layout h1 + p {
+  margin-top: 0;
+  margin-bottom: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.55;
+  opacity: 0.6;
+}
+
+/* The eyebrow above a title: the notation or chapter. */
+.slidev-layout h6 {
+  margin-bottom: 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+}
+
+.slidev-layout a {
+  border-bottom: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  transition: text-decoration-color 0.15s;
+}
+
+.slidev-layout a:hover {
+  text-decoration-color: currentColor;
+}
+
+.slidev-layout :not(pre) > code {
+  padding: 0.1em 0.35em;
+  font-size: 0.88em;
+  border-radius: 5px;
+}
+
+/* Cover and chapter slides: centred, a large title over a quiet line. */
+.slidev-layout.cover,
+.slidev-layout.section {
+  text-align: center;
+}
+
+.slidev-layout.cover h1,
+.slidev-layout.section h1 {
+  font-size: 3.4rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  margin-bottom: 1rem;
+}
+
+.slidev-layout.cover h1 + p,
+.slidev-layout.section h1 + p {
+  max-width: 34rem;
+  margin-inline: auto;
+  font-size: 1.1rem;
+}

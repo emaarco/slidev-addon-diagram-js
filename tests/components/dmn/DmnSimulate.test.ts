@@ -15,7 +15,7 @@ import DmnSimulate from '../../../components/dmn/DmnSimulate.vue'
 
 // dmn-js renders the tables (tile: its Viewer, workspace: its Modeler) and @emaarco/dmn-js-simulation their simulation;
 // a file without a diagram (DMNDI) opens on its table, which jsdom can render (a DRD needs SVG measuring).
-const exampleXml = readFileSync(resolve(process.cwd(), 'public/example.dmn'), 'utf-8').replace(/<dmndi:DMNDI>[\s\S]*<\/dmndi:DMNDI>/, '')
+const exampleXml = readFileSync(resolve(process.cwd(), 'demo/public/example.dmn'), 'utf-8').replace(/<dmndi:DMNDI>[\s\S]*<\/dmndi:DMNDI>/, '')
 // The library evaluates once the input pauses (150 ms).
 const INPUT_PAUSE_MS = 200
 
