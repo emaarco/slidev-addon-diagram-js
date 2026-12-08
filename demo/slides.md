@@ -1,22 +1,30 @@
 ---
 theme: default
 title: slidev-addon-diagram-js
-info: The components of slidev-addon-diagram-js on Slidev's default theme, without any styling of the deck's own.
+info: The components of slidev-addon-diagram-js on Slidev's default theme, with the addon's own defaults.
 addons:
   - '@/..'
 transition: slide-up
+fonts:
+  sans: Geist
+  mono: Geist Mono
+  weights: '300,400,500,600'
 layout: cover
 ---
 
+###### slidev-addon-diagram-js
+
 # Diagrams in Slidev
 
-Your model files, rendered on the slide. This deck uses Slidev's default theme and no styles of its own: what you see is the addon's look out of the box.
+Your model files, rendered on the slide. This deck sets only its own type on Slidev's default theme: every diagram shows the addon's look out of the box.
 
 <!--
 The deck loads the addon from the repository root (`addons: ['@/..']`), the way a deck loads it from npm.
 -->
 
 ---
+
+###### Overview
 
 # One addon, five notations
 
@@ -25,6 +33,8 @@ BPMN, DMN, Team Topologies, Wardley Maps and Event Storming: each has a static v
 Every component and its props: [the components table](https://github.com/emaarco/slidev-addon-diagram-js#-supported-notations). What all interactive tiles share (Open, Save, the card and the accent): [Interactive components](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/interactive.md).
 
 ---
+
+###### Overview
 
 # Follows the deck's dark mode
 
@@ -39,11 +49,15 @@ Without a [`theme`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main
 layout: section
 ---
 
+###### Processes
+
 # BPMN
 
 A static diagram, a token or path simulation, a walk-through, or a live modeler for your processes.
 
 ---
+
+###### BPMN
 
 # Static BPMN diagram
 
@@ -53,6 +67,8 @@ A static SVG, sharp in PDF and PNG exports. [`<Bpmn>`](https://github.com/emaarc
 
 ---
 
+###### BPMN
+
 # Token simulation
 
 **Simulate**, then play on the start event. [`<BpmnTokenSimulation>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/bpmn.md#bpmntokensimulation--token-simulation)
@@ -60,6 +76,8 @@ A static SVG, sharp in PDF and PNG exports. [`<Bpmn>`](https://github.com/emaarc
 <BpmnTokenSimulation bpmnFilePath="/newsletter.bpmn" height="325px" />
 
 ---
+
+###### BPMN
 
 # Data simulation (Zeebe)
 
@@ -69,6 +87,8 @@ With `engine="zeebe"` and a scenario file, FEEL decides the path from the data i
 
 ---
 
+###### BPMN
+
 # Data simulation (Camunda 7)
 
 With `engine="camunda7"`, the scenario mocks the score and JUEL picks the flow. [`<BpmnTokenSimulation>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/bpmn.md#bpmntokensimulation--token-simulation)
@@ -76,6 +96,8 @@ With `engine="camunda7"`, the scenario mocks the score and JUEL picks the flow. 
 <BpmnTokenSimulation bpmnFilePath="/loan-approval.bpmn" engine="camunda7" scenariosFilePath="/loan-approval.scenarios.json" height="290px" />
 
 ---
+
+###### BPMN
 
 # Path simulation
 
@@ -85,6 +107,8 @@ Move the order total in the data pill: the gateways decide at once, no token nee
 
 ---
 
+###### BPMN
+
 # Path simulation on clicks
 
 With `steps`, each click changes the data: a large order, then extras. [`<BpmnPathSimulation>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/bpmn.md#bpmnpathsimulation--path-simulation)
@@ -92,6 +116,8 @@ With `steps`, each click changes the data: a large order, then extras. [`<BpmnPa
 <BpmnPathSimulation bpmnFilePath="/bike-order.bpmn" :variables="{ orderTotal: 1290, creditworthy: true, approved: true, insurance: false, accessories: [] }" :steps="[{ orderTotal: 6800 }, { insurance: true, accessories: ['lock'] }]" controls="none" height="290px" />
 
 ---
+
+###### BPMN
 
 # Path simulation (Camunda 7)
 
@@ -101,6 +127,8 @@ With `steps`, each click changes the data: a large order, then extras. [`<BpmnPa
 
 ---
 
+###### BPMN
+
 # Walk through a process
 
 Each click zooms to a `bpmn:Group`, which only frames the shot and stays hidden. [`<BpmnExplore>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/bpmn.md#bpmnexplore--walk-through-a-process)
@@ -108,6 +136,8 @@ Each click zooms to a `bpmn:Group`, which only frames the shot and stays hidden.
 <BpmnExplore bpmnFilePath="/bike-order-groups.bpmn" :steps="['Credit check', 'Manual review', 'Extras', 'all']" height="300px" />
 
 ---
+
+###### BPMN
 
 # Live BPMN modeler
 
@@ -117,6 +147,8 @@ Each click zooms to a `bpmn:Group`, which only frames the shot and stays hidden.
 
 ---
 
+###### BPMN
+
 # Edit the model, watch the path
 
 With `pathSimulation`, **Open** it, switch to **Path**, change a condition, and the path follows. [`<BpmnModeler>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/bpmn.md#bpmnmodeler--live-modeler)
@@ -124,6 +156,8 @@ With `pathSimulation`, **Open** it, switch to **Path**, change a condition, and 
 <BpmnModeler bpmnFilePath="/bike-order.bpmn" engine="zeebe" pathSimulation scenariosFilePath="/bike-order.scenarios.json" :controls="['orderTotal', 'creditworthy']" :ranges="{ orderTotal: { max: 8000, step: 100 } }" height="290px" />
 
 ---
+
+###### BPMN
 
 # Dark theme
 
@@ -136,6 +170,8 @@ With `pathSimulation`, **Open** it, switch to **Path**, change a condition, and 
 
 ---
 
+###### BPMN
+
 # Without a frame
 
 Every interactive tile draws a quiet card of its own; `frame="none"` drops it and fits the tile to the diagram. [Frame and accent](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/interactive.md#frame-and-accent)
@@ -143,6 +179,8 @@ Every interactive tile draws a quiet card of its own; `frame="none"` drops it an
 <BpmnModeler bpmnFilePath="/newsletter.bpmn" height="280px" frame="none" />
 
 ---
+
+###### BPMN
 
 # Save
 
@@ -154,11 +192,15 @@ With `save`, Save in the workspace writes the tile's file into `public/` (in `sl
 layout: section
 ---
 
+###### Decisions
+
 # DMN
 
 A requirement diagram, a decision table, a live simulation, or a modeler for your decisions.
 
 ---
+
+###### DMN
 
 # Static requirement diagram
 
@@ -168,6 +210,8 @@ The DRD as a static SVG, sharp in PDF and PNG exports. [`<DmnDrd>`](https://gith
 
 ---
 
+###### DMN
+
 # Decision table
 
 Every rule, row by row; **Simulate** bottom-left tries it out. [`<DmnTable>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/dmn.md#dmntable--decision-table)
@@ -175,6 +219,8 @@ Every rule, row by row; **Simulate** bottom-left tries it out. [`<DmnTable>`](ht
 <DmnTable dmnFilePath="/example.dmn" height="290px" fontSize="10px" />
 
 ---
+
+###### DMN
 
 # Live decision simulation
 
@@ -184,6 +230,8 @@ Pick the inputs next to **Stop** and the matching rule lights up; **Open** it to
 
 ---
 
+###### DMN
+
 # Decisions that build on each other
 
 Beverages needs Dish. **Simulate** the diagram: each decision that fires shows its answer. [`<DmnModeler>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/dmn.md#dmnmodeler--live-modeler)
@@ -192,6 +240,8 @@ Beverages needs Dish. **Simulate** the diagram: each decision that fires shows i
 
 ---
 
+###### DMN
+
 # Live DMN modeler
 
 **Open** it to edit the decisions with the Camunda properties panel. [`<DmnModeler>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/dmn.md#dmnmodeler--live-modeler)
@@ -199,6 +249,8 @@ Beverages needs Dish. **Simulate** the diagram: each decision that fires shows i
 <DmnModeler dmnFilePath="/example.dmn" engine="camunda" height="300px" />
 
 ---
+
+###### DMN
 
 # Dark theme: requirement diagrams
 
@@ -210,6 +262,8 @@ With `theme="dark"`, the DRD turns light on dark, and so do the workspace behind
 </div>
 
 ---
+
+###### DMN
 
 # Dark theme: decision tables
 
@@ -223,11 +277,15 @@ With `theme="dark"`, the DRD turns light on dark, and so do the workspace behind
 layout: section
 ---
 
+###### Teams
+
 # Team Topologies
 
 A static diagram or a live modeler for your teams and how they interact.
 
 ---
+
+###### Team Topologies
 
 # Static Team Topologies diagram
 
@@ -237,6 +295,8 @@ A static SVG, sharp in PDF and PNG exports. [`<TeamTopologies>`](https://github.
 
 ---
 
+###### Team Topologies
+
 # Live Team Topologies modeler
 
 **Open** it to edit the teams; the preview picks up your changes on Done. [`<TeamTopologiesModeler>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/team-topologies.md#teamtopologiesmodeler--live-modeler)
@@ -244,6 +304,8 @@ A static SVG, sharp in PDF and PNG exports. [`<TeamTopologies>`](https://github.
 <TeamTopologiesModeler teamTopologiesFilePath="/online-shop.tt" height="300px" />
 
 ---
+
+###### Team Topologies
 
 # Dark theme
 
@@ -258,11 +320,15 @@ With `theme="dark"`, text, lines and grid turn light, and so does the workspace;
 layout: section
 ---
 
+###### Strategy
+
 # Wardley Maps
 
 A static map, a walk along its value chain, or a live modeler.
 
 ---
+
+###### Wardley Maps
 
 # Static Wardley Map
 
@@ -271,6 +337,8 @@ A static SVG from OWM text, sharp in PDF and PNG exports. [`<WardleyMap>`](https
 <WardleyMap wardleyMapFilePath="/tea-shop.owm" height="300px" />
 
 ---
+
+###### Wardley Maps
 
 # Walk through a Wardley Map
 
@@ -284,6 +352,8 @@ Each click reveals one step of the value chain; what it adds is outlined. [`<War
 
 ---
 
+###### Wardley Maps
+
 # Live Wardley Map modeler
 
 **Open** it to edit the map; the preview picks up your changes on Done. [`<WardleyMapModeler>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/wardley-maps.md#wardleymapmodeler--live-modeler)
@@ -291,6 +361,8 @@ Each click reveals one step of the value chain; what it adds is outlined. [`<War
 <WardleyMapModeler wardleyMapFilePath="/tea-shop.owm" height="300px" />
 
 ---
+
+###### Wardley Maps
 
 # Dark theme
 
@@ -305,11 +377,15 @@ With `theme="dark"`, text, lines and grid turn light, and so does the workspace;
 layout: section
 ---
 
+###### Domains
+
 # Event Storming
 
 A static board or a live modeler for the events, commands and policies of your domain.
 
 ---
+
+###### Event Storming
 
 # Static Event Storming board
 
@@ -319,6 +395,8 @@ A static SVG, sharp in PDF and PNG exports. [`<EventStorming>`](https://github.c
 
 ---
 
+###### Event Storming
+
 # Without type captions
 
 With `:typeCaptions="false"` the stickies show only their text; the colour already tells the type. [`<EventStorming>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/event-storming.md#eventstorming--static-viewer)
@@ -327,6 +405,8 @@ With `:typeCaptions="false"` the stickies show only their text; the colour alrea
 
 ---
 
+###### Event Storming
+
 # Live Event Storming modeler
 
 **Open** it to edit the board; the preview picks up your changes on Done. [`<EventStormingModeler>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/event-storming.md#eventstormingmodeler--live-modeler)
@@ -334,6 +414,8 @@ With `:typeCaptions="false"` the stickies show only their text; the colour alrea
 <EventStormingModeler eventStormingFilePath="/order-checkout.storm" height="300px" />
 
 ---
+
+###### Event Storming
 
 # Dark theme
 
@@ -348,11 +430,15 @@ With `theme="dark"`, text, lines and grid turn light, and so does the workspace;
 layout: section
 ---
 
+###### Appendix
+
 # Appendix: DMN hit policies
 
 How does a table decide which rule wins when several match? `<DmnSimulate>` implements the full DMN set.
 
 ---
+
+###### Hit policy
 
 # UNIQUE
 
@@ -362,6 +448,8 @@ At most one rule may match. The ranges never overlap, so a Spend of 3000 picks e
 
 ---
 
+###### Hit policy
+
 # FIRST
 
 Rules overlap and the first match wins. An OrderTotal of 600 matches all three, but only 20 percent fires.
@@ -369,6 +457,8 @@ Rules overlap and the first match wins. An OrderTotal of 600 matches all three, 
 <DmnSimulate dmnFilePath="/hit-policies/first.dmn" height="260px" fontSize="10px" />
 
 ---
+
+###### Hit policy
 
 # PRIORITY
 
@@ -378,6 +468,8 @@ The highest-priority output wins. A Score of 550 matches all three, yet Decline 
 
 ---
 
+###### Hit policy
+
 # ANY
 
 Several rules may match, as long as they agree. An Age of 25 matches both, and both say Granted.
@@ -385,6 +477,8 @@ Several rules may match, as long as they agree. An Age of 25 matches both, and b
 <DmnSimulate dmnFilePath="/hit-policies/any.dmn" height="260px" fontSize="10px" />
 
 ---
+
+###### Hit policy
 
 # COLLECT
 
@@ -394,6 +488,8 @@ Gather all matching outputs as a list. A Cart of 250 collects every applicable p
 
 ---
 
+###### Hit policy
+
 # COLLECT with SUM
 
 An aggregation collapses the matches into one number. A Cart of 250 sums the loyalty points to 35.
@@ -401,6 +497,8 @@ An aggregation collapses the matches into one number. A Cart of 250 sums the loy
 <DmnSimulate dmnFilePath="/hit-policies/collect-sum.dmn" height="260px" fontSize="10px" />
 
 ---
+
+###### Hit policy
 
 # RULE ORDER
 
@@ -410,6 +508,8 @@ Like COLLECT, but the list keeps the table order. A Temp of 40 returns Heat, the
 
 ---
 
+###### Hit policy
+
 # OUTPUT ORDER
 
 All matches, sorted by output priority. A Temp of 40 flips to Extreme Heat, then Heat.
@@ -417,12 +517,18 @@ All matches, sorted by output priority. A Temp of 40 flips to Extreme Heat, then
 <DmnSimulate dmnFilePath="/hit-policies/output-order.dmn" height="260px" fontSize="10px" />
 
 ---
-layout: image-left
-image: /marco.png
+layout: center
+class: text-center
 ---
+
+<div class="w-36 h-36 mx-auto mb-6 rounded-full overflow-hidden">
+  <img src="/marco.png" alt="Marco Schäck" class="w-full h-full object-cover scale-200 origin-[50%_32%]" />
+</div>
+
+###### The developer behind it
 
 # Marco Schäck
 
-Open-source engineer building solutions around BPMN, DMN and process automation, as **emaarco**.
+<p class="max-w-md mx-auto">Open-source engineer building solutions around BPMN, DMN and process automation, as <b>emaarco</b>.</p>
 
 [LinkedIn](https://linkedin.com/in/schaeckm) · [Medium](https://medium.com/@emaarco) · [GitHub](https://github.com/emaarco)

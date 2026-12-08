@@ -12,7 +12,7 @@ cd slidev-addon-diagram-js
 npm install
 ```
 
-The demo deck (`demo/slides.md`) shows every component and is the manual test deck. It runs on Slidev's default theme with no styles of its own, so it shows what a user's deck gets out of the box, and it loads the addon through `addons: ['@/..']` (the repository root), the way a user's deck loads it from npm. The demo models live in `demo/public/`. The Miragon look is shown and checked in [Miragon/brand-toolbox](https://github.com/Miragon/brand-toolbox) (`kits/slidev/deck`, chapter `04-diagrams`), which uses the addon under `@miragon/slidev-toolkit`.
+The demo deck (`demo/slides.md`) shows every component and is the manual test deck. It runs on Slidev's default theme with only its own type and layout (`demo/style.css`: Geist, headings, centred cover and chapter slides) and sets no `--diagram-js-*` variable, so every diagram shows what a user's deck gets out of the box, and it loads the addon through `addons: ['@/..']` (the repository root), the way a user's deck loads it from npm. The demo models live in `demo/public/`. The Miragon look is shown and checked in [Miragon/brand-toolbox](https://github.com/Miragon/brand-toolbox) (`kits/slidev/deck`, chapter `04-diagrams`), which uses the addon under `@miragon/slidev-toolkit`.
 
 The dev server runs behind [portless](https://portless.sh), a pinned devDependency, for a stable `.localhost` URL that also works per git worktree. Install its proxy once per machine (needs sudo once):
 

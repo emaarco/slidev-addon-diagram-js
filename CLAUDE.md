@@ -118,7 +118,7 @@ src/                    all other production code, published with the package
       WorkspaceToasts.vue       the toasts bottom centre; WorkspaceDialog.vue the dialog (Esc, focus trap)
       WorkspaceIcon.vue         a Lucide icon at stroke 2.5
     server/                   Node only: the Vite plugin `vite.config.ts` registers (DiagramSaveEndpoint, PublicDiagramFiles)
-demo/                   the demo deck (`slides.md`, Slidev's default theme, no styles of its own) and its models (`public/`)
+demo/                   the demo deck (`slides.md`, Slidev's default theme, its own type in `style.css`) and its models (`public/`)
 tools/oxlint/           the architecture lint rule
 tools/build-packed.mjs  `npm run build:packed`: the demo deck against the packed addon
 tests/                  mirrors components/ and src/
@@ -512,7 +512,9 @@ builds the demo deck against exactly that package.
 ## Testing
 
 `npm test` runs the vitest suites under `tests/`. `demo/slides.md` is the manual test deck: every component on Slidev's
-default theme, with no styles, `setup/` or `style.css` of its own, so it shows the addon's defaults (what a theme would
+default theme, without `setup/`; its `style.css` sets only type and layout (Geist via the `fonts:` frontmatter, an eyebrow
+`######` over each title, centred cover, chapter and closing slides) and no `--diagram-js-*` variable, so it shows the
+addon's defaults (what a theme would
 mask shows here). It loads the addon with `addons: ['@/..']` (the repository root, its `components/` and
 `vite.config.ts`), like a deck that installed it. Its models are in `demo/public/` (`newsletter.bpmn`, `bike-order.bpmn`
 with its scenarios, `loan-approval.bpmn`, `example.dmn`, `hit-policies/*.dmn`, `dinner.dmn` (a required decision),
