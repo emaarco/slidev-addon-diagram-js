@@ -1,7 +1,6 @@
 # Development files
-example.md
-example-export/
-public/
+demo/
+slides-export*
 
 # IDE and editor
 .vscode/

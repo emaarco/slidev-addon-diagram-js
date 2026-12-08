@@ -31,9 +31,9 @@ Renders BPMN diagrams as static SVG images. Perfect for PDF exports and presenta
 
 Renders interactive BPMN diagrams with token simulation capabilities. Perfect for process walkthroughs and training — step through the execution with an animated token flow.
 
-**Simulate** (bottom-left) switches the simulation on; a toolbar next to it starts a run at the start event (▶, then pause and resume), resets it, sets the speed (`½×` · `1×` · `2×`) and opens the simulation log, a panel on the right with one row per element a token enters. With data, `{ }` opens the data simulation's **Variables** in the log's place: the run's variables and issues, and Edit to change them. In the workspace `T`, Space, `R` and `L` (the log) work on the focused canvas. **Stop** switches it off and resets the run. See [The token simulation](../components/README.md#the-token-simulation).
+**Simulate** (bottom-left) switches the simulation on; a toolbar next to it starts a run at the start event (▶, then pause and resume), resets it, sets the speed (`½×` · `1×` · `2×`) and opens the simulation log, a panel on the right with one row per element a token enters. With data, `{ }` opens the data simulation's **Variables** in the log's place: the run's variables and issues, and Edit to change them. In the workspace `T`, Space, `R` and `L` (the log) work on the focused canvas. **Stop** switches it off and resets the run. See [The token simulation](./interactive.md#the-token-simulation).
 
-With an `engine` and a scenario file the token simulation runs with data, via [`@emaarco/bpmn-js-data-simulation`](https://github.com/emaarco/bpmn-js-data-simulation): the data pill next to Simulate picks the scenario and shows its values (see [The data pill](../components/README.md#the-data-pill)), ▶ starts at once with them, and the engine's conditions decide instead of a click. On **No data** the run is the plain click-through. Exclusive and inclusive gateways route by their conditions, an activity with conditional outgoing flows takes every true one (Camunda 7; Zeebe refuses such a model, so the token stops there), and a parallel or sequential multi-instance activity runs once per item of its collection, or `loopCardinality` times.
+With an `engine` and a scenario file the token simulation runs with data, via [`@emaarco/bpmn-js-data-simulation`](https://github.com/emaarco/bpmn-js-data-simulation): the data pill next to Simulate picks the scenario and shows its values (see [The data pill](./interactive.md#the-data-pill)), ▶ starts at once with them, and the engine's conditions decide instead of a click. On **No data** the run is the plain click-through. Exclusive and inclusive gateways route by their conditions, an activity with conditional outgoing flows takes every true one (Camunda 7; Zeebe refuses such a model, so the token stops there), and a parallel or sequential multi-instance activity runs once per item of its collection, or `loopCardinality` times.
 
 ```vue
 <BpmnTokenSimulation bpmnFilePath="./bike-order.bpmn" engine="zeebe" scenariosFilePath="./bike-order.scenarios.json" />
@@ -58,10 +58,10 @@ With an `engine` and a scenario file the token simulation runs with data, via [`
 | `engine` | `'zeebe' \| 'camunda7'` | — | With `scenariosFilePath`: runs the data simulation, reading FEEL (Zeebe) or the JUEL subset (Camunda 7) |
 | `scenariosFilePath` | `string` | — | With `engine`: the [scenario file](https://github.com/emaarco/bpmn-js-data-simulation/blob/main/docs/scenarios.md) the data pill starts from, including the items a multi-instance collection runs over and the task results |
 | `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws strokes and labels light on transparent fills, for dark slides. Colours set on elements in the model are kept. The workspace behind Open follows. |
-| `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it and fits the tile to the drawn diagram, so the controls sit at its corners. See [Frame and accent](../components/README.md#frame-and-accent). |
+| `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it and fits the tile to the drawn diagram, so the controls sit at its corners. See [Frame and accent](./interactive.md#frame-and-accent). |
 | `maxScale` | `number` | `2` | Cap on how far a small diagram is enlarged past its native size. Lower keeps it smaller; higher lets it fill more. |
 | `propertiesPanelOpen` | `boolean` | `false` | Shows the properties panel expanded when the modeler opens. It starts collapsed by default; the toolbar button toggles it either way. |
-| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. See [Save](../components/README.md#save). |
+| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. See [Save](./interactive.md#save). |
 
 **Open** runs the same simulation in a window over the slide, switched on, with the same controls and data pill bottom-left; **Stop** leaves the process to edit, and Done shows the edited process on the slide. `T` on the canvas switches the simulation too.
 
@@ -78,7 +78,7 @@ Shows which path a process takes for given data, without a token or an instance:
 />
 ```
 
-In the tile's bottom-left corner, the data pill holds a control for every variable the conditions read, so you change the data live: a switch for a boolean, a slider for a number (up to twice the largest number it is compared with), a text field otherwise. Up to two sit in the pill when they fit; more open from `N inputs` in a drawer over the diagram (see [The data pill](../components/README.md#the-data-pill)). Start from a scenario file instead of `variables` and the pill switches between its scenarios:
+In the tile's bottom-left corner, the data pill holds a control for every variable the conditions read, so you change the data live: a switch for a boolean, a slider for a number (up to twice the largest number it is compared with), a text field otherwise. Up to two sit in the pill when they fit; more open from `N inputs` in a drawer over the diagram (see [The data pill](./interactive.md#the-data-pill)). Start from a scenario file instead of `variables` and the pill switches between its scenarios:
 
 ```vue
 <BpmnPathSimulation bpmnFilePath="./bike-order.bpmn" scenariosFilePath="./bike-order.scenarios.json" />
@@ -113,12 +113,12 @@ Like the data simulation, the path follows conditional flows that leave an activ
 | `height` | `string` | `'400px'` | Height of the tile; the data pill sits inside it |
 | `maxScale` | `number` | `2` | Cap on how far a small diagram is enlarged past its native size |
 | `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck. `'dark'` draws the diagram for dark slides and the path in the dark tile's accent. |
-| `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it and fits the tile to the drawn diagram, so the controls sit at its corners. See [Frame and accent](../components/README.md#frame-and-accent). |
-| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. See [Save](../components/README.md#save). |
+| `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it and fits the tile to the drawn diagram, so the controls sit at its corners. See [Frame and accent](./interactive.md#frame-and-accent). |
+| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. See [Save](./interactive.md#save). |
 
 **Open** opens the BPMN modeler in a window over the slide in **Path**, with the path marked and the data pill bottom-left: edit the model and the path follows; **Model** hides the path and the pill. Done shows the edited model on the slide. `engine` only says how the conditions are read, so the window has no properties panel.
 
-The data pill takes the addon's colour variables and font, light or dark with the tile (see [Frame and accent](../components/README.md#frame-and-accent)); the path, sliders, switches and focus ring take the tile's accent. To colour only the path, set `--bds-path-taken` in the component's `style` (the tile sets it from the accent, so a value on an ancestor does not reach the path; the workspace sets it again, so there the accent decides); the fade of everything else is `--bds-path-skipped-opacity`. The `--bpmn-path-*` variables of the former control strip under the tile no longer apply.
+The data pill takes the addon's colour variables and font, light or dark with the tile (see [Frame and accent](./interactive.md#frame-and-accent)); the path, sliders, switches and focus ring take the tile's accent. To colour only the path, set `--bds-path-taken` in the component's `style` (the tile sets it from the accent, so a value on an ancestor does not reach the path; the workspace sets it again, so there the accent decides); the fade of everything else is `--bds-path-skipped-opacity`. The `--bpmn-path-*` variables of the former control strip under the tile no longer apply.
 
 ## `<BpmnExplore>` — Walk through a process
 
@@ -143,7 +143,7 @@ An element lies in a group with its centre, a sequence flow with all its waypoin
 | `height` | `string` | `'400px'` | Height of the diagram |
 | `maxScale` | `number` | `2` | Cap on how far the whole process or a group is enlarged past its native size |
 | `theme` | `'light' \| 'dark'` | the deck's mode | As for `<BpmnPathSimulation>`. |
-| `frame` | `'card' \| 'none'` | `'card'` | As for `<BpmnPathSimulation>`. See [Frame and accent](../components/README.md#frame-and-accent). |
+| `frame` | `'card' \| 'none'` | `'card'` | As for `<BpmnPathSimulation>`. See [Frame and accent](./interactive.md#frame-and-accent). |
 
 ## `<BpmnModeler>` — Live modeler
 
@@ -195,10 +195,10 @@ With `pathSimulation` the modeler marks the path the data takes, like [`<BpmnPat
 | `height` | `string` | `'500px'` | Height of the modeler container |
 | `engine` | `'zeebe' \| 'camunda7'` | — | Optional engine. Mounts a `bpmn-js-properties-panel` configured for the chosen engine. Omit for a panel-less modeler. |
 | `maxScale` | `number` | `2` | Cap on how far a small diagram is enlarged past its native size (e.g. a lone start event on a blank canvas). Lower keeps it smaller; higher lets it fill more. |
-| `tokenSimulation` | `boolean` | `false` | Adds the token simulation to preview and workspace, with **Simulate** bottom-left (see [The token simulation](../components/README.md#the-token-simulation)). With `engine` and `scenariosFilePath`, or with `pathSimulation`, it runs with the data pill's data |
+| `tokenSimulation` | `boolean` | `false` | Adds the token simulation to preview and workspace, with **Simulate** bottom-left (see [The token simulation](./interactive.md#the-token-simulation)). With `engine` and `scenariosFilePath`, or with `pathSimulation`, it runs with the data pill's data |
 | `pathSimulation` | `boolean` | `false` | Marks the path for the data in the preview and in the workspace's **Path** mode, with the data pill, and follows every edit. Takes the preview over from `tokenSimulation`. The conditions are read in the `engine`'s expression language, FEEL without one. |
 | `variables`, `scenariosFilePath`, `scenario`, `controls`, `ranges` | | | With `pathSimulation`, or `tokenSimulation` with `engine` and `scenariosFilePath`: as on [`<BpmnPathSimulation>`](#bpmnpathsimulation--path-simulation); the tile's data pill starts the token simulation too |
-| `transactionBoundaries` | `boolean` | `false` | Overlays Camunda 7 transaction boundaries as bars across the sequence flows, in the accent (see [Frame and accent](../components/README.md#frame-and-accent)), overridable via `--transaction-boundary-background-color`. Only takes effect with `engine="camunda7"`. |
+| `transactionBoundaries` | `boolean` | `false` | Overlays Camunda 7 transaction boundaries as bars across the sequence flows, in the accent (see [Frame and accent](./interactive.md#frame-and-accent)), overridable via `--transaction-boundary-background-color`. Only takes effect with `engine="camunda7"`. |
 | `theme` | `'light' \| 'dark'` | the deck's mode | Unset, the diagram follows the deck: dark while `<html>` has the `dark` class (Slidev's dark mode), light otherwise, redrawn when it switches. `'light'` or `'dark'` pins it. `'dark'` draws strokes and labels light on transparent fills, for dark slides. Colours set on elements in the model are kept. The workspace behind Open follows: window, canvas, palette, menus and properties panel. |
-| `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it and fits the tile to the drawn diagram, so the controls sit at its corners. See [Frame and accent](../components/README.md#frame-and-accent). |
-| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. In `slidev dev` Save writes the file in `public/` and Save as puts a copy into the deck or onto this computer; a built deck saves onto this computer. See [Save](../components/README.md#save). |
+| `frame` | `'card' \| 'none'` | `'card'` | `'card'` draws a quiet card in the deck's text colour; `'none'` drops it and fits the tile to the drawn diagram, so the controls sit at its corners. See [Frame and accent](./interactive.md#frame-and-accent). |
+| `save` | `boolean` | `false` | Adds **Save** and **Save as…** to the workspace behind Open. In `slidev dev` Save writes the file in `public/` and Save as puts a copy into the deck or onto this computer; a built deck saves onto this computer. See [Save](./interactive.md#save). |

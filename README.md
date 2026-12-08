@@ -19,11 +19,12 @@ A screenshot of a process is out of date the moment the model changes, and it ca
 - **Sharp in every export.** The static viewers render to SVG, so diagrams stay crisp in Slidev's PDF and PNG export.
 - **Walk the room through it.** Run tokens through a BPMN process, show which path it takes for the data the audience picks, or evaluate a DMN decision with their inputs.
 - **Edit mid-talk.** Open the model in a window over the slide, change it, and the slide shows the change until you reload the deck (or Save it with `save`).
-- **Fits your deck.** Diagrams follow Slidev's dark mode, or you pin them with `theme="light"` or `theme="dark"`. Interactive diagrams sit in a quiet card in your theme's colours and accent, in any Slidev theme; restyle it with a few CSS variables or drop it with `frame="none"` ([details](components/README.md#frame-and-accent)).
+- **Fits your deck.** Diagrams follow Slidev's dark mode, or you pin them with `theme="light"` or `theme="dark"`. Interactive diagrams sit in a quiet card in your theme's colours and accent, in any Slidev theme; restyle it with a few CSS variables or drop it with `frame="none"` ([details](docs/interactive.md#frame-and-accent)).
 
 ## 🧩 Supported notations
 
 Each notation has a static viewer for exports and a modeler for live editing; its page lists every component and prop.
+What the interactive components share (the workspace behind Open, Save, the card and its colours) is on [Interactive components](./docs/interactive.md).
 
 | Notation | File | Components | Docs |
 |---|---|---|---|
@@ -58,16 +59,16 @@ Coming from `slidev-addon-bpmn` or `slidev-addon-dmn`? This package replaces bot
 2. Add its component to a slide: `<Bpmn bpmnFilePath="/order.bpmn" height="400px" />`.
 3. Run `slidev` and the slide shows your process.
 
-The [live demo deck](https://emaarco.github.io/slidev-addon-diagram-js/) shows every component in action.
+The [live demo deck](https://emaarco.github.io/slidev-addon-diagram-js/) shows every component in action, on Slidev's default theme: what your deck gets before you style it.
 
 ## 🙋 Help and feedback
 
-- **Documentation:** every component and its props are on the notation's page, linked in the table above.
+- **Documentation:** every component and its props are on the notation's page, linked in the table above; the shared parts of the interactive components are on [Interactive components](./docs/interactive.md).
 - **Bugs and ideas:** [open an issue](https://github.com/emaarco/slidev-addon-diagram-js/issues).
 
 ## 🤝 Contributing
 
-Bug reports, ideas and pull requests are welcome. How to run the example deck, test and release the addon is in [CONTRIBUTING.md](./CONTRIBUTING.md).
+Bug reports, ideas and pull requests are welcome. How to run the demo deck, test and release the addon is in [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## 🙏 Credits
 

@@ -7,12 +7,12 @@ import { DecisionTableViewer } from '../../../src/dmn/DecisionTableViewer'
 import DmnViewer from 'dmn-js/lib/Viewer'
 import DmnSimulationModule from '@emaarco/dmn-js-simulation'
 
-const uniqueXml = readFileSync(resolve(process.cwd(), 'public/hit-policies/unique.dmn'), 'utf-8')
+const uniqueXml = readFileSync(resolve(process.cwd(), 'demo/public/hit-policies/unique.dmn'), 'utf-8')
 // Without its DRD layout: jsdom draws no SVG, and dmn-js opens a file without DMNDI on its first table.
-const dinnerTablesXml = readFileSync(resolve(process.cwd(), 'public/dinner.dmn'), 'utf-8')
+const dinnerTablesXml = readFileSync(resolve(process.cwd(), 'demo/public/dinner.dmn'), 'utf-8')
   .replace(/<dmndi:DMNDI>[\s\S]*<\/dmndi:DMNDI>/, '')
 
-// The ids of the inputs in public/dinner.dmn: the Dish table's, the Beverages table's, the DRD's input data.
+// The ids of the inputs in demo/public/dinner.dmn: the Dish table's, the Beverages table's, the DRD's input data.
 const DISH_INPUTS = ['Input_Season', 'Input_Guests']
 const BEVERAGES_INPUTS = ['Input_Dish', 'Input_Children']
 const DRD_INPUTS = ['InputData_Season', 'InputData_Guests', 'InputData_Children']
