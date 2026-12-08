@@ -340,12 +340,19 @@ describe('DecisionSimulation', () => {
   })
 
   describe('with dmn-js and the library', () => {
-    afterEach(() => document.body.replaceChildren())
+    // Destroyed after each test: a viewer left alive re-renders once the library's input pause has passed, possibly after
+    // jsdom is gone ("document is not defined").
+    const shownViewers: DecisionTableViewer[] = []
+    afterEach(() => {
+      shownViewers.splice(0).forEach(viewer => viewer.destroy())
+      document.body.replaceChildren()
+    })
 
     async function showTile(simulation: DecisionSimulation, xml: string, decisionId: string) {
       const container = document.createElement('div')
       document.body.append(container, simulation.inputsHost)
       const tileViewer = new DecisionTableViewer(container, simulation, decisionId)
+      shownViewers.push(tileViewer)
       await tileViewer.show(xml)
       return { viewer: (tileViewer as unknown as { viewer: any }).viewer }
     }
@@ -354,6 +361,7 @@ describe('DecisionSimulation', () => {
       const container = document.createElement('div')
       document.body.append(container, simulation.inputsHost)
       const viewer = new DecisionTableViewer(container, simulation)
+      shownViewers.push(viewer)
       await viewer.show(uniqueXml)
       return { container, viewer }
     }
