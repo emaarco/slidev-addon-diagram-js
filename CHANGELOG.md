@@ -26,6 +26,13 @@
 
 * deploy live demo to GitHub Pages ([#27](https://github.com/emaarco/slidev-addon-bpmn/issues/27)) ([31b93b5](https://github.com/emaarco/slidev-addon-bpmn/commit/31b93b5a2af1899027dff55001e8b58e93099156))
 
+## [2.19.2](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.19.1...v2.19.2) (2026-12-08)
+
+
+### Miscellaneous Chores
+
+* start the demo deck light and show theme="dark" on dark slides ([#267](https://github.com/emaarco/slidev-addon-diagram-js/issues/267)) ([d965848](https://github.com/emaarco/slidev-addon-diagram-js/commit/d9658485b188099ecd6d0430feb45189ee764066))
+
 ## [2.19.1](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.19.0...v2.19.1) (2026-12-07)
 
 
