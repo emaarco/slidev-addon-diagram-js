@@ -4,6 +4,7 @@ title: slidev-addon-diagram-js
 info: The components of slidev-addon-diagram-js on Slidev's default theme, with the addon's own defaults.
 addons:
   - '@/..'
+colorSchema: light dark
 transition: slide-up
 fonts:
   sans: Geist
@@ -156,17 +157,16 @@ With `pathSimulation`, **Open** it, switch to **Path**, change a condition, and 
 <BpmnModeler bpmnFilePath="/bike-order.bpmn" engine="zeebe" pathSimulation scenariosFilePath="/bike-order.scenarios.json" :controls="['orderTotal', 'creditworthy']" :ranges="{ orderTotal: { max: 8000, step: 100 } }" height="290px" />
 
 ---
+class: dark-slide
+---
 
 ###### BPMN
 
 # Dark theme
 
-`theme="dark"` pins a diagram dark, the workspace behind Open too. [`<Bpmn>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/bpmn.md#bpmn--static-viewer)
+`theme="dark"` pins a diagram dark for a dark slide: the preview, and the workspace behind Open. [`<BpmnModeler>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/bpmn.md#bpmnmodeler--live-modeler)
 
-<div class="grid grid-cols-2 gap-4 p-2 rounded-xl bg-[#1E1F22] text-[#ECEDEE]">
-  <Bpmn bpmnFilePath="/newsletter.bpmn" height="270px" theme="dark" />
-  <BpmnModeler bpmnFilePath="/newsletter.bpmn" engine="zeebe" tokenSimulation height="270px" theme="dark" />
-</div>
+<BpmnModeler bpmnFilePath="/newsletter.bpmn" engine="zeebe" tokenSimulation height="300px" theme="dark" />
 
 ---
 
@@ -249,6 +249,8 @@ Beverages needs Dish. **Simulate** the diagram: each decision that fires shows i
 <DmnModeler dmnFilePath="/example.dmn" engine="camunda" height="300px" />
 
 ---
+class: dark-slide
+---
 
 ###### DMN
 
@@ -256,11 +258,10 @@ Beverages needs Dish. **Simulate** the diagram: each decision that fires shows i
 
 With `theme="dark"`, the DRD turns light on dark, and so do the workspace behind Open and its tables. [`<DmnModeler>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/dmn.md#dmnmodeler--live-modeler)
 
-<div class="grid grid-cols-2 gap-4 p-2 rounded-xl bg-[#1E1F22] text-[#ECEDEE]">
-  <DmnDrd dmnFilePath="/example.dmn" height="270px" theme="dark" />
-  <DmnModeler dmnFilePath="/example.dmn" engine="camunda" height="270px" theme="dark" />
-</div>
+<DmnModeler dmnFilePath="/example.dmn" engine="camunda" height="300px" theme="dark" />
 
+---
+class: dark-slide
 ---
 
 ###### DMN
@@ -269,9 +270,7 @@ With `theme="dark"`, the DRD turns light on dark, and so do the workspace behind
 
 `theme="dark"` on a table: the simulation's inputs and the highlighted rule follow along. [`<DmnSimulate>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/dmn.md#dmnsimulate--live-decision-simulation)
 
-<div class="p-2 rounded-xl bg-[#1E1F22] text-[#ECEDEE]">
-  <DmnSimulate dmnFilePath="/example.dmn" height="260px" fontSize="10px" theme="dark" />
-</div>
+<DmnSimulate dmnFilePath="/example.dmn" height="280px" fontSize="10px" theme="dark" />
 
 ---
 layout: section
@@ -304,17 +303,16 @@ A static SVG, sharp in PDF and PNG exports. [`<TeamTopologies>`](https://github.
 <TeamTopologiesModeler teamTopologiesFilePath="/online-shop.tt" height="300px" />
 
 ---
+class: dark-slide
+---
 
 ###### Team Topologies
 
 # Dark theme
 
-With `theme="dark"`, text, lines and grid turn light, and so does the workspace; notation colours stay. [`<TeamTopologies>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/team-topologies.md#teamtopologies--static-viewer)
+With `theme="dark"`, lines and text turn light, the workspace too; notation colours stay. [`<TeamTopologiesModeler>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/team-topologies.md#teamtopologiesmodeler--live-modeler)
 
-<div class="grid grid-cols-2 gap-4 p-2 rounded-xl bg-[#1E1F22] text-[#ECEDEE]">
-  <TeamTopologies teamTopologiesFilePath="/online-shop.tt" height="270px" theme="dark" />
-  <TeamTopologiesModeler teamTopologiesFilePath="/online-shop.tt" height="270px" theme="dark" />
-</div>
+<TeamTopologiesModeler teamTopologiesFilePath="/online-shop.tt" height="300px" theme="dark" />
 
 ---
 layout: section
@@ -361,17 +359,16 @@ Each click reveals one step of the value chain; what it adds is outlined. [`<War
 <WardleyMapModeler wardleyMapFilePath="/tea-shop.owm" height="300px" />
 
 ---
+class: dark-slide
+---
 
 ###### Wardley Maps
 
 # Dark theme
 
-With `theme="dark"`, text, lines and grid turn light, and so does the workspace; notation colours stay. [`<WardleyMap>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/wardley-maps.md#wardleymap--static-viewer)
+With `theme="dark"`, lines and text turn light, the workspace too; notation colours stay. [`<WardleyMapModeler>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/wardley-maps.md#wardleymapmodeler--live-modeler)
 
-<div class="grid grid-cols-2 gap-4 p-2 rounded-xl bg-[#1E1F22] text-[#ECEDEE]">
-  <WardleyMap wardleyMapFilePath="/tea-shop.owm" height="270px" theme="dark" />
-  <WardleyMapModeler wardleyMapFilePath="/tea-shop.owm" height="270px" theme="dark" />
-</div>
+<WardleyMapModeler wardleyMapFilePath="/tea-shop.owm" height="300px" theme="dark" />
 
 ---
 layout: section
@@ -414,17 +411,16 @@ With `:typeCaptions="false"` the stickies show only their text; the colour alrea
 <EventStormingModeler eventStormingFilePath="/order-checkout.storm" height="300px" />
 
 ---
+class: dark-slide
+---
 
 ###### Event Storming
 
 # Dark theme
 
-With `theme="dark"`, text, lines and grid turn light, and so does the workspace; notation colours stay. [`<EventStorming>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/event-storming.md#eventstorming--static-viewer)
+With `theme="dark"`, lines and text turn light, the workspace too; notation colours stay. [`<EventStormingModeler>`](https://github.com/emaarco/slidev-addon-diagram-js/blob/main/docs/event-storming.md#eventstormingmodeler--live-modeler)
 
-<div class="grid grid-cols-2 gap-4 p-2 rounded-xl bg-[#1E1F22] text-[#ECEDEE]">
-  <EventStorming eventStormingFilePath="/order-checkout.storm" height="270px" theme="dark" />
-  <EventStormingModeler eventStormingFilePath="/order-checkout.storm" height="270px" theme="dark" />
-</div>
+<EventStormingModeler eventStormingFilePath="/order-checkout.storm" height="300px" theme="dark" />
 
 ---
 layout: section

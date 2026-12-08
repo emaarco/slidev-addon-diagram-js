@@ -71,3 +71,13 @@
   margin-inline: auto;
   font-size: 1.1rem;
 }
+
+/* A dark slide on the light deck, for the `theme="dark"` diagrams: the deck's own dark surface and text. */
+.slidev-layout.dark-slide {
+  color: #ECEDEE;
+  background: #1E1F22;
+}
+
+.slidev-layout.dark-slide :not(pre) > code {
+  background: rgb(255 255 255 / 8%);
+}

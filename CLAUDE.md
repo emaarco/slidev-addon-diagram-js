@@ -520,8 +520,9 @@ mask shows here). It loads the addon with `addons: ['@/..']` (the repository roo
 with its scenarios, `loan-approval.bpmn`, `example.dmn`, `hit-policies/*.dmn`, `dinner.dmn` (a required decision),
 `online-shop.tt`, `tea-shop.owm`, `order-checkout.storm`); the save endpoint writes there in `slidev dev`. A slide shows
 a feature (one component, or a static and an interactive one side by side) with one sentence and links its section in
-`docs/`: props live only in `docs/`. A `theme="dark"` diagram
-on a light slide sits in a dark `<div>` (UnoCSS classes). The Miragon look (toolkit layouts, `DiagramFrame`, the
+`docs/`: props live only in `docs/`. The deck starts light
+(`colorSchema: light dark`, so the system's dark mode does not decide; `d` switches); a `theme="dark"` diagram sits on a
+dark slide (`class: dark-slide`), one interactive component per slide. The Miragon look (toolkit layouts, `DiagramFrame`, the
 validator) is shown and checked in Miragon/brand-toolbox (`kits/slidev/deck`, chapter `04-diagrams`).
 
 ## Development Process
