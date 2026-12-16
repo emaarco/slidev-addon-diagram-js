@@ -26,6 +26,14 @@
 
 * deploy live demo to GitHub Pages ([#27](https://github.com/emaarco/slidev-addon-bpmn/issues/27)) ([31b93b5](https://github.com/emaarco/slidev-addon-bpmn/commit/31b93b5a2af1899027dff55001e8b58e93099156))
 
+## [2.19.3](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.19.2...v2.19.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** bump the npm-minor-patch group with 8 updates ([#269](https://github.com/emaarco/slidev-addon-diagram-js/issues/269)) ([c72564b](https://github.com/emaarco/slidev-addon-diagram-js/commit/c72564b873533ee1b13240672561d6f6ea4a313c))
+* **deps:** bump the npm-minor-patch group with 9 updates ([#271](https://github.com/emaarco/slidev-addon-diagram-js/issues/271)) ([d1eeda4](https://github.com/emaarco/slidev-addon-diagram-js/commit/d1eeda42ac8bba5fcbd3bf01fb19d776ba9d2beb))
+
 ## [2.19.2](https://github.com/emaarco/slidev-addon-diagram-js/compare/v2.19.1...v2.19.2) (2026-12-08)
 
 
