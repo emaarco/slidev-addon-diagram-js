@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { nextTick } from 'vue'
 
 enableAutoUnmount(afterEach)
 
@@ -258,7 +257,7 @@ describe('DmnTable.vue', () => {
     const wrapper = mountTable()
 
     document.documentElement.classList.add('dark')
-    await nextTick()
+    await flushPromises()
 
     expect(tableWrapper(wrapper).classes()).toContain('dmn-theme-dark')
   })
