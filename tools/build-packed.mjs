@@ -1,6 +1,6 @@
 // Builds the demo deck against the packed addon, the way a user's deck gets it: `npm pack`, a copy of `demo/` that
-// loads `slidev-addon-diagram-js` from node_modules, and `slidev build`. A component or `src/` file missing from `files`
-// fails the build. The render check then opens every slide of the built deck in Chromium: a build never runs the components.
+// loads `slidev-addon-diagram-js` from node_modules, and `slidev build`. A `src/` file missing from `files` fails
+// the build. The render check then opens every slide of the built deck in Chromium: a build never runs the components.
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
