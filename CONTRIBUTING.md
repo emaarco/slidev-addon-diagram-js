@@ -51,7 +51,7 @@ The `Build` workflow runs on every pull request: its `build` job runs `lint`, `l
 | `docs/` | one page per notation, linked from the README, and `interactive.md` for what the interactive components share |
 | `demo/` | the demo deck (`slides.md`) and its models (`public/`); not published |
 
-Imports only point down (`components/` → `src/<notation>/` → `src/shared/`), and one notation never imports another. Adding a notation means a `components/<name>/` folder, a `src/<name>/` notation class, its entries in `vite.config.ts` `optimizeDeps.include` and tests; `src/wardley-maps/` is the smallest example. [CLAUDE.md](./CLAUDE.md) describes the architecture in detail.
+Imports only point down (`components/` → `src/<notation>/` → `src/shared/`), and one notation never imports another. Adding a notation means a `components/<name>/` folder, a `src/<name>/` notation class, its entries in `vite.config.ts` `optimizeDeps.include` and tests; `src/wardley-maps/` is the smallest example. [AGENTS.md](./AGENTS.md) describes the architecture in detail.
 
 ## Pull requests
 
