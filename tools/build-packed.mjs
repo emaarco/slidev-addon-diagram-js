@@ -1,9 +1,11 @@
 // Builds the demo deck against the packed addon, the way a user's deck gets it: `npm pack`, a copy of `demo/` that
-// loads `slidev-addon-diagram-js` from node_modules, and `slidev build`. A file missing from `files` fails the build.
+// loads `slidev-addon-diagram-js` from node_modules, and `slidev build`. A `src/` file missing from `files` fails
+// the build. The render check then opens every slide of the built deck in Chromium: a build never runs the components.
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { RenderCheck } from './render-check/RenderCheck.mjs'
 
 const repoRoot = resolve(import.meta.dirname, '..')
 const addonManifest = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'))
@@ -34,6 +36,10 @@ try {
 
   run('npm', ['install', '--no-audit', '--no-fund'], deckDir)
   run('npx', ['slidev', 'build', 'slides.md'], deckDir)
+
+  const report = await RenderCheck.run(deckDir, join(deckDir, 'node_modules', addonManifest.name))
+  console.log(`\n${report}`)
+  if (report.hasFailures) process.exitCode = 1
 } finally {
   rmSync(workDir, { recursive: true, force: true })
 }

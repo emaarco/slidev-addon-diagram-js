@@ -35,7 +35,8 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # The demo deck built against `npm pack`'s tarball, the way a user's deck installs the addon.
+  # The demo deck built against `npm pack`'s tarball, the way a user's deck installs the addon, and every slide of it
+  # opened in Chromium.
   build-packed:
     runs-on: ubuntu-latest
     permissions:
@@ -48,4 +49,5 @@ jobs:
           node-version-file: .nvmrc
 
       - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run build:packed
