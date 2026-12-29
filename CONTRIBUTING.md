@@ -27,7 +27,7 @@ npx portless service install
 | `npm run dev` | the demo deck via portless → `https://slidev-addon-diagram-js.localhost` (in a git worktree `https://<worktree>.slidev-addon-diagram-js.localhost`) |
 | `npm run dev:app` | the demo deck's Slidev server directly, without portless |
 | `npm run build` | builds the demo deck into `demo/dist` |
-| `npm run build:packed` | packs the addon (`npm pack`), installs the tarball into a copy of the demo deck and builds it there: a file missing from `files` fails it |
+| `npm run build:packed` | packs the addon (`npm pack`), installs the tarball into a copy of the demo deck, builds it there and opens every slide in Chromium: a component or `src/` file missing from `files` fails it, and so does a slide with a console error or a diagram that is not drawn. Needs `npx playwright install chromium` once |
 | `npm run build:pages` | builds the demo deck for GitHub Pages (`--base /slidev-addon-diagram-js/`, into `demo/dist`) |
 | `npm run export` / `npm run screenshot` | exports the demo deck to PDF / PNG, the quickest way to check the static viewers |
 | `npm test` / `npm run test:watch` | the vitest suites under `tests/` (jsdom) |
@@ -47,7 +47,7 @@ The `Build` workflow runs on every pull request: its `build` job runs `lint`, `l
 | `components/<notation>/` | the public Vue components; Slidev registers every file here as a global, so nothing else may live there |
 | `src/<notation>/` | one notation class per role, implementing the interfaces in `src/shared/lib/notation.ts` |
 | `src/shared/` | the diagram-js infrastructure every notation uses |
-| `tests/` | mirrors `components/` and `src/` |
+| `tests/` | mirrors `components/`, `src/` and `tools/` |
 | `docs/` | one page per notation, linked from the README, and `interactive.md` for what the interactive components share |
 | `demo/` | the demo deck (`slides.md`) and its models (`public/`); not published |
 

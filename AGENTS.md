@@ -33,8 +33,18 @@ build:
   also renames it in the `*.scenarios.json` next to the model (task results are keyed by element id).
 
 Its `build-packed` job runs **`build:packed`** (`tools/build-packed.mjs`): it packs the addon, installs the tarball into a
-copy of `demo/` that names `slidev-addon-diagram-js` instead of `'@/..'` and builds it, so a file missing from `files`
-fails it, as a broken `vite.config.ts` import does.
+copy of `demo/` that names `slidev-addon-diagram-js` instead of `'@/..'` and builds it, so a component or `src/` file
+missing from `files` fails it, as a broken `vite.config.ts` import does. A missing `vite.config.ts` does not: the build
+works without it.
+
+Then the **render check** (`tools/render-check/`, one class per file) opens every slide of that built deck in Chromium,
+because vitest mocks the renderers and a build never runs the components. It fails, with a list of slide, source and
+reason, on a console or uncaught error, an error a component shows, and a diagram that is missing or not drawn. The
+expected diagrams come from the component tags in `slides.md` (`DiagramComponents`). `diagramsOnSlide.mjs` runs in the
+browser and defines "drawn": a visible shape of the model (`.djs-shape`) in the `.static-diagram` or `.live-diagram`, for
+a decision table a visible cell with text. A component that previews in other markup needs its case there. No console
+message is ignored. Each slide opens in Slidev's print view (alone, without its neighbours) at click 0 and in its own
+browser context.
 
 **Classes first, helpers in `utils/`.** Behaviour in `.ts` files lives in classes, one per file,
 named like the file. Stateless helper functions live in a `utils/` folder of their layer
@@ -120,8 +130,9 @@ src/                    all other production code, published with the package
     server/                   Node only: the Vite plugin `vite.config.ts` registers (DiagramSaveEndpoint, PublicDiagramFiles)
 demo/                   the demo deck (`slides.md`, Slidev's default theme, its own type in `style.css`) and its models (`public/`)
 tools/oxlint/           the architecture lint rule
-tools/build-packed.mjs  `npm run build:packed`: the demo deck against the packed addon
-tests/                  mirrors components/ and src/
+tools/build-packed.mjs  `npm run build:packed`: the demo deck against the packed addon, then the render check
+tools/render-check/     opens every slide of the built deck in Chromium: is each diagram drawn?
+tests/                  mirrors components/, src/ and tools/
 ```
 
 Only `components/` and `src/` ship (with `vite.config.ts`); `demo/` does not.
