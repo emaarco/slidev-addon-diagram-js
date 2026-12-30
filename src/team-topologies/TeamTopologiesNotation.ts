@@ -1,10 +1,5 @@
 import { Modeler, Viewer } from '@miragon/team-topologies-renderer'
-import {
-  type TtDocument,
-  emptyDocument,
-  parseDocument,
-  serializeDocument,
-} from '@miragon/team-topologies-schema-model'
+import { Topology } from '@miragon/team-topologies-schema-model'
 import { DiagramTheme } from '../shared/lib/DiagramTheme'
 import { type DiagramElement, DiagramJsSession } from '../shared/lib/DiagramJsSession'
 import type { ModelerContainers, ModelerNotation, ModelerSession, StaticNotation } from '../shared/lib/notation'
@@ -36,7 +31,7 @@ interface TeamTopologiesElement extends DiagramElement {
 export class TeamTopologiesNotation implements StaticNotation, ModelerNotation {
   readonly kind = 'Team Topologies'
   readonly rendering = 'static'
-  readonly blankSource = serializeDocument(emptyDocument())
+  readonly blankSource = Topology.empty().text()
   readonly sourceFormat = 'JSON'
   readonly fileExtension = 'tt'
   readonly filePathProp = 'teamTopologiesFilePath'
@@ -44,7 +39,7 @@ export class TeamTopologiesNotation implements StaticNotation, ModelerNotation {
   constructor(private readonly theme = new DiagramTheme()) {}
 
   async exportSvg(source: string, container: HTMLElement): Promise<string> {
-    const teamTopologies = this.parse(source)
+    const teamTopologies = Topology.parse(source).document
 
     const viewer = new Viewer({ container })
     try {
@@ -58,9 +53,9 @@ export class TeamTopologiesNotation implements StaticNotation, ModelerNotation {
 
   async openModeler(source: string, { canvas }: ModelerContainers): Promise<ModelerSession> {
     const modeler = new Modeler({ container: canvas })
-    modeler.importDocument(this.parse(source))
+    modeler.importDocument(Topology.parse(source).document)
     const stopPainting = this.theme.darkCanvas()?.follow(canvas)
-    const exportSource = async () => serializeDocument(modeler.exportDocument())
+    const exportSource = async () => Topology.of(modeler.exportDocument()).text()
 
     const session = new DiagramJsSession(modeler, {
       exportSource,
@@ -92,13 +87,5 @@ export class TeamTopologiesNotation implements StaticNotation, ModelerNotation {
 
   private static boundsOf(element: TeamTopologiesElement): Bounds {
     return Bounds.of({ x: element.x ?? 0, y: element.y ?? 0, width: element.width ?? 0, height: element.height ?? 0 })
-  }
-
-  private parse(source: string): TtDocument {
-    const parsed = parseDocument(JSON.parse(source))
-    if (!parsed.ok) {
-      throw new Error(parsed.error)
-    }
-    return parsed.document
   }
 }

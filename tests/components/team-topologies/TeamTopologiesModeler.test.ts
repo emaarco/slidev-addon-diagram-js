@@ -17,14 +17,14 @@ import { fakeDiagramServices } from '../../src/shared/fakeDiagramJs'
 
 vi.mock('@slidev/client', () => ({ onSlideEnter: vi.fn() }))
 
-import { emptyDocument, parseDocument, serializeDocument } from '@miragon/team-topologies-schema-model'
+import { Topology } from '@miragon/team-topologies-schema-model'
 import TeamTopologiesModeler from '../../../components/team-topologies/TeamTopologiesModeler.vue'
 import type { TileFrame } from '../../../src/shared/lib/TileFrame'
 
 const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="50" height="50"/></svg>'
-const FILE_DOCUMENT = emptyDocument('Online shop')
-const FILE_SOURCE = serializeDocument(FILE_DOCUMENT)
-const EDITED_DOCUMENT = emptyDocument('Online shop, reorganised')
+const FILE_DOCUMENT = Topology.empty('Online shop').document
+const FILE_SOURCE = Topology.of(FILE_DOCUMENT).text()
+const EDITED_DOCUMENT = Topology.empty('Online shop, reorganised').document
 
 function mockFetchSuccess(source = FILE_SOURCE) {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
@@ -91,7 +91,7 @@ describe('TeamTopologiesModeler.vue', () => {
     await flushPromises()
 
     expect(fetchSpy).not.toHaveBeenCalled()
-    expect(parseDocument(mockViewerImport.mock.calls[0][0]).ok).toBe(true)
+    expect(Topology.of(mockViewerImport.mock.calls[0][0]).isEmpty()).toBe(true)
     expect(mockViewerImport.mock.calls[0][0].nodes).toEqual([])
     expect(findButton('Open')).toBeDefined()
   })

@@ -11,11 +11,11 @@ const { mockImportDocument, mockSaveSVG, mockDestroy, MockViewer } = vi.hoisted(
 
 vi.mock('@miragon/team-topologies-renderer', () => ({ Viewer: MockViewer, Modeler: vi.fn() }))
 
-import { emptyDocument, serializeDocument } from '@miragon/team-topologies-schema-model'
+import { Topology } from '@miragon/team-topologies-schema-model'
 import TeamTopologies from '../../../components/team-topologies/TeamTopologies.vue'
 
 const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="50" height="50"/></svg>'
-const DOCUMENT_JSON = serializeDocument(emptyDocument('Online shop'))
+const DOCUMENT_JSON = Topology.empty('Online shop').text()
 const DOCUMENT_WITH_UNKNOWN_TEAM_TYPE_JSON = '{"version":3,"title":"Online shop","nodes":[{"id":"team_a","type":"unknown-type"}]}'
 
 function mockFetchSuccess(source = DOCUMENT_JSON) {

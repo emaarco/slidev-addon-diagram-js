@@ -397,9 +397,9 @@ Each notation has two thin components under `components/<notation>/` and one not
 `src/<notation>/` (`TeamTopologiesNotation`, `WardleyMapNotation`, `EventStormingNotation`)
 implementing `StaticNotation` and `ModelerNotation`.
 
-- **Team Topologies** files are JSON. They are validated with `parseDocument` from
+- **Team Topologies** files are JSON. They are validated with `Topology.parse()` from
   `@miragon/team-topologies-schema-model` before `importDocument()` and written back with
-  `serializeDocument()`.
+  `Topology.of(document).text()`.
 - **Wardley Maps** (OWM text) and **Event Storming** boards (`.storm` text) go through
   `importDSL()` / `exportDSL()`.
 - `EventStormingNotation` exports through the renderer's `saveSVG(canvas, bounds)` with
